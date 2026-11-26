@@ -110,15 +110,23 @@ export function iaaApis(c) {
 }
 
 /**
- * A fresh tenant with two Admin-role administrators and helpers to add people, roles, groups and assignments straight in the database
+ * A scenario in a tenant with `admins` fresh Admin-role administrators and helpers to add people, roles, groups and assignments straight in the database
  * (the fixtures do not go through the code under test). `who(label)` is the principal name of a person for `api.call`.
  * @param {any} c the suite context
- * @param {{ admins?: number }} [options]
+ * Tenants are scarce in the suite (the platform pagination checks walk every tenant with a bounded number of pages), so a scenario shares
+ * `tenant: "shared"` (the default) or `"B"` (the second tenant, for isolation) with the other checks and only a check that needs an exact
+ * administrator count asks for `"fresh"`. Everything a scenario creates is its own (people, roles, groups carry its suffix) and its
+ * helpers (`requests`, `audit`, `outbox`) see only what ITS people did.
+ * @param {{ admins?: number, tenant?: "shared" | "B" | "fresh" }} [options]
  */
-export async function scenario(c, { admins = 2 } = {}) {
+export async function scenario(c, { admins = 2, tenant: which = "shared" } = {}) {
   const { db } = c;
   const sfx = hex(4);
-  const tenant = await db.tenant.create({ data: { slug: `iaa2-${sfx}`, name: `IAA2 ${sfx}` } });
+  c.__iaaTenants ??= {};
+  const makeTenant = () =>
+    db.tenant.create({ data: { slug: `iaa2-${hex(4)}`, name: `IAA2 ${sfx}` } });
+  const tenant =
+    which === "fresh" ? await makeTenant() : await (c.__iaaTenants[which] ??= makeTenant());
   const tenantId = tenant.id;
   const adminRole = await db.role.findFirst({ where: { ownerKey: "built-in", key: "admin" } });
   const people = new Map();
@@ -186,12 +194,37 @@ export async function scenario(c, { admins = 2 } = {}) {
       (await db.userRoleAssignment.count({
         where: { tenantId, userId: people.get(label).id, roleId: role.id },
       })) > 0,
-    audit: (action) =>
-      db.auditLog.findMany({ where: { tenantId, action }, orderBy: { createdAt: "asc" } }),
+    userIds: () => [...people.values()].map((u) => u.id),
+    /** The admin change requests FILED BY this scenario's people. */
     requests: () =>
-      db.adminChangeRequest.findMany({ where: { tenantId }, orderBy: { createdAt: "asc" } }),
-    outbox: (type) =>
-      db.outboxMessage.findMany({ where: { tenantId, type }, orderBy: { createdAt: "asc" } }),
+      db.adminChangeRequest.findMany({
+        where: { tenantId, requestedByUserId: { in: [...people.values()].map((u) => u.id) } },
+        orderBy: { createdAt: "asc" },
+      }),
+    /** Audit entries of this scenario: by its people, or the actorless entries about its requests (expiry). */
+    async audit(action) {
+      const requestIds = (await s.requests()).map((r) => r.id);
+      return db.auditLog.findMany({
+        where: {
+          tenantId,
+          action,
+          OR: [
+            { actorUserId: { in: [...people.values()].map((u) => u.id) } },
+            { actorUserId: null, targetId: { in: requestIds } },
+          ],
+        },
+        orderBy: { createdAt: "asc" },
+      });
+    },
+    /** Outbox messages of the type about this scenario's requests. */
+    async outbox(type) {
+      const requestIds = (await s.requests()).map((r) => r.id);
+      const rows = await db.outboxMessage.findMany({
+        where: { tenantId, type },
+        orderBy: { createdAt: "asc" },
+      });
+      return rows.filter((r) => requestIds.includes(r.payload?.payload?.requestId));
+    },
   };
   for (let i = 1; i <= admins; i += 1) {
     await s.person(`adm${i}`);

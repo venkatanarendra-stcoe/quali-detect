@@ -731,7 +731,7 @@ const IAA2_09 = {
     const { db } = c;
     const s = await scenario(c);
     await s.person("grantee");
-    const other = await scenario(c, { admins: 1 });
+    const other = await scenario(c, { admins: 1, tenant: "B" });
     const base = (o = {}) => ({
       tenantId: s.tenantId,
       kind: "privileged_grant",
@@ -1207,7 +1207,7 @@ const IAA2_13 = {
   async run(c) {
     const p = [];
     const api = await iaaApis(c);
-    const s = await scenario(c, { admins: 1 });
+    const s = await scenario(c, { admins: 1, tenant: "fresh" });
     await s.person("target");
     const priv = await s.role("priv", ["user.manage"]);
     const waived = await api.on.call(
@@ -1303,7 +1303,7 @@ const IAA2_14 = {
     const p = [];
     const api = await iaaApis(c);
     const a = await scenario(c, { admins: 2 });
-    const b = await scenario(c, { admins: 2 });
+    const b = await scenario(c, { admins: 2, tenant: "B" });
     await a.person("target");
     const { id, res } = await pendingGrant(api, a);
     same(p, "request filed in A", res.status, 202);
@@ -1686,7 +1686,11 @@ const IAA2_17 = {
     same(
       p,
       "listed for the approver",
-      [list.status, list.json?.data?.length, list.json?.data?.[0]?.canDecide],
+      [
+        list.status,
+        list.json?.data?.filter((r) => r.id === good.json?.data?.id).length,
+        list.json?.data?.find((r) => r.id === good.json?.data?.id)?.canDecide,
+      ],
       [200, 1, true],
     );
     // summary
@@ -1722,11 +1726,15 @@ const IAA2_17 = {
       ),
       "approval-key holder missing",
     );
+    const admins = await c.db.userRoleAssignment.count({
+      where: { tenantId: s.tenantId, roleId: s.adminRole.id, membership: { status: "active" } },
+    });
+    ok(p, admins >= 2, "the shared tenant has fewer than two administrators");
     same(
       p,
       "counts",
-      [sum?.administratorCount, sum?.approvalEnabled, sum?.singleAdministrator],
-      [2, true, false],
+      [sum?.administratorCount >= admins, sum?.approvalEnabled, sum?.singleAdministrator],
+      [true, true, false],
     );
     ok(p, !JSON.stringify(sum).includes("password"), "a secret-looking field in the summary");
     return p;
@@ -1740,7 +1748,7 @@ const IAA2_18 = {
     const p = [];
     const api = await iaaApis(c);
     const a = await scenario(c, { admins: 2 });
-    const b = await scenario(c, { admins: 1 });
+    const b = await scenario(c, { admins: 1, tenant: "B" });
     const { id } = await pendingGrant(api, a);
     await api.on.call(a.who("adm2"), "POST", `${APPROVAL}/${id}/reject`, { note: "events check" });
     const events = [

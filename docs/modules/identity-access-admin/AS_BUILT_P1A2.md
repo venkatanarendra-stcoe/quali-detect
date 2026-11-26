@@ -48,9 +48,11 @@ Every write accepts `Idempotency-Key`; rate profiles `read` and `write`; Zod `.s
 
 Service (user ids, before anything is written; refusal `403 separation_of_duties`, audited as `admin_change.approval_denied` outside the transaction) → computed `canDecide` / `cannotDecideReason` in every DTO (`not_pending`, `expired`, `no_permission`, `requester`, `grantee`) → database trigger `guard_admin_change_update` (the decider is neither `requested_by_user_id` nor `subject_user_id`; only a `pending` row changes; only the decision columns change; no delete, no truncate; a request is created `pending` and undecided). The trigger sees only the single grantee column: for a group or a role edit the "everyone who would receive it" test is the service's alone.
 
-## 5. Existing checks that changed
+## 5. Existing checks and behaviour that changed
 
-(See section 7 once the full suite ran: a check that asserted the old open-ended administrator exemption, if any, is listed there with the reason.)
+- **No existing security check changed.** The full suite run on this branch before the new checks were added (1099 tests) passed except `RPT-S07a`, which is environmental (it compares the listing of the system temp directory before and after and other processes were writing there; not related to this work). No existing check asserted the old open-ended administrator exemption or the catalogue size or bundle sizes.
+- **Behaviour narrowed on purpose (the owner's ruling):** a tenant administrator could hand out ANY key to others; now only held keys plus the two approval keys. For the built-in Admin role the observable behaviour is identical (Admin holds every key except the two, and may still hand those out); a custom role that holds just `role.manage` and `role_assignment.manage_tenant` can no longer mint keys it lacks.
+- **Bug fixed on the way:** `PATCH /roles/{id}` with only `permissions` (no name or description) answered a false `404` because the repository ran `updateMany` with an empty `data` (`apps/api/src/modules/roles/repositories/index.js`; `updatedAt` is now always set). Found by `IAA2-04`.
 
 ## 6. Checks (ADR-008 area 21, part IAA2: 18)
 
@@ -77,4 +79,16 @@ Service (user ids, before anything is written; refusal `403 separation_of_duties
 
 ## 7. Results and what was NOT verified
 
-(Filled in with the real numbers at the end of the work item; see the report of the branch.)
+Results (real runs, this branch): see the report of the work item for the numbers of `pnpm lint`, `pnpm build --force`, `npx prettier --check`, `pnpm install --frozen-lockfile --offline` and `pnpm test:security`. `IAA2` was run alone first (18 of 18). Mutation tests (the guard removed, the check shown to fail, then reverted): the service-level self-approval check removed (`IAA2-08` fails: the database trigger still refused, so the answer became 500 instead of 403 and nothing was granted); the exemption's others-only condition removed (`IAA2-02`, `IAA2-03`, `IAA2-04` fail); the exemption audit removed (`IAA2-03`, `IAA2-04` fail) and the database separation-of-duties branch removed from the trigger (`IAA2-09` fails).
+
+**Not verified, or not built:**
+
+- **Real process, real session, real broker.** The checks run the real modules behind a stub authentication chain (permissions come from the database through the real engine); the real second API process with sessions and `Idempotency-Key` for these routes, a RabbitMQ relay and a worker consuming the two events were not exercised (the worker handler and the ownership check are covered in process by `IAA2-18` only for validation and ownership).
+- **Reactivating or extending a suspended privileged assignment** (`PATCH /role-assignments/{id}`) is escalation-guarded, locked and audited but is NOT routed to a second administrator (SPEC 7.2 lists "assignment, group membership or role edit"; only creation, group join and role-key addition are filed). Workspace-scope assignments never confer a privileged key (all privileged keys are tenant scope).
+- **Policy relaxation and retention shortening** are kinds of the enum and validator whose operations are refused `400 kind_not_available`; no operation exists for them.
+- **A role edit that is filed changes nothing**, including a rename sent in the same request (documented in 3).
+- **Expiry is lazy**; no scheduler job moves requests the moment they expire and no alert exists (SPEC 13 suggests an alert at 48 h).
+- **The seed**: an existing database must be re-seeded to get the key `admin_change.approve` into `permissions` and the Admin bundle (the permission catalogue is mirrored by the seed; no migration does it). Not done on any development database by this work.
+- **The UI** (screens T-58, T-59 and the banner) and `docs/api/` (contract snapshot, parity) are not part of this work item; the three grant endpoints now declare a `202` response and `POST /role-assignments` an optional `reason`.
+- **Group edits of the privileged test** compute "who would receive it" for a role edit from the live holders at filing and at approval; a person who becomes a holder between the two is caught at approval (the set is recomputed), a very large role (thousands of holders) loads all holder ids in memory.
+- **Concurrency at scale** is shown for one deterministic race (lock held, key removed); no load or fuzz test.

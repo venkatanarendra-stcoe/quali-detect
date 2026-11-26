@@ -29,4 +29,6 @@ Specifications written so far (folders in this directory): `access-management`, 
 
 `scan-engines` (production ensemble scan engines replacing the SBOM-lite engine: pinned containerised tools per scan type, normalized finding schema proposal, dedup and provenance, evidence, offline vulnerability-DB mirror, T-29 tool list; with `SCREENS.md` and ADR-014; **Draft for owner review, 2026-11-19**, nothing implemented; the runtime and isolation choice is the owner's Open decision).
 
+`identity-access-admin` (Identity and Access Administration for the tenant app: local invitations behind an identity-provider seam, groups, custom roles, and four tenant policy domains (Approval and segregation of duties, Access, Scan, Data and retention) over code-defined floors; spans items 1 to 3 and part of 13 of the order above for the tenant app; with `SCREENS.md`; **Draft for owner review, 2026-11-26**, nothing implemented; SSO and SCIM are designed, not built).
+
 Do not create empty specifications for every module in advance. Complete each specification before implementing that module.

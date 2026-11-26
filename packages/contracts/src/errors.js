@@ -49,4 +49,8 @@ export const ERROR_CODES = Object.freeze({
   REPORT_NOT_READY: "REPORT_NOT_READY",
   REPORT_EXPIRED: "REPORT_EXPIRED",
   REPORT_TEMPLATE_UNKNOWN: "REPORT_TEMPLATE_UNKNOWN",
+  // Identity and Access Administration (docs/modules/identity-access-admin/SPEC.md 9.5): the ONE generic failure of the credential setup
+  // redeem (unknown, malformed, expired, used, revoked or mismatched token: indistinguishable), and the unverified-email guard (a seam).
+  INVITATION_INVALID: "INVITATION_INVALID",
+  EMAIL_NOT_VERIFIED: "EMAIL_NOT_VERIFIED",
 });

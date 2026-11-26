@@ -83,6 +83,19 @@ const envSchema = z.object({
   ARTIFACT_STORE_ROOT: z.string().optional(),
   REPORTING_RO_DATABASE_URL: z.string().url().optional(),
   REPORTING_EXPORT_RETENTION_DAYS: z.coerce.number().int().min(1).max(365).default(30),
+  // Identity and Access Administration (docs/modules/identity-access-admin/SPEC.md 17, AS_BUILT_P1A1.md): every flag is OFF unless set to "true"
+  // (nothing is read, written or queued for the module while off; its routes answer the 404 of an unknown route).
+  // IAA_ENABLED: the module. IAA_LOCAL_CREDENTIALS_ENABLED: the Local provider, the credential setup links and the redeem route (also needs
+  // IAA_ENABLED; its production enablement before an email transport can verify addresses is an open owner decision, SPEC O-3).
+  // IAA_REQUIRE_VERIFIED_EMAIL: SEAM, default false (do not block): see AS_BUILT_P1A1.md, a PRE-GA GATE.
+  IAA_ENABLED: booleanFlag.default("false"),
+  IAA_LOCAL_CREDENTIALS_ENABLED: booleanFlag.default("false"),
+  IAA_REQUIRE_VERIFIED_EMAIL: booleanFlag.default("false"),
+  // Delivery of the setup link: "none" (default: the link is returned once to the administrator) or "log" (development only: the recipient and
+  // the link are logged; refused in production, where no real email transport exists yet). IAA_SETUP_LINK_ORIGIN: the origin of the Tenant
+  // App the link points at (no path); default http://localhost:5173 outside production, required in production while the credential flag is on.
+  IAA_INVITATION_TRANSPORT: z.enum(["none", "log"]).default("none"),
+  IAA_SETUP_LINK_ORIGIN: z.string().url().optional(),
   // Realtime (docs/modules/executions/SPEC.md §9.4 and §17.ad): Socket.IO hints, OFF unless enabled. Single instance only (no Redis
   // adapter): the `realtime` queue consumer and the sockets live in this process.
   REALTIME_ENABLED: booleanFlag.optional(),
@@ -272,6 +285,22 @@ function crossChecks(e, allowedOrigins) {
       message:
         "required in production while REPORTING_ENABLED=true (the restricted qm_reporting_ro login role)",
     });
+  if (production && e.IAA_INVITATION_TRANSPORT === "log")
+    problems.push({
+      variable: "IAA_INVITATION_TRANSPORT",
+      message:
+        'must not be "log" in production (the log transport is for development; no real email transport exists yet)',
+    });
+  if (production && e.IAA_ENABLED && e.IAA_LOCAL_CREDENTIALS_ENABLED && !e.IAA_SETUP_LINK_ORIGIN)
+    problems.push({
+      variable: "IAA_SETUP_LINK_ORIGIN",
+      message: "required in production while IAA_LOCAL_CREDENTIALS_ENABLED=true",
+    });
+  if (e.IAA_SETUP_LINK_ORIGIN && !isOrigin(e.IAA_SETUP_LINK_ORIGIN))
+    problems.push({
+      variable: "IAA_SETUP_LINK_ORIGIN",
+      message: "must be an origin like https://app.example.com (no path, no trailing slash)",
+    });
   if (e.SESSION_IDLE_TIMEOUT_SECONDS > e.SESSION_TTL_SECONDS)
     problems.push({
       variable: "SESSION_IDLE_TIMEOUT_SECONDS",
@@ -376,6 +405,14 @@ export function loadConfig(env = process.env) {
       /** Restricted read-role connection string (a secret: never log); null in development when unset (the shared pool is used, with a warning). */
       readDatabaseUrl: e.REPORTING_RO_DATABASE_URL ?? null,
       exportRetentionDays: e.REPORTING_EXPORT_RETENTION_DAYS,
+    }),
+    iaa: Object.freeze({
+      enabled: e.IAA_ENABLED,
+      /** The Local provider and the credential setup flow: both flags are needed. */
+      localCredentialsEnabled: e.IAA_ENABLED && e.IAA_LOCAL_CREDENTIALS_ENABLED,
+      requireVerifiedEmail: e.IAA_REQUIRE_VERIFIED_EMAIL,
+      invitationTransport: e.IAA_INVITATION_TRANSPORT,
+      setupLinkOrigin: e.IAA_SETUP_LINK_ORIGIN ?? DEV_ORIGINS[0],
     }),
     realtime: Object.freeze({
       enabled: e.REALTIME_ENABLED ?? false,

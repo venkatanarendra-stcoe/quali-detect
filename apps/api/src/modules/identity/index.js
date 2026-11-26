@@ -16,6 +16,7 @@ async function identityPlugin(app) {
     auth: app.auth,
     authz: app.authz.service,
     audit: app.audit,
+    config: app.config,
   });
   const controller = createIdentityController({ service, config: app.config, auth: app.auth });
   registerIdentityListeners(app);

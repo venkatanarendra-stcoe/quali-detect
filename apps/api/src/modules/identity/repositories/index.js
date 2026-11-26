@@ -40,6 +40,33 @@ export function createIdentityRepository({ db }) {
       });
       return result.count;
     },
+    /**
+     * What binds an account to a tenant's credential setup (Identity and Access Administration): the account, whether its email is
+     * verified, the tenants whose redeemed `set_password` token credentialed it, and the NORMALISED emails of this tenant's live
+     * (pending or used) tokens for it. Locks the user row so a concurrent redeem and this acceptance serialise.
+     * @param {{ userId: string, tenantId: string }} input
+     */
+    async loadAcceptanceBinding({ userId, tenantId }, client = db) {
+      await client.$queryRaw`SELECT id FROM users WHERE id = ${userId}::uuid FOR UPDATE`;
+      const user = await client.user.findUnique({
+        where: { id: userId },
+        select: { id: true, email: true, emailVerifiedAt: true },
+      });
+      const credentialed = await client.credentialSetupToken.findMany({
+        where: { userId, purpose: "set_password", status: "used" },
+        select: { tenantId: true },
+        distinct: ["tenantId"],
+      });
+      const live = await client.credentialSetupToken.findMany({
+        where: { tenantId, userId, status: { in: ["pending", "used"] } },
+        select: { emailNormalized: true },
+      });
+      return {
+        user,
+        credentialedTenantIds: credentialed.map((row) => row.tenantId),
+        liveTokenEmails: live.map((row) => row.emailNormalized),
+      };
+    },
     transaction: (fn) => db.$transaction(fn),
     /** @param {{ tenantId: string }} input */
     findTenant: ({ tenantId }) =>

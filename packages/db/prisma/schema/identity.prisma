@@ -63,6 +63,8 @@ model User {
   status          UserStatus @default(active)
   passwordHash    String?    @map("password_hash")
   emailVerifiedAt DateTime?  @map("email_verified_at") @db.Timestamptz(6)
+  /// Identity and Access Administration (Local provider): when the current password was set (null: never, or the mock provider).
+  passwordChangedAt DateTime? @map("password_changed_at") @db.Timestamptz(6)
   lastLoginAt     DateTime?  @map("last_login_at") @db.Timestamptz(6)
   createdAt       DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt       DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
@@ -95,6 +97,8 @@ model TenantMembership {
   workspaceMembers WorkspaceMember[]
   ownedWorkspaces  Workspace[]          @relation("WorkspaceOwner")
   preference       UserPreference?
+  credentialTokens CredentialSetupToken[] @relation("CredentialTokenUser")
+  issuedCredentialTokens CredentialSetupToken[] @relation("CredentialTokenIssuer")
 
   @@unique([tenantId, userId])
   @@index([userId, status])

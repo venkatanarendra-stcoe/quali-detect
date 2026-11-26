@@ -1,3 +1,4 @@
+import { pendingApprovalResponseSchema } from "../../admin-changes/schemas/index.js";
 import { OPENAPI_TAG } from "../constants/index.js";
 import {
   assignmentListResponseSchema,
@@ -47,9 +48,10 @@ export const roleAssignmentRoutes = (controller, authz) =>
         preHandler: manage,
         schema: {
           tags: tag,
-          summary: "Assign a role to a user or group at tenant scope (escalation-checked)",
+          summary:
+            "Assign a role to a user or group at tenant scope (escalation-checked; 202 with a request when it confers a privileged key and a second administrator must approve)",
           body: createAssignmentBodySchema,
-          response: { 201: assignmentResponseSchema },
+          response: { 201: assignmentResponseSchema, 202: pendingApprovalResponseSchema },
         },
       },
       controller.create,

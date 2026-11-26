@@ -57,17 +57,17 @@ enum AuditActorType {
 /// GLOBAL user (no tenantId): a person may belong to several tenants through `tenant_memberships`. Emails are stored lowercase.
 /// Credential columns are nullable until the identity module specifies authentication.
 model User {
-  id              String     @id @default(uuid()) @db.Uuid
-  email           String     @unique
-  name            String
-  status          UserStatus @default(active)
-  passwordHash    String?    @map("password_hash")
-  emailVerifiedAt DateTime?  @map("email_verified_at") @db.Timestamptz(6)
+  id                String     @id @default(uuid()) @db.Uuid
+  email             String     @unique
+  name              String
+  status            UserStatus @default(active)
+  passwordHash      String?    @map("password_hash")
+  emailVerifiedAt   DateTime?  @map("email_verified_at") @db.Timestamptz(6)
   /// Identity and Access Administration (Local provider): when the current password was set (null: never, or the mock provider).
-  passwordChangedAt DateTime? @map("password_changed_at") @db.Timestamptz(6)
-  lastLoginAt     DateTime?  @map("last_login_at") @db.Timestamptz(6)
-  createdAt       DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt       DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
+  passwordChangedAt DateTime?  @map("password_changed_at") @db.Timestamptz(6)
+  lastLoginAt       DateTime?  @map("last_login_at") @db.Timestamptz(6)
+  createdAt         DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   memberships        TenantMembership[]
   sessions           Session[]
@@ -92,13 +92,16 @@ model TenantMembership {
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   user   User   @relation(fields: [userId], references: [id], onDelete: Restrict)
 
-  groupMembers     GroupMember[]
-  userAssignments  UserRoleAssignment[]
-  workspaceMembers WorkspaceMember[]
-  ownedWorkspaces  Workspace[]          @relation("WorkspaceOwner")
-  preference       UserPreference?
-  credentialTokens CredentialSetupToken[] @relation("CredentialTokenUser")
+  groupMembers           GroupMember[]
+  userAssignments        UserRoleAssignment[]
+  workspaceMembers       WorkspaceMember[]
+  ownedWorkspaces        Workspace[]            @relation("WorkspaceOwner")
+  preference             UserPreference?
+  credentialTokens       CredentialSetupToken[] @relation("CredentialTokenUser")
   issuedCredentialTokens CredentialSetupToken[] @relation("CredentialTokenIssuer")
+  adminChangesRequested  AdminChangeRequest[]   @relation("AdminChangeRequester")
+  adminChangesAsSubject  AdminChangeRequest[]   @relation("AdminChangeSubject")
+  adminChangesDecided    AdminChangeRequest[]   @relation("AdminChangeDecider")
 
   @@unique([tenantId, userId])
   @@index([userId, status])

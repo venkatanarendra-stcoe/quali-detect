@@ -1,3 +1,4 @@
+import { adminChangesModule } from "./admin-changes/index.js";
 import { auditLogsModule } from "./audit-logs/index.js";
 import { integrationsModule } from "./integrations/index.js";
 import { scmWebhooksModule } from "./scm-webhooks/index.js";
@@ -45,4 +46,5 @@ export const modules = [
   tenantAiSettingsModule,
   findingsModule,
   reportingModule,
+  adminChangesModule,
 ];

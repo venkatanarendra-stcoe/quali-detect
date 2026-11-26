@@ -1,7 +1,9 @@
-import { partitionPermissionKeys } from "@qmentisai/shared";
+import { partitionPermissionKeys, privilegedKeysIn } from "@qmentisai/shared";
 import { ConflictError, NotFoundError, ValidationError } from "../../../errors/app-error.js";
 import { AUDIT_ACTIONS } from "../../../audit/actions.js";
-import { assertCanGrant } from "../../../authz/escalation.js";
+import { assertCanGrant, recordGrantExemption } from "../../../authz/escalation.js";
+import { toPendingApprovalDto } from "../../admin-changes/mappers/index.js";
+import { PENDING_APPROVAL } from "../../admin-changes/services/gate.js";
 import { isUniqueViolation, toPage } from "../../../lib/http.js";
 import { toAssignmentDto } from "../mappers/index.js";
 import { roleAssignmentPolicy } from "../policies/index.js";
@@ -10,12 +12,17 @@ import { roleAssignmentPolicy } from "../policies/index.js";
  * Role assignment use cases for tenant scope and workspace scope (docs/AUTHORIZATION.md §5.7, §6.2). Creating or
  * re-enabling an assignment is subject to the escalation guard; revoking must leave the tenant (or workspace) an
  * administrator. `scope` is `{ scopeType: "tenant" }` or `{ scopeType: "workspace", workspace }` (the loaded workspace).
- * @param {{ repository: ReturnType<typeof import("../repositories/index.js").createRoleAssignmentRepository>, authz: any, audit: any, clock?: () => Date }} deps
+ * Creating an assignment that confers a PRIVILEGED key at tenant scope goes through the second-administrator gate (`gate`, optional): with
+ * the approval flag on it answers `{ [PENDING_APPROVAL]: request }` instead of executing (docs/modules/identity-access-admin/SPEC.md 7.2).
+ * Every grant runs under the tenant grant lock with the actor's permissions re-read inside it (SPEC 7.4); the closed exemption list
+ * (`approval.approve`, `approval.reject`, to others only) is audited at every use.
+ * @param {{ repository: ReturnType<typeof import("../repositories/index.js").createRoleAssignmentRepository>, authz: any, audit: any, gate?: ReturnType<typeof import("../../admin-changes/services/gate.js").createAdminChangeGate>, clock?: () => Date }} deps
  */
 export function createRoleAssignmentService({
   repository,
   authz,
   audit,
+  gate,
   clock = () => new Date(),
 }) {
   const where = (actor, scope) => ({
@@ -49,13 +56,15 @@ export function createRoleAssignmentService({
     status: row.status,
     expiresAt: row.expiresAt,
   });
+  /** Grant lock + fresh permissions + the administrator invariant of the scope (tenant or workspace). `fn(tx, freshActor)`. */
   const guarded = (actor, scope, fn) =>
-    scope.scopeType === "tenant"
-      ? authz.transactionKeepingAdministrator(actor.tenantId, fn)
-      : authz.transactionKeepingWorkspaceAdministrator(
-          { tenantId: actor.tenantId, workspaceId: scope.workspace.id },
-          fn,
-        );
+    authz.grantTransaction(
+      actor,
+      fn,
+      scope.scopeType === "tenant"
+        ? { keepAdministrator: true }
+        : { keepWorkspaceAdministrator: scope.workspace.id },
+    );
   async function requireAssignment(actor, scope, id, client) {
     const found = await repository.findById({ ...where(actor, scope), id }, client);
     if (!found) throw new NotFoundError();
@@ -83,13 +92,19 @@ export function createRoleAssignmentService({
       );
     },
 
-    /** @param {any} actor @param {any} scope @param {{ subjectType: "user" | "group", subjectId: string, roleId: string, expiresAt?: Date | null }} input */
-    async create(actor, scope, input) {
+    /**
+     * @param {any} actorIn @param {any} scope @param {{ subjectType: "user" | "group", subjectId: string, roleId: string, expiresAt?: Date | null, reason?: string }} input
+     * @param {{ tx?: any, skipApproval?: boolean, approval?: { requestId: string | null, approvedByUserId: string | null } }} [options] `tx` + `skipApproval`: the admin-change service executes an approved request inside its own transaction (`actorIn` is then the requester with permissions re-resolved)
+     */
+    async create(actorIn, scope, input, options = {}) {
       if (scope.workspace) roleAssignmentPolicy.assertWorkspaceMutable(scope.workspace);
       roleAssignmentPolicy.assertFutureExpiry(input.expiresAt, clock());
       const { subjectType: kind, subjectId } = input;
+      const run = options.tx
+        ? (fn) => fn(options.tx, actorIn)
+        : (fn) => authz.grantTransaction(actorIn, fn);
       try {
-        const created = await authz.transaction(async (tx) => {
+        const created = await run(async (tx, actor) => {
           const role = await repository.findVisibleRole(
             { tenantId: actor.tenantId, id: input.roleId },
             tx,
@@ -119,9 +134,29 @@ export function createRoleAssignmentService({
                 )
               : await repository.findGroup({ tenantId: actor.tenantId, id: subjectId }, tx);
           if (!subjectExists) throw new NotFoundError();
-          assertCanGrant(actor.permissions, keys, target(scope), {
+          const exempted = assertCanGrant(actor.permissions, keys, target(scope), {
             self: await reachesActor(actor, kind, subjectId, tx),
           });
+          // Second administrator (SPEC 7.2): a tenant-scope assignment that confers a privileged key is filed, not executed.
+          const privileged = scope.scopeType === "tenant" ? privilegedKeysIn(keys) : [];
+          if (gate && !options.skipApproval && privileged.length > 0) {
+            const screened = await gate.screen({
+              tx,
+              actor,
+              privilegedKeys: privileged,
+              reason: input.reason,
+              operation: {
+                type: "assign_role",
+                subjectType: kind,
+                subjectId,
+                roleId: role.id,
+                scopeType: "tenant",
+                expiresAt: input.expiresAt ? input.expiresAt.toISOString() : null,
+              },
+            });
+            if (screened.mode === "pending")
+              return { [PENDING_APPROVAL]: toPendingApprovalDto(screened.request) };
+          }
           const row = await repository.create(
             {
               kind,
@@ -149,11 +184,29 @@ export function createRoleAssignmentService({
           await audit.tenant.record(
             entry(actor, scope, AUDIT_ACTIONS.ROLE_ASSIGNMENT_CREATED, row.id, {
               changes: { after: summary(kind, row) },
+              ...(options.approval?.requestId
+                ? {
+                    metadata: {
+                      adminChangeRequestId: options.approval.requestId,
+                      approvedByUserId: options.approval.approvedByUserId,
+                    },
+                  }
+                : {}),
             }),
             { tx },
           );
+          await recordGrantExemption({
+            audit,
+            tx,
+            actor,
+            exempted,
+            via: "role_assignment",
+            subject: { type: kind, id: subjectId },
+            workspaceId: scope.workspace?.id,
+          });
           return { kind, row };
         });
+        if (created[PENDING_APPROVAL]) return created;
         return toAssignmentDto(created.kind, created.row);
       } catch (error) {
         if (isUniqueViolation(error))
@@ -163,10 +216,10 @@ export function createRoleAssignmentService({
     },
 
     /** Change status (suspend/reactivate) or expiry. Anything that grants more (reactivate, extend) is escalation-checked again. */
-    async update(actor, scope, id, patch) {
+    async update(actorIn, scope, id, patch) {
       if (scope.workspace) roleAssignmentPolicy.assertWorkspaceMutable(scope.workspace);
       if (patch.expiresAt) roleAssignmentPolicy.assertFutureExpiry(patch.expiresAt, clock());
-      const updated = await guarded(actor, scope, async (tx) => {
+      const updated = await guarded(actorIn, scope, async (tx, actor) => {
         const { kind, row } = await requireAssignment(actor, scope, id, tx);
         const extends_ =
           (patch.status === "active" && row.status !== "active") ||
@@ -174,8 +227,17 @@ export function createRoleAssignmentService({
           (patch.expiresAt && row.expiresAt && patch.expiresAt > row.expiresAt);
         if (extends_) {
           const subjectId = kind === "user" ? row.userId : row.groupId;
-          assertCanGrant(actor.permissions, keysOf(row.role), target(scope), {
+          const exempted = assertCanGrant(actor.permissions, keysOf(row.role), target(scope), {
             self: await reachesActor(actor, kind, subjectId, tx),
+          });
+          await recordGrantExemption({
+            audit,
+            tx,
+            actor,
+            exempted,
+            via: "role_assignment_update",
+            subject: { type: kind, id: subjectId },
+            workspaceId: scope.workspace?.id,
           });
         }
         const next = await repository.update(
@@ -204,9 +266,9 @@ export function createRoleAssignmentService({
       return toAssignmentDto(updated.kind, updated.row);
     },
 
-    async revoke(actor, scope, id) {
+    async revoke(actorIn, scope, id) {
       if (scope.workspace) roleAssignmentPolicy.assertWorkspaceMutable(scope.workspace);
-      return guarded(actor, scope, async (tx) => {
+      return guarded(actorIn, scope, async (tx, actor) => {
         const { kind, row } = await requireAssignment(actor, scope, id, tx);
         await repository.delete({ kind, tenantId: actor.tenantId, id }, tx);
         await audit.tenant.record(

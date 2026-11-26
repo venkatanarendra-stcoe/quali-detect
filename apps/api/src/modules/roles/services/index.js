@@ -1,4 +1,4 @@
-import { PERMISSION_CATALOG, partitionPermissionKeys } from "@qmentisai/shared";
+import { PERMISSION_CATALOG, partitionPermissionKeys, privilegedKeysIn } from "@qmentisai/shared";
 import { ERROR_CODES } from "@qmentisai/contracts";
 import {
   AppError,
@@ -7,7 +7,9 @@ import {
   ValidationError,
 } from "../../../errors/app-error.js";
 import { AUDIT_ACTIONS, diffKeys } from "../../../audit/actions.js";
-import { assertCanGrant } from "../../../authz/escalation.js";
+import { assertCanGrant, recordGrantExemption } from "../../../authz/escalation.js";
+import { toPendingApprovalDto } from "../../admin-changes/mappers/index.js";
+import { PENDING_APPROVAL } from "../../admin-changes/services/gate.js";
 import { isUniqueViolation, toPage } from "../../../lib/http.js";
 import { toPermissionDto, toRoleDto } from "../mappers/index.js";
 import { rolePolicy } from "../policies/index.js";
@@ -24,9 +26,12 @@ const slugify = (name) =>
  * Custom role use cases (docs/AUTHORIZATION.md §5.6, §6.3). A role holds catalog keys of tenant and workspace scope only;
  * the author may include only keys they hold (tenant administrators may include any), nobody may add keys to a role they
  * themselves hold unless they already have them (SOD-3), and every change is audited with a key diff.
- * @param {{ repository: ReturnType<typeof import("../repositories/index.js").createRoleRepository>, authz: any, audit: any, clock?: () => Date }} deps
+ * Grant-only-what-you-hold with the closed exemption (`approval.approve`, `approval.reject`, to others only, audited) holds on create,
+ * clone and edit; every change runs under the tenant grant lock with the actor's permissions re-read inside it; adding a PRIVILEGED key
+ * to a role in use goes through the second-administrator gate (`gate`).
+ * @param {{ repository: ReturnType<typeof import("../repositories/index.js").createRoleRepository>, authz: any, audit: any, gate?: ReturnType<typeof import("../../admin-changes/services/gate.js").createAdminChangeGate>, clock?: () => Date }} deps
  */
-export function createRoleService({ repository, authz, audit, clock = () => new Date() }) {
+export function createRoleService({ repository, authz, audit, gate, clock = () => new Date() }) {
   const entry = (actor, action, roleId, extra = {}) => ({
     tenantId: actor.tenantId,
     actorUserId: actor.userId,
@@ -86,16 +91,16 @@ export function createRoleService({ repository, authz, audit, clock = () => new 
       return toRoleDto(await requireVisible(actor, roleId));
     },
 
-    /** @param {any} actor @param {{ name: string, description: string, permissions?: string[], cloneFromRoleId?: string }} input */
-    async create(actor, input) {
-      const source = input.cloneFromRoleId
-        ? await requireVisible(actor, input.cloneFromRoleId)
-        : null;
-      const keys = [...new Set(input.permissions ?? (source ? keysOf(source) : []))].sort();
-      validateKeys(keys);
-      assertCanGrant(actor.permissions, keys, { scope: "tenant" });
+    /** @param {any} actorIn @param {{ name: string, description: string, permissions?: string[], cloneFromRoleId?: string }} input */
+    async create(actorIn, input) {
       try {
-        const role = await authz.transaction(async (tx) => {
+        const role = await authz.grantTransaction(actorIn, async (tx, actor) => {
+          const source = input.cloneFromRoleId
+            ? await requireVisible(actor, input.cloneFromRoleId, tx)
+            : null;
+          const keys = [...new Set(input.permissions ?? (source ? keysOf(source) : []))].sort();
+          validateKeys(keys);
+          const exempted = assertCanGrant(actor.permissions, keys, { scope: "tenant" });
           const created = await repository.create(
             {
               tenantId: actor.tenantId,
@@ -116,6 +121,14 @@ export function createRoleService({ repository, authz, audit, clock = () => new 
             }),
             { tx },
           );
+          await recordGrantExemption({
+            audit,
+            tx,
+            actor,
+            exempted,
+            via: source ? "role_clone" : "role_create",
+            subject: { type: "role", id: created.id },
+          });
           return created;
         });
         return toRoleDto(role);
@@ -124,36 +137,62 @@ export function createRoleService({ repository, authz, audit, clock = () => new 
       }
     },
 
-    /** Edits apply to every holder immediately; removing the last administrator capability is refused (409). */
-    async update(actor, roleId, patch) {
-      const role = await requireVisible(actor, roleId);
-      rolePolicy.assertCustom(role);
-      const before = keysOf(role);
-      const after = patch.permissions ? [...new Set(patch.permissions)].sort() : before;
-      if (patch.permissions) {
-        validateKeys(after);
-        const { added } = diffKeys(before, after);
-        if (added.length > 0) {
-          assertCanGrant(actor.permissions, added, { scope: "tenant" });
-          // Adding keys to a role you hold would raise your own access: you must already hold them (even administrators).
-          if (
-            await repository.userHoldsRole({
-              tenantId: actor.tenantId,
-              userId: actor.userId,
-              roleId,
-              now: clock(),
-            })
-          ) {
-            assertCanGrant(actor.permissions, added, { scope: "tenant" }, { self: true });
-          }
-        }
-      }
-      const data = {
-        ...(patch.name ? { name: patch.name } : {}),
-        ...(patch.description ? { description: patch.description } : {}),
-      };
+    /**
+     * Edits apply to every holder immediately; removing the last administrator capability is refused (409). Adding a PRIVILEGED key to a
+     * role in use is a privileged grant: with the approval flag on nothing is changed and `{ [PENDING_APPROVAL]: request }` is returned.
+     * @param {any} actorIn @param {string} roleId @param {any} patch
+     * @param {{ tx?: any, skipApproval?: boolean, approval?: { requestId: string | null, approvedByUserId: string | null } }} [options] `tx` + `skipApproval`: executed by the admin-change service inside its own transaction
+     */
+    async update(actorIn, roleId, patch, options = {}) {
+      const run = options.tx
+        ? (fn) => fn(options.tx, actorIn)
+        : (fn) => authz.grantTransaction(actorIn, fn, { keepAdministrator: true });
       try {
-        const updated = await authz.transactionKeepingAdministrator(actor.tenantId, async (tx) => {
+        const updated = await run(async (tx, actor) => {
+          const role = await requireVisible(actor, roleId, tx);
+          rolePolicy.assertCustom(role);
+          const before = keysOf(role);
+          const after = patch.permissions ? [...new Set(patch.permissions)].sort() : before;
+          let exempted = [];
+          if (patch.permissions) {
+            validateKeys(after);
+            const { added } = diffKeys(before, after);
+            if (added.length > 0) {
+              exempted = assertCanGrant(actor.permissions, added, { scope: "tenant" });
+              // Adding keys to a role you hold would raise your own access: you must already hold them, with NO exemption.
+              if (
+                await repository.userHoldsRole({
+                  tenantId: actor.tenantId,
+                  userId: actor.userId,
+                  roleId,
+                  now: clock(),
+                })
+              ) {
+                assertCanGrant(actor.permissions, added, { scope: "tenant" }, { self: true });
+              }
+              const privileged = privilegedKeysIn(added);
+              if (
+                gate &&
+                !options.skipApproval &&
+                privileged.length > 0 &&
+                (await repository.countAssignments({ tenantId: actor.tenantId, roleId }, tx)) > 0
+              ) {
+                const screened = await gate.screen({
+                  tx,
+                  actor,
+                  privilegedKeys: privileged,
+                  reason: patch.reason,
+                  operation: { type: "role_keys_add", roleId, addedKeys: added },
+                });
+                if (screened.mode === "pending")
+                  return { [PENDING_APPROVAL]: toPendingApprovalDto(screened.request) };
+              }
+            }
+          }
+          const data = {
+            ...(patch.name ? { name: patch.name } : {}),
+            ...(patch.description ? { description: patch.description } : {}),
+          };
           const next = await repository.update(
             {
               tenantId: actor.tenantId,
@@ -175,12 +214,28 @@ export function createRoleService({ repository, authz, audit, clock = () => new 
                   : {}),
                 permissions: diffKeys(before, after),
               },
+              ...(options.approval?.requestId
+                ? {
+                    metadata: {
+                      adminChangeRequestId: options.approval.requestId,
+                      approvedByUserId: options.approval.approvedByUserId,
+                    },
+                  }
+                : {}),
             }),
             { tx },
           );
+          await recordGrantExemption({
+            audit,
+            tx,
+            actor,
+            exempted,
+            via: "role_update",
+            subject: { type: "role", id: roleId },
+          });
           return next;
         });
-        return toRoleDto(updated);
+        return updated[PENDING_APPROVAL] ? updated : toRoleDto(updated);
       } catch (error) {
         throw isUniqueViolation(error) ? nameTaken() : error;
       }

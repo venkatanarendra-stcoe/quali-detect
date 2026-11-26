@@ -8,15 +8,17 @@
  *  - IAA1 (part A1, identity core: the identity-provider seam, credential setup tokens, set-password redeem, the cross-tenant acceptance fix):
  *    `IAA1-NN`, each tagged with the SPEC 15.2 family it proves (`IAA-S01` isolation, `S02` matrix, `S06` tokens and credentials, `S12` audit,
  *    `S13` DTO, `S14` provider seam).
- * Other parts (A2 admin-change approval, A3 hardening) add THEIR OWN line here and their own file; a part that is not built counts 0.
+ *  - IAA2 (part A2, `iaa-a2-checks.js`): `IAA2-01..18`, the second-administrator approval mechanism and the grant rule.
+ * Other parts (A3 hardening) add THEIR OWN line here and their own file; a part that is not built counts 0.
  * @type {Readonly<Record<string, number>>}
  */
 export const EXPECTED_IAA_CHECKS = Object.freeze({
   IAA1: 30,
+  IAA2: 18,
 });
 
 /** The part names in registration order. */
-export const IAA_PARTS = Object.freeze(["IAA1"]);
+export const IAA_PARTS = Object.freeze(["IAA1", "IAA2"]);
 
 /** Sum of the expected counts, added to the base count of the suite. */
 export const IAA_CHECKS_TOTAL = Object.values(EXPECTED_IAA_CHECKS).reduce((a, b) => a + b, 0);

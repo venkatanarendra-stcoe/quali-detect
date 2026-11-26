@@ -32,6 +32,10 @@ export const PERMISSION_CATALOG = Object.freeze(
       ["tenant_settings.manage", "Change organization settings"],
       ["usage.view", "See usage and consumption"],
       ["audit_log.view_all", "See the tenant-wide audit log"],
+      [
+        "admin_change.approve",
+        "Approve or reject a privileged change requested by another administrator",
+      ],
     ]),
     ...define("workspace", [
       ["workspace.view", "See the workspace (gate for seeing anything inside it)"],

@@ -1,4 +1,5 @@
 import { actorFrom } from "../../../lib/http.js";
+import { PENDING_APPROVAL } from "../../admin-changes/services/gate.js";
 
 /** @param {{ service: ReturnType<typeof import("../services/index.js").createGroupService> }} deps */
 export function createGroupController({ service }) {
@@ -23,10 +24,16 @@ export function createGroupController({ service }) {
       );
       return reply.paginated(items, pagination);
     },
-    addMember: async (request, reply) =>
-      reply.success(
-        await service.addMember(actorFrom(request), request.params.groupId, request.params.userId),
-      ),
+    addMember: async (request, reply) => {
+      const result = await service.addMember(
+        actorFrom(request),
+        request.params.groupId,
+        request.params.userId,
+      );
+      return result[PENDING_APPROVAL]
+        ? reply.code(202).success(result[PENDING_APPROVAL])
+        : reply.success(result);
+    },
     removeMember: async (request, reply) =>
       reply.success(
         await service.removeMember(

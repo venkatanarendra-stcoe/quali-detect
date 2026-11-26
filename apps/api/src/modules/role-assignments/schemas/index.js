@@ -28,6 +28,8 @@ export const createAssignmentBodySchema = z
     subjectId: z.string().uuid(),
     roleId: z.string().uuid(),
     expiresAt: futureDate.nullish(),
+    /** Why a privileged grant is asked for (kept on the admin change request when one is filed; 5 to 500 characters). */
+    reason: z.string().trim().min(5).max(500).optional(),
   })
   .strict();
 export const updateAssignmentBodySchema = atLeastOne(

@@ -96,6 +96,10 @@ const envSchema = z.object({
   // App the link points at (no path); default http://localhost:5173 outside production, required in production while the credential flag is on.
   IAA_INVITATION_TRANSPORT: z.enum(["none", "log"]).default("none"),
   IAA_SETUP_LINK_ORIGIN: z.string().url().optional(),
+  // Identity and Access Administration (docs/modules/identity-access-admin/SPEC.md 17): IAA_ENABLED is the module master flag (shared by all
+  // parts; OFF = every new route answers the identical 404 and nothing is written or queued); IAA_ADMIN_CHANGE_APPROVAL_ENABLED turns the
+  // second-administrator approval of privileged grants ON (it has no effect while IAA_ENABLED is false). Both default to false.
+  IAA_ADMIN_CHANGE_APPROVAL_ENABLED: booleanFlag.default("false"),
   // Realtime (docs/modules/executions/SPEC.md §9.4 and §17.ad): Socket.IO hints, OFF unless enabled. Single instance only (no Redis
   // adapter): the `realtime` queue consumer and the sockets live in this process.
   REALTIME_ENABLED: booleanFlag.optional(),
@@ -413,6 +417,8 @@ export function loadConfig(env = process.env) {
       requireVerifiedEmail: e.IAA_REQUIRE_VERIFIED_EMAIL,
       invitationTransport: e.IAA_INVITATION_TRANSPORT,
       setupLinkOrigin: e.IAA_SETUP_LINK_ORIGIN ?? DEV_ORIGINS[0],
+      /** The second-administrator approval is active only while the module is on AND its own flag is on. */
+      adminChangeApprovalEnabled: e.IAA_ENABLED && e.IAA_ADMIN_CHANGE_APPROVAL_ENABLED,
     }),
     realtime: Object.freeze({
       enabled: e.REALTIME_ENABLED ?? false,

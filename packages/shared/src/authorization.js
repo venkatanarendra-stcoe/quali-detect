@@ -1,3 +1,4 @@
+import { isGrantableWithoutHolding } from "./admin-change/constants.js";
 import { PERMISSION_CATALOG } from "./permissions.js";
 
 /**
@@ -162,19 +163,31 @@ export function partitionPermissionKeys(keys) {
 
 /**
  * Capability-based "tenant administrator" test (no role names): holds both `role.manage` and `role_assignment.manage_tenant`.
- * Such callers may grant keys they do not hold themselves (decision 5: approval keys absent from Admin can be granted
- * through custom roles), but never to themselves (SOD-3).
+ * Such callers may hand OTHERS the keys of the closed list `ADMIN_GRANTABLE_WITHOUT_HOLDING` (`approval.approve` and
+ * `approval.reject`, decision 5) without holding them, and nothing else; never to themselves (SOD-3).
  * @param {Partial<PermissionSet> | null | undefined} permissions
  */
 export const isTenantAdministrator = (permissions) =>
   can(permissions, "role.manage") && can(permissions, "role_assignment.manage_tenant");
 
+/** Whether `actor` holds `key` for a grant at `target`: tenant keys at tenant scope, workspace keys in every workspace (tenant target) or in that workspace. */
+function holdsForTarget(actor, key, target) {
+  const keyScope = SCOPE_BY_KEY.get(key);
+  if (target.scope === "tenant") {
+    return keyScope === "tenant" ? can(actor, key) : (actor?.allWorkspaces?.includes(key) ?? false);
+  }
+  return keyScope === "workspace"
+    ? can(actor, key, { type: "workspace", workspaceId: target.workspaceId })
+    : true; // tenant keys have no effect at workspace scope: nothing to hold
+}
+
 /**
- * Escalation guard (§5.6, §6.2, SOD-3): the keys of a role the actor may NOT hand out.
+ * Grant-only-what-you-hold (§5.6, §6.2, SOD-3; owner ruling 2026-11-26): the keys of a role the actor may NOT hand out.
  * - target `{ scope: "tenant" }`: tenant keys must be held at tenant scope; workspace keys must be held in every workspace.
  * - target `{ scope: "workspace", workspaceId }`: only workspace keys count (tenant keys are ignored at workspace scope)
  *   and must be held in that workspace.
- * - tenant administrators are exempt unless `self` is true (granting to oneself).
+ * - the ONLY exemption is the closed list `ADMIN_GRANTABLE_WITHOUT_HOLDING` for a tenant administrator, never when `self`
+ *   is true (granting to oneself, or to a group the actor belongs to).
  * @param {Partial<PermissionSet>} actor
  * @param {{ tenantKeys?: readonly string[], workspaceKeys?: readonly string[] }} keys
  * @param {{ scope: "tenant" } | { scope: "workspace", workspaceId: string }} target
@@ -182,17 +195,32 @@ export const isTenantAdministrator = (permissions) =>
  * @returns {string[]} sorted missing keys; empty means allowed
  */
 export function findUngrantableKeys(actor, keys, target, { self = false } = {}) {
-  if (!self && isTenantAdministrator(actor)) return [];
+  const exempt = !self && isTenantAdministrator(actor);
   const missing = [];
   const { tenantKeys = [], workspaceKeys = [] } = keys;
-  if (target.scope === "tenant") {
-    for (const key of tenantKeys) if (!can(actor, key)) missing.push(key);
-    for (const key of workspaceKeys) if (!actor?.allWorkspaces?.includes(key)) missing.push(key);
-  } else {
-    for (const key of workspaceKeys) {
-      if (!can(actor, key, { type: "workspace", workspaceId: target.workspaceId }))
-        missing.push(key);
-    }
+  const considered = target.scope === "tenant" ? [...tenantKeys, ...workspaceKeys] : workspaceKeys;
+  for (const key of considered) {
+    if (holdsForTarget(actor, key, target)) continue;
+    if (exempt && isGrantableWithoutHolding(key)) continue;
+    missing.push(key);
   }
   return missing.sort();
+}
+
+/**
+ * The keys of a grant that pass ONLY because of the administrator exemption: on the closed list, not held by the actor for the
+ * target, handed to others by a tenant administrator. Callers audit every non-empty result (`authz.grant_exemption_used`).
+ * @param {Partial<PermissionSet>} actor
+ * @param {{ tenantKeys?: readonly string[], workspaceKeys?: readonly string[] }} keys
+ * @param {{ scope: "tenant" } | { scope: "workspace", workspaceId: string }} target
+ * @param {{ self?: boolean }} [options]
+ * @returns {string[]} sorted
+ */
+export function findExemptedKeys(actor, keys, target, { self = false } = {}) {
+  if (self || !isTenantAdministrator(actor)) return [];
+  const { tenantKeys = [], workspaceKeys = [] } = keys;
+  const considered = target.scope === "tenant" ? [...tenantKeys, ...workspaceKeys] : workspaceKeys;
+  return considered
+    .filter((key) => isGrantableWithoutHolding(key) && !holdsForTarget(actor, key, target))
+    .sort();
 }

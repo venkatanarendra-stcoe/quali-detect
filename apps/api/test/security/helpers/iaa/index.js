@@ -1,6 +1,7 @@
 import { buildFindingsWorld } from "../findings/findings-world.js";
 import { EXPECTED_IAA_CHECKS, IAA_PARTS } from "./expected.js";
 import { IAA1_CHECKS } from "./iaa-a1-checks.js";
+import { IAA2_CHECKS } from "./iaa-a2-checks.js";
 
 export { EXPECTED_IAA_CHECKS, IAA_CHECKS_TOTAL } from "./expected.js";
 
@@ -12,7 +13,7 @@ export { EXPECTED_IAA_CHECKS, IAA_CHECKS_TOTAL } from "./expected.js";
 export const buildIaaWorld = (db) => buildFindingsWorld(db);
 
 /** The checks of each part: every part registers in its own file. */
-const BY_PART = Object.freeze({ IAA1: IAA1_CHECKS });
+const BY_PART = Object.freeze({ IAA1: IAA1_CHECKS, IAA2: IAA2_CHECKS });
 
 /**
  * Every IAA check in registration order. Throws, naming the part, when a part's file holds a different number of checks than its line of

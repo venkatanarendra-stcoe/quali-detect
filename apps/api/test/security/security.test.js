@@ -74,6 +74,7 @@ import {
   REPORTING_CHECKS,
   REPORTING_CHECKS_TOTAL,
 } from "./helpers/reporting/index.js";
+import { IAA_CHECKS, IAA_CHECKS_TOTAL } from "./helpers/iaa/index.js";
 import {
   DAY_FIRES,
   NEXT_FIRES,
@@ -5778,7 +5779,7 @@ const TOKEN_MATERIAL = /ghs_stub_|ghu_stub_|BEGIN (RSA )?PRIVATE KEY/;
 // ---------------------------------------------------------------------------------------------------------------------
 {
   const add = group(
-    "Identity and Access Administration: credential setup, identity-provider seam, invitation binding",
+    "Identity and Access Administration: credential setup, identity-provider seam, invitation binding, admin changes and the grant rule",
   );
   const iaaWorld = () => once("iaa", () => buildIaaWorld(suiteDb()));
   for (const { id, name, run } of IAA_CHECKS)

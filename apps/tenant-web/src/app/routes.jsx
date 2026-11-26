@@ -1,4 +1,6 @@
 import { AuditLogsPage } from "@/features/audit/index.js";
+import { GroupsPage } from "@/features/groups/index.js";
+import { UserDetailPage, UsersPage } from "@/features/users/index.js";
 import { ExecutionDetailPage, ExecutionsPage } from "@/features/executions/index.js";
 import {
   ApprovalsPage,
@@ -77,13 +79,25 @@ export const ORG_ROUTES = [
     path: "users",
     permission: "user.view",
     scope: "tenant",
-    element: planned("Users & groups", "User and group administration is planned."),
+    element: <UsersPage />,
+  },
+  {
+    path: "users/:userId",
+    permission: "user.view",
+    scope: "tenant",
+    element: <UserDetailPage />,
   },
   {
     path: "groups",
     permission: "group.view",
     scope: "tenant",
-    element: planned("Users & groups", "User and group administration is planned."),
+    element: <GroupsPage />,
+  },
+  {
+    path: "groups/:groupId",
+    permission: "group.view",
+    scope: "tenant",
+    element: <GroupsPage />,
   },
   {
     itemId: "integrations",

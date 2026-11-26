@@ -90,11 +90,14 @@ model TenantMembership {
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   user   User   @relation(fields: [userId], references: [id], onDelete: Restrict)
 
-  groupMembers     GroupMember[]
-  userAssignments  UserRoleAssignment[]
-  workspaceMembers WorkspaceMember[]
-  ownedWorkspaces  Workspace[]          @relation("WorkspaceOwner")
-  preference       UserPreference?
+  groupMembers          GroupMember[]
+  userAssignments       UserRoleAssignment[]
+  workspaceMembers      WorkspaceMember[]
+  ownedWorkspaces       Workspace[]          @relation("WorkspaceOwner")
+  preference            UserPreference?
+  adminChangesRequested AdminChangeRequest[] @relation("AdminChangeRequester")
+  adminChangesAsSubject AdminChangeRequest[] @relation("AdminChangeSubject")
+  adminChangesDecided   AdminChangeRequest[] @relation("AdminChangeDecider")
 
   @@unique([tenantId, userId])
   @@index([userId, status])

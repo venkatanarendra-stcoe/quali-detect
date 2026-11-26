@@ -1,0 +1,36 @@
+// ---------------------------------------------------------------- Admin change requests (docs/modules/identity-access-admin/SPEC.md 7.2, 8.1)
+// The second-administrator approval of privileged grants (Phase 1: kind `privileged_grant`). Tenant-owned: `tenant_id` leads the primary
+// key and every user column is a COMPOSITE foreign key to the tenant membership, so a request can never name another tenant's person.
+// CHECKs and the three guard triggers (SOD: the decider is neither the requester nor the grantee; only `pending` can change; no delete)
+// live in the migration SQL because Prisma cannot express them. Kept for the tenant's life (a governance record).
+
+/// One request for a privileged change that needs a second administrator. `operation` is a validated, immutable discriminated union
+/// (ids and enums only, no secret); `operationHash` (sha-256 of its canonical JSON) binds the approval to exactly that operation.
+model AdminChangeRequest {
+  id                String    @default(uuid()) @db.Uuid
+  tenantId          String    @map("tenant_id") @db.Uuid
+  kind              String
+  status            String    @default("pending")
+  requestedByUserId String    @map("requested_by_user_id") @db.Uuid
+  /// The person who would receive the privilege (null when the grantee is a group).
+  subjectUserId     String?   @map("subject_user_id") @db.Uuid
+  operation         Json
+  operationHash     String    @map("operation_hash")
+  reason            String
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  expiresAt         DateTime  @map("expires_at") @db.Timestamptz(6)
+  decidedByUserId   String?   @map("decided_by_user_id") @db.Uuid
+  decidedAt         DateTime? @map("decided_at") @db.Timestamptz(6)
+  decisionNote      String?   @map("decision_note")
+  executedAt        DateTime? @map("executed_at") @db.Timestamptz(6)
+  failureCode       String?   @map("failure_code")
+
+  requestedBy TenantMembership  @relation("AdminChangeRequester", fields: [tenantId, requestedByUserId], references: [tenantId, userId], onDelete: Restrict, map: "admin_change_requests_requester_fkey")
+  subject     TenantMembership? @relation("AdminChangeSubject", fields: [tenantId, subjectUserId], references: [tenantId, userId], onDelete: Restrict, map: "admin_change_requests_subject_fkey")
+  decidedBy   TenantMembership? @relation("AdminChangeDecider", fields: [tenantId, decidedByUserId], references: [tenantId, userId], onDelete: Restrict, map: "admin_change_requests_decider_fkey")
+
+  @@id([tenantId, id])
+  @@index([tenantId, status, createdAt(sort: Desc)], map: "admin_change_requests_status_idx")
+  @@index([tenantId, requestedByUserId, createdAt(sort: Desc)], map: "admin_change_requests_requester_idx")
+  @@map("admin_change_requests")
+}

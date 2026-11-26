@@ -21,6 +21,17 @@ export const AUDIT_ACTIONS = Object.freeze({
   ROLE_ASSIGNMENT_CREATED: "role_assignment.created",
   ROLE_ASSIGNMENT_UPDATED: "role_assignment.updated",
   ROLE_ASSIGNMENT_REVOKED: "role_assignment.revoked",
+  // Grant rule and second-administrator approval (docs/modules/identity-access-admin/SPEC.md 7.2, 12.4; AS_BUILT_P1A2.md). Metadata: ids,
+  // enums, key lists, counts and reason codes; never a justification of someone else's, never a secret.
+  AUTHZ_GRANT_EXEMPTION_USED: "authz.grant_exemption_used",
+  ADMIN_CHANGE_REQUESTED: "admin_change.requested",
+  ADMIN_CHANGE_APPROVED: "admin_change.approved",
+  ADMIN_CHANGE_REJECTED: "admin_change.rejected",
+  ADMIN_CHANGE_WITHDRAWN: "admin_change.withdrawn",
+  ADMIN_CHANGE_EXPIRED: "admin_change.expired",
+  ADMIN_CHANGE_FAILED: "admin_change.failed",
+  ADMIN_CHANGE_APPROVAL_DENIED: "admin_change.approval_denied",
+  ADMIN_CHANGE_SINGLE_ADMIN_WAIVER: "admin_change.single_admin_waiver",
   // Directory
   USER_INVITED: "user.invited",
   USER_ACTIVATED: "user.activated",

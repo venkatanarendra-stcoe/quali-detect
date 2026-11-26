@@ -83,6 +83,11 @@ const envSchema = z.object({
   ARTIFACT_STORE_ROOT: z.string().optional(),
   REPORTING_RO_DATABASE_URL: z.string().url().optional(),
   REPORTING_EXPORT_RETENTION_DAYS: z.coerce.number().int().min(1).max(365).default(30),
+  // Identity and Access Administration (docs/modules/identity-access-admin/SPEC.md 17): IAA_ENABLED is the module master flag (shared by all
+  // parts; OFF = every new route answers the identical 404 and nothing is written or queued); IAA_ADMIN_CHANGE_APPROVAL_ENABLED turns the
+  // second-administrator approval of privileged grants ON (it has no effect while IAA_ENABLED is false). Both default to false.
+  IAA_ENABLED: booleanFlag.default("false"),
+  IAA_ADMIN_CHANGE_APPROVAL_ENABLED: booleanFlag.default("false"),
   // Realtime (docs/modules/executions/SPEC.md §9.4 and §17.ad): Socket.IO hints, OFF unless enabled. Single instance only (no Redis
   // adapter): the `realtime` queue consumer and the sockets live in this process.
   REALTIME_ENABLED: booleanFlag.optional(),
@@ -376,6 +381,11 @@ export function loadConfig(env = process.env) {
       /** Restricted read-role connection string (a secret: never log); null in development when unset (the shared pool is used, with a warning). */
       readDatabaseUrl: e.REPORTING_RO_DATABASE_URL ?? null,
       exportRetentionDays: e.REPORTING_EXPORT_RETENTION_DAYS,
+    }),
+    iaa: Object.freeze({
+      enabled: e.IAA_ENABLED,
+      /** The second-administrator approval is active only while the module is on AND its own flag is on. */
+      adminChangeApprovalEnabled: e.IAA_ENABLED && e.IAA_ADMIN_CHANGE_APPROVAL_ENABLED,
     }),
     realtime: Object.freeze({
       enabled: e.REALTIME_ENABLED ?? false,

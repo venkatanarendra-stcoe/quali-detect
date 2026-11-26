@@ -37,6 +37,8 @@ const findingStatus = z.enum([
   "suppressed",
 ]);
 
+const adminChangeKind = z.enum(["privileged_grant", "policy_relaxation", "retention_shortening"]);
+
 export const MESSAGE_TYPES = Object.freeze({
   "organization.workspace.created": Object.freeze({
     kind: "event",
@@ -800,6 +802,34 @@ export const MESSAGE_TYPES = Object.freeze({
     scope: "tenant",
     schemaVersion: 1,
     payload: z.object({ reportId: uuid }).strict(),
+  }),
+  // Second-administrator approval events (docs/modules/identity-access-admin/SPEC.md 10, ADR-011): ids and enums only; no operation
+  // body, no key name, no reason text. Published only while IAA_ENABLED and IAA_ADMIN_CHANGE_APPROVAL_ENABLED are on.
+  "identity.admin_change.requested": Object.freeze({
+    kind: "event",
+    scope: "tenant",
+    schemaVersion: 1,
+    payload: z
+      .object({
+        requestId: uuid,
+        kind: adminChangeKind,
+        requestedByUserId: uuid,
+        subjectUserId: uuid.nullable(),
+      })
+      .strict(),
+  }),
+  "identity.admin_change.decided": Object.freeze({
+    kind: "event",
+    scope: "tenant",
+    schemaVersion: 1,
+    payload: z
+      .object({
+        requestId: uuid,
+        kind: adminChangeKind,
+        status: z.enum(["approved", "rejected", "withdrawn", "expired", "failed"]),
+        decidedByUserId: uuid.nullable(),
+      })
+      .strict(),
   }),
 });
 

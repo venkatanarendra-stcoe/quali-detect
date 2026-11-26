@@ -73,6 +73,7 @@ import {
   REPORTING_CHECKS,
   REPORTING_CHECKS_TOTAL,
 } from "./helpers/reporting/index.js";
+import { IAA_CHECKS, IAA_CHECKS_TOTAL } from "./helpers/iaa/index.js";
 import {
   DAY_FIRES,
   NEXT_FIRES,
@@ -88,7 +89,7 @@ import { buildPreferenceChecks } from "./helpers/user-preferences.js";
 import { buildWorld } from "./helpers/world.js";
 
 /** 909 checks before the Findings module (ADR-008 area 19); each part's range is pre-assigned in helpers/findings/expected.js. */
-const EXPECTED_CHECKS = 909 + FINDINGS_CHECKS_TOTAL + REPORTING_CHECKS_TOTAL;
+const EXPECTED_CHECKS = 909 + FINDINGS_CHECKS_TOTAL + REPORTING_CHECKS_TOTAL + IAA_CHECKS_TOTAL;
 const env = (name) => {
   const value = process.env[name];
   if (!value)
@@ -5767,6 +5768,24 @@ const TOKEN_MATERIAL = /ghs_stub_|ghu_stub_|BEGIN (RSA )?PRIVATE KEY/;
       name,
       { status: 200 },
       async () => ({ status: 200, json: null, problems: await run(await reportingWorld()) }),
+      (r) => r.problems,
+    );
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Identity and Access Administration (ADR-008 area 21, docs/modules/identity-access-admin/SPEC.md 15.2): ONE aggregated block; each part registers
+// in its own file (helpers/iaa/iaa-<part>-checks.js) and its own line of helpers/iaa/expected.js. Part IAA2: the second-administrator
+// approval of privileged grants and the grant rule (docs/modules/identity-access-admin/AS_BUILT_P1A2.md).
+// ---------------------------------------------------------------------------------------------------------------------
+{
+  const add = group("Identity and Access Administration: admin changes and the grant rule");
+  const iaaContext = () => once("iaa", async () => ({ db: suiteDb() }));
+  for (const { id, name, run } of IAA_CHECKS)
+    add(
+      id,
+      name,
+      { status: 200 },
+      async () => ({ status: 200, json: null, problems: await run(await iaaContext()) }),
       (r) => r.problems,
     );
 }

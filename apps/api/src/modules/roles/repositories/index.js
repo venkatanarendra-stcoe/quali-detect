@@ -49,7 +49,11 @@ export function createRoleRepository({ db }) {
         include,
       }),
     async update({ tenantId, id, data, permissionKeys }, client = db) {
-      const result = await client.role.updateMany({ where: { id, tenantId }, data });
+      // `updatedAt` is always set: an edit of the permissions alone has an empty `data`, and Prisma updates nothing (count 0, a false 404) then
+      const result = await client.role.updateMany({
+        where: { id, tenantId },
+        data: { ...data, updatedAt: new Date() },
+      });
       if (result.count === 0) return null;
       if (permissionKeys) {
         await client.rolePermission.deleteMany({ where: { roleId: id } });

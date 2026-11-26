@@ -1,15 +1,23 @@
 import { ConflictError, NotFoundError } from "../../../errors/app-error.js";
 import { AUDIT_ACTIONS } from "../../../audit/actions.js";
-import { assertCanGrant, targetOfAssignment } from "../../../authz/escalation.js";
+import { privilegedKeysIn } from "@qmentisai/shared";
+import {
+  assertCanGrant,
+  recordGrantExemption,
+  targetOfAssignment,
+} from "../../../authz/escalation.js";
+import { toPendingApprovalDto } from "../../admin-changes/mappers/index.js";
+import { PENDING_APPROVAL } from "../../admin-changes/services/gate.js";
 import { isUniqueViolation, toPage } from "../../../lib/http.js";
 import { toGroupDto, toGroupMemberDto } from "../mappers/index.js";
 
 /**
  * Group use cases. Groups are flat and grant nothing by themselves; adding a member hands them the group's role
- * assignments, so it is subject to the escalation guard.
- * @param {{ repository: ReturnType<typeof import("../repositories/index.js").createGroupRepository>, authz: any, audit: any, clock?: () => Date }} deps
+ * assignments, so it is subject to the escalation guard, runs under the tenant grant lock with the actor's permissions re-read inside it,
+ * and, when the group's live tenant-scope assignments confer a PRIVILEGED key, goes through the second-administrator gate (`gate`).
+ * @param {{ repository: ReturnType<typeof import("../repositories/index.js").createGroupRepository>, authz: any, audit: any, gate?: ReturnType<typeof import("../../admin-changes/services/gate.js").createAdminChangeGate>, clock?: () => Date }} deps
  */
-export function createGroupService({ repository, authz, audit, clock = () => new Date() }) {
+export function createGroupService({ repository, authz, audit, gate, clock = () => new Date() }) {
   const entry = (actor, action, groupId, extra = {}) => ({
     tenantId: actor.tenantId,
     actorUserId: actor.userId,
@@ -100,32 +108,76 @@ export function createGroupService({ repository, authz, audit, clock = () => new
         query,
       );
     },
-    /** Idempotent. The user must have an active tenant membership; the actor must be able to grant the group's roles. */
-    async addMember(actor, groupId, userId) {
-      return toGroupMemberDto(
-        await authz.transaction(async (tx) => {
-          await requireGroup(actor, groupId, tx);
-          if (!(await repository.findActiveMembership({ tenantId: actor.tenantId, userId }, tx)))
-            throw new NotFoundError();
-          const assignments = await repository.listLiveAssignments(
-            { tenantId: actor.tenantId, groupId, now: clock() },
+    /**
+     * Idempotent. The user must have an active tenant membership; the actor must be able to grant the group's roles.
+     * @param {any} actorIn @param {string} groupId @param {string} userId
+     * @param {{ tx?: any, skipApproval?: boolean, reason?: string, approval?: { requestId: string | null, approvedByUserId: string | null } }} [options] `tx` + `skipApproval`: executed by the admin-change service inside its own transaction
+     */
+    async addMember(actorIn, groupId, userId, options = {}) {
+      const run = options.tx
+        ? (fn) => fn(options.tx, actorIn)
+        : (fn) => authz.grantTransaction(actorIn, fn);
+      const result = await run(async (tx, actor) => {
+        await requireGroup(actor, groupId, tx);
+        if (!(await repository.findActiveMembership({ tenantId: actor.tenantId, userId }, tx)))
+          throw new NotFoundError();
+        const assignments = await repository.listLiveAssignments(
+          { tenantId: actor.tenantId, groupId, now: clock() },
+          tx,
+        );
+        const exempted = new Set();
+        for (const a of assignments)
+          for (const key of assertCanGrant(
+            actor.permissions,
+            a.permissionKeys,
+            targetOfAssignment(a),
+            { self: userId === actor.userId },
+          ))
+            exempted.add(key);
+        // Second administrator (SPEC 7.2): joining a group whose tenant-scope assignments confer a privileged key is filed, not executed.
+        const privileged = privilegedKeysIn(
+          assignments.filter((a) => a.scopeType === "tenant").flatMap((a) => a.permissionKeys),
+        );
+        if (gate && !options.skipApproval && privileged.length > 0) {
+          const screened = await gate.screen({
             tx,
-          );
-          for (const a of assignments)
-            assertCanGrant(actor.permissions, a.permissionKeys, targetOfAssignment(a), {
-              self: userId === actor.userId,
-            });
-          const member = await repository.upsertMember(
-            { tenantId: actor.tenantId, groupId, userId, addedByUserId: actor.userId },
-            tx,
-          );
-          await audit.tenant.record(
-            entry(actor, AUDIT_ACTIONS.GROUP_MEMBER_ADDED, groupId, { metadata: { userId } }),
-            { tx },
-          );
-          return member;
-        }),
-      );
+            actor,
+            privilegedKeys: privileged,
+            reason: options.reason,
+            operation: { type: "group_member_add", groupId, userId },
+          });
+          if (screened.mode === "pending")
+            return { [PENDING_APPROVAL]: toPendingApprovalDto(screened.request) };
+        }
+        const member = await repository.upsertMember(
+          { tenantId: actor.tenantId, groupId, userId, addedByUserId: actor.userId },
+          tx,
+        );
+        await audit.tenant.record(
+          entry(actor, AUDIT_ACTIONS.GROUP_MEMBER_ADDED, groupId, {
+            metadata: {
+              userId,
+              ...(options.approval?.requestId
+                ? {
+                    adminChangeRequestId: options.approval.requestId,
+                    approvedByUserId: options.approval.approvedByUserId,
+                  }
+                : {}),
+            },
+          }),
+          { tx },
+        );
+        await recordGrantExemption({
+          audit,
+          tx,
+          actor,
+          exempted: [...exempted].sort(),
+          via: "group_member",
+          subject: { type: "group", id: groupId },
+        });
+        return member;
+      });
+      return result[PENDING_APPROVAL] ? result : toGroupMemberDto(result);
     },
     async removeMember(actor, groupId, userId) {
       return authz.transactionKeepingAdministrator(actor.tenantId, async (tx) => {

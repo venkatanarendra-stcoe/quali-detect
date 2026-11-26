@@ -1,3 +1,4 @@
+import { createGateFromApp } from "../admin-changes/services/gate.js";
 import { API_PREFIX, MODULE_NAME } from "./constants/index.js";
 import { createRoleAssignmentController } from "./controllers/index.js";
 import { createRoleAssignmentRepository } from "./repositories/index.js";
@@ -11,6 +12,7 @@ async function roleAssignmentsPlugin(app) {
     repository,
     authz: app.authz.service,
     audit: app.audit,
+    gate: createGateFromApp(app),
   });
   await app.register(roleAssignmentRoutes(createRoleAssignmentController({ service }), app.authz));
 }

@@ -1,3 +1,4 @@
+import { createLocalProvider } from "./local.js";
 import { createMockProvider } from "./mock.js";
 
 /**
@@ -8,6 +9,7 @@ import { createMockProvider } from "./mock.js";
  *
  * @typedef {object} AuthProvider
  * @property {string} id
+ * @property {"local" | "oidc" | "saml"} [kind] set by the identity-provider contract (`./contract.js`); the mock provider has none
  * @property {(input: { audience: "tenant" | "platform", identifier: string, secret: string }) => Promise<AuthResult | null>} authenticate
  *   Verifies credentials; returns null for ANY failure (unknown user, wrong secret, inactive account) so callers cannot tell why.
  * @property {(input: { audience: "tenant" | "platform", subjectId: string, code: string }) => Promise<boolean>} [verifyMfa]
@@ -25,6 +27,8 @@ import { createMockProvider } from "./mock.js";
  */
 export function createAuthProviders({ db, config }) {
   const providers = new Map();
+  // The Local provider (email and password, scrypt) exists only while IAA_ENABLED and IAA_LOCAL_CREDENTIALS_ENABLED (default off).
+  if (config.iaa?.localCredentialsEnabled) providers.set("local", createLocalProvider({ db }));
   if (config.auth.mock.enabled) providers.set("mock", createMockProvider({ db, config }));
   return providers;
 }

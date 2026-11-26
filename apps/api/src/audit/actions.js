@@ -27,6 +27,13 @@ export const AUDIT_ACTIONS = Object.freeze({
   USER_SUSPENDED: "user.suspended",
   USER_REMOVED: "user.removed",
   INVITATION_ACCEPTED: "user.invitation_accepted",
+  // Identity and Access Administration, credential setup (docs/modules/identity-access-admin/AS_BUILT_P1A1.md). Metadata: ids, enums and the
+  // expiry only; NEVER a token, a link, a hash or a password.
+  USER_INVITATION_RESENT: "user.invitation_resent",
+  USER_INVITATION_REVOKED: "user.invitation_revoked",
+  USER_PASSWORD_SET: "user.password_set",
+  // A refused acceptance of an invitation (the account is bound to another tenant's credential setup, or the email changed).
+  USER_INVITATION_ACCEPT_DENIED: "user.invitation_accept_denied",
   GROUP_CREATED: "group.created",
   GROUP_UPDATED: "group.updated",
   GROUP_DELETED: "group.deleted",

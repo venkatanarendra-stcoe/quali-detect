@@ -7,6 +7,7 @@ import { pipelinesModule } from "./pipelines/index.js";
 import { repositoriesModule } from "./repositories/index.js";
 import { reportingModule } from "./reporting/index.js";
 import { groupsModule } from "./groups/index.js";
+import { identityAdminModule } from "./identity-admin/index.js";
 import { identityModule } from "./identity/index.js";
 import { platformAuditLogsModule } from "./platform-audit-logs/index.js";
 import { platformIdentityModule } from "./platform-identity/index.js";
@@ -27,6 +28,7 @@ export const modules = [
   platformIdentityModule,
   platformTenantsModule,
   usersModule,
+  identityAdminModule,
   groupsModule,
   rolesModule,
   roleAssignmentsModule,

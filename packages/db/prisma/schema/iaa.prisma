@@ -1,0 +1,26 @@
+/// Identity and Access Administration, Phase 1 part A1 (docs/modules/identity-access-admin/SPEC.md 8.1, D6): one-time credential setup
+/// tokens. Only the SHA-256 of the token is stored (never the token), the row is bound to tenant + user + the normalised email at issue
+/// time, a status machine (pending -> used | revoked | expired; terminal rows are immutable, enforced by trigger) and at most ONE pending
+/// token per (tenant, user, purpose). Composite foreign keys to the membership carry the tenant (ADR-003).
+model CredentialSetupToken {
+  id              String    @id @default(uuid()) @db.Uuid
+  tenantId        String    @map("tenant_id") @db.Uuid
+  userId          String    @map("user_id") @db.Uuid
+  purpose         String
+  emailNormalized String    @map("email_normalized")
+  tokenHash       String    @unique @map("token_hash")
+  status          String    @default("pending")
+  createdByUserId String    @map("created_by_user_id") @db.Uuid
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  expiresAt       DateTime  @map("expires_at") @db.Timestamptz(6)
+  usedAt          DateTime? @map("used_at") @db.Timestamptz(6)
+  revokedAt       DateTime? @map("revoked_at") @db.Timestamptz(6)
+
+  user   TenantMembership @relation("CredentialTokenUser", fields: [tenantId, userId], references: [tenantId, userId], onDelete: Restrict, map: "credential_setup_tokens_tenant_id_user_id_fkey")
+  issuer TenantMembership @relation("CredentialTokenIssuer", fields: [tenantId, createdByUserId], references: [tenantId, userId], onDelete: Restrict, map: "credential_setup_tokens_tenant_id_created_by_fkey")
+
+  @@index([tenantId, userId, status])
+  @@index([expiresAt])
+  @@index([tenantId, createdByUserId, createdAt])
+  @@map("credential_setup_tokens")
+}

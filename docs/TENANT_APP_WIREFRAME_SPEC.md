@@ -140,7 +140,7 @@ The top bar was removed. Sidebar, top to bottom: Logo · organization name (Orga
 | Security | Security Reviews | `/workspaces/:id/reviews` | `finding.review` *(Rec.)* | **No** |
 | Security | Approvals | `/workspaces/:id/approvals` | `finding.approve` *(Rec.)* | **No** |
 | Security | Remediation | `/workspaces/:id/remediation` | `remediation.view` *(Rec.)* | **No** |
-| Security | Policies | `/workspaces/:id/policies` | `policy.view` | Yes |
+| Security | Policies | `/workspaces/:id/policies` | `policy.view` (the page is planned; the key is inert until Phase 3 of the Identity and Access Administration module, 2026-11-27 ruling) | Yes |
 | Security | Reports | `/workspaces/:id/reports` | `report.view` *(catalogue; owner ruling C-2, 2026-11-26: every built-in role sees Reports, only Admin, Manager and Lead generate)* | **No** |
 | Workspace Admin | Members & Groups | `/workspaces/:id/members` | `workspace.view` | Yes |
 | Workspace Admin | Roles & Permissions | `/workspaces/:id/roles` | `workspace.view_roles` | Yes |
@@ -235,8 +235,8 @@ Legend: ● visible · ◐ visible, read-only (actions hidden/disabled) · — h
 | T-34 | Security Reviews queue | `/workspaces/:id/reviews` | `finding.review` | Planned |
 | T-35 | Approvals queue | `/workspaces/:id/approvals` | `finding.approve` | Planned |
 | T-36 | Remediation board | `/workspaces/:id/remediation` | `remediation.view` | Planned |
-| T-37 | Policies list | `/workspaces/:id/policies` | `policy.view` | Confirmed |
-| T-38 | Policy editor | `/policies/:id` | `policy.manage` (Rec.) | Recommended |
+| T-37 | Policies list | `/workspaces/:id/policies` | `policy.view` (inert today: no API behind it; becomes the workspace-override key in Phase 3 of the Identity and Access Administration module) | Confirmed |
+| T-38 | Policy editor | `/policies/:id` | `policy.manage` (Rec.; inert today, becomes the workspace-override key in Phase 3 of the Identity and Access Administration module) | Recommended |
 | T-39 | Reports | `/workspaces/:id/reports` | `report.view` | Planned |
 | T-40 | Workspace Members & Groups | `/workspaces/:id/members` | `workspace.view` | Confirmed |
 | T-41 | Workspace Roles & Permissions | `/workspaces/:id/roles` | `workspace.view_roles` | Confirmed |

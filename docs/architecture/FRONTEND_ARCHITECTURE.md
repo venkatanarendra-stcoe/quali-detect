@@ -120,7 +120,7 @@ The sidebar header shows "All workspaces" (for every user; the back-link to the 
 | Workspace | Dashboard | `/workspaces/:id/dashboard` | `workspace.view` |
 | Workspace | Repositories | `/workspaces/:id/repositories` | `repository.view` |
 | Workspace | Pipelines | `/workspaces/:id/pipelines` | `pipeline.view` |
-| Security | Policies | `/workspaces/:id/policies` | `policy.view` |
+| Security | Policies | `/workspaces/:id/policies` | `policy.view` (page planned; the key is inert until Phase 3 of the Identity and Access Administration module) |
 | Workspace Administration | Members & Groups | `/workspaces/:id/members` | `workspace.view` |
 | Workspace Administration | Roles & Permissions | `/workspaces/:id/roles` | `workspace.view_roles` |
 | Workspace Administration | Activity | `/workspaces/:id/activity` | `workspace.view_activity` |

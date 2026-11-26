@@ -21,6 +21,10 @@ export const AUDIT_ACTIONS = Object.freeze({
   ROLE_ASSIGNMENT_CREATED: "role_assignment.created",
   ROLE_ASSIGNMENT_UPDATED: "role_assignment.updated",
   ROLE_ASSIGNMENT_REVOKED: "role_assignment.revoked",
+  // Refusals (IAA_ENABLED, docs/modules/identity-access-admin/SPEC.md 4.2): written in their own write AFTER the refused change rolled back.
+  // Metadata: operation, reason code, the refused key NAMES (escalation), scope and ids; never a secret.
+  USER_ESCALATION_REFUSED: "user.escalation_refused",
+  TENANT_LAST_ADMIN_REFUSED: "tenant.last_admin_refused",
   // Directory
   USER_INVITED: "user.invited",
   USER_ACTIVATED: "user.activated",

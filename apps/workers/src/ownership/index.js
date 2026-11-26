@@ -126,6 +126,19 @@ const RESOURCE_CHECKS = {
   // A pipeline request (docs/modules/pipelines-triggers/SPEC.md §9): the execution must exist in the tenant with exactly the
   // pipeline, repository and workspace the payload states (composite chain), and the envelope must agree with the payload.
   "pipeline.execution.requested": executionInChain,
+  // The person an identity.user.* event is about must have (had) a membership in the tenant (a removed membership row stays).
+  ...Object.fromEntries(
+    ["invited", "activated", "suspended", "removed"].map((action) => [
+      `identity.user.${action}`,
+      async (db, message) =>
+        Boolean(
+          await db.tenantMembership.findFirst({
+            where: { tenantId: message.tenantId, userId: message.payload.userId },
+            select: { id: true },
+          }),
+        ),
+    ]),
+  ),
   "organization.workspace.created": async (db, message) =>
     Boolean(
       await db.workspace.findFirst({

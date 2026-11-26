@@ -40,8 +40,14 @@ export const PERMISSION_CATALOG = Object.freeze(
       ["workspace.manage_members", "Add and remove members and groups, assign workspace roles"],
       ["workspace.view_roles", "See the workspace role matrix"],
       ["workspace.view_activity", "See workspace activity"],
-      ["policy.view", "See workspace policies"],
-      ["policy.manage", "Change workspace policy overrides"],
+      [
+        "policy.view",
+        "Reserved: see workspace policy overrides (not enforced until the policy phases)",
+      ],
+      [
+        "policy.manage",
+        "Reserved: change workspace policy overrides (not enforced until the policy phases)",
+      ],
       ["repository.view", "See repositories"],
       ["repository.connect", "Connect repositories from a provider"],
       ["repository.sync", "Sync a repository, test or rotate its webhook"],

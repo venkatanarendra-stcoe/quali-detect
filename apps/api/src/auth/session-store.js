@@ -46,6 +46,20 @@ export function createSessionStore({ db, kind }) {
         where: { [subject]: subjectId, revokedAt: null },
         data: { revokedAt: at },
       }),
+    /**
+     * Ends ONLY the live sessions of one person whose ACTIVE tenant is `tenantId` (`WHERE user_id = ? AND active_tenant_id = ?`, both
+     * indexed): a tenant administrator can never end a person's sessions in another tenant. Tenant sessions only. `client` is a
+     * transaction client when the revocation must commit with a membership change.
+     * @param {string} userId @param {string} tenantId @param {Date} at @param {any} [client]
+     */
+    revokeByUserAndTenant(userId, tenantId, at, client) {
+      if (kind !== "tenant") throw new TypeError("Only tenant sessions carry an active tenant.");
+      if (!userId || !tenantId) throw new TypeError("userId and tenantId are required.");
+      return (client ?? db)[delegate].updateMany({
+        where: { userId, activeTenantId: tenantId, revokedAt: null },
+        data: { revokedAt: at },
+      });
+    },
     /** Tenant sessions only. @param {string} id @param {string | null} tenantId */
     setActiveTenant: (id, tenantId) =>
       table().update({ where: { id }, data: { activeTenantId: tenantId } }),

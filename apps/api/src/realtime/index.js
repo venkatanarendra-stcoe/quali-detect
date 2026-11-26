@@ -62,9 +62,11 @@ export function createRealtime({ config, infra, auth, authz, logger }) {
       void startConsumer();
     },
     /** Signal from the session service: disconnect the sockets of a revoked session or subject. */
-    onSessionRevoked({ sessionId, subjectId }) {
+    onSessionRevoked({ sessionId, subjectId, tenantId }) {
       if (sessionId) server.disconnectSession(sessionId);
-      if (subjectId) server.disconnectUser(subjectId);
+      // `{ subjectId, tenantId }`: only that person's sockets of that tenant (membership suspended or removed); `{ subjectId }`: all of them.
+      if (subjectId && tenantId) server.disconnectUserTenant(subjectId, tenantId);
+      else if (subjectId) server.disconnectUser(subjectId);
     },
     /** Idempotent. */
     close() {

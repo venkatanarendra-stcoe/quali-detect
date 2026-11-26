@@ -494,6 +494,17 @@ export function createRealtimeServer({
         if (entry.userId === userId) disconnect(entry, "sessions_revoked");
     },
 
+    /**
+     * Immediate disconnect of the sockets of one user that are joined to ONE tenant (membership suspended or removed); the same
+     * person's sockets of another tenant stay. Sockets are authorized at join and re-validated on every sweep, so this only makes it immediate.
+     * @param {string} userId @param {string} tenantId
+     */
+    disconnectUserTenant(userId, tenantId) {
+      for (const entry of [...entries.values()])
+        if (entry.userId === userId && entry.tenantId === tenantId)
+          disconnect(entry, "membership_ended");
+    },
+
     /** Runs one re-validation pass now (also what the timer does every `reauthSeconds`). */
     sweep,
 

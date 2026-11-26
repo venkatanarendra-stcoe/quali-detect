@@ -74,6 +74,28 @@ export function createNotificationHandler({ db }) {
           "Notification: account reached the sign-in throttle cap",
         );
         return;
+      // identity.* administration events (SPEC identity-access-admin 10): no delivery channel exists yet, the event is only recorded.
+      // Ids only; the message carries no name, address or secret.
+      case "identity.user.invited":
+      case "identity.user.activated":
+      case "identity.user.suspended":
+      case "identity.user.removed":
+      case "identity.group.created":
+      case "identity.group.updated":
+      case "identity.group.deleted":
+      case "identity.group_member.added":
+      case "identity.group_member.removed":
+      case "identity.role.created":
+      case "identity.role.updated":
+      case "identity.role.deleted":
+      case "identity.role_assignment.created":
+      case "identity.role_assignment.updated":
+      case "identity.role_assignment.revoked":
+        log.info(
+          { attempt, subjectType: message.subject.type, subjectId: message.subject.id },
+          `Notification: ${message.type}`,
+        );
+        return;
       default:
         throw new NonRetryableError(`The notification worker does not handle "${message.type}".`, {
           reason: "unsupported-message-type",

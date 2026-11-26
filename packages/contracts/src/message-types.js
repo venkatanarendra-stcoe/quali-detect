@@ -464,6 +464,44 @@ export const MESSAGE_TYPES = Object.freeze({
       throttleScope: z.enum(["account", "ip"]),
     }),
   }),
+  // ---- identity.* administration events (docs/modules/identity-access-admin/SPEC.md 10, ADR-011). Written by the users, groups, roles and
+  // role-assignments services in the mutation's transaction while IAA_ENABLED=true. Ids only (never a name, e-mail address, token, hash or
+  // password); STRICT payloads. Nothing consumes them yet beyond the notification worker, which logs them.
+  ...Object.fromEntries(
+    [
+      [
+        "identity.user.invited",
+        z.object({ userId: uuid, invitationKind: z.enum(["membership"]) }).strict(),
+      ],
+      ["identity.user.activated", z.object({ userId: uuid }).strict()],
+      ["identity.user.suspended", z.object({ userId: uuid }).strict()],
+      ["identity.user.removed", z.object({ userId: uuid }).strict()],
+      ["identity.group.created", z.object({ groupId: uuid }).strict()],
+      ["identity.group.updated", z.object({ groupId: uuid }).strict()],
+      ["identity.group.deleted", z.object({ groupId: uuid }).strict()],
+      ["identity.group_member.added", z.object({ groupId: uuid, userId: uuid }).strict()],
+      ["identity.group_member.removed", z.object({ groupId: uuid, userId: uuid }).strict()],
+      ["identity.role.created", z.object({ roleId: uuid }).strict()],
+      ["identity.role.updated", z.object({ roleId: uuid }).strict()],
+      ["identity.role.deleted", z.object({ roleId: uuid }).strict()],
+      ...["created", "updated", "revoked"].map((action) => [
+        `identity.role_assignment.${action}`,
+        z
+          .object({
+            assignmentId: uuid,
+            subjectType: z.enum(["user", "group"]),
+            subjectId: uuid,
+            roleId: uuid,
+            scopeType: z.enum(["tenant", "workspace"]),
+            workspaceId: uuid.nullable(),
+          })
+          .strict(),
+      ]),
+    ].map(([type, payload]) => [
+      type,
+      Object.freeze({ kind: "event", scope: "tenant", schemaVersion: 1, payload }),
+    ]),
+  ),
   /**
    * Scheduled retention purge of execution logs, artifacts and (optionally) metadata (docs/modules/executions/SPEC.md ER-17,
    * §17.ac). Platform job (no tenant); the handler runs only in the scheduler worker. Periods and batch size only.

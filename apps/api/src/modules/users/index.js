@@ -1,3 +1,4 @@
+import { createIaaKit } from "../../authz/iaa-kit.js";
 import { API_PREFIX, MODULE_NAME } from "./constants/index.js";
 import { createUserController } from "./controllers/index.js";
 import { createUserRepository } from "./repositories/index.js";
@@ -12,6 +13,8 @@ async function usersPlugin(app) {
     authz: app.authz.service,
     audit: app.audit,
     entitlements: app.entitlements,
+    sessions: app.auth.sessions.tenant,
+    ...createIaaKit(app),
   });
   await app.register(userRoutes(createUserController({ service }), app.authz));
 }

@@ -5,9 +5,9 @@ const TOUCH_INTERVAL_MS = 60_000;
 /**
  * Issues, resolves and revokes sessions for one audience. Sessions expire absolutely (`expiresAt`) and when idle
  * (`lastSeenAt`); `lastSeenAt` is refreshed at most once a minute to avoid a write per request.
- * `onRevoked` is told about every revocation made through this service (`{ sessionId }` or `{ subjectId }`), AFTER it is stored, so
+ * `onRevoked` is told about every revocation made through this service (`{ sessionId }`, `{ subjectId }` or `{ subjectId, tenantId }`: one person's sessions of one tenant), AFTER it is stored, so
  * the realtime layer can disconnect the sockets of that session at once. It must not throw (a failure is swallowed).
- * @param {{ store: ReturnType<typeof import("./session-store.js").createSessionStore>, config: { auth: { sessionTtlSeconds: number, idleTimeoutSeconds: number } }, clock?: () => Date, onRevoked?: (event: { sessionId?: string, subjectId?: string }) => void }} options
+ * @param {{ store: ReturnType<typeof import("./session-store.js").createSessionStore>, config: { auth: { sessionTtlSeconds: number, idleTimeoutSeconds: number } }, clock?: () => Date, onRevoked?: (event: { sessionId?: string, subjectId?: string, tenantId?: string }) => void }} options
  */
 export function createSessionService({ store, config, clock = () => new Date(), onRevoked }) {
   const notify = (event) => {
@@ -69,6 +69,18 @@ export function createSessionService({ store, config, clock = () => new Date(), 
       notify({ subjectId });
       return result;
     },
+    /**
+     * Revokes the sessions of `userId` whose active tenant is `tenantId` (and only those). With `client` (a transaction) the write
+     * commits with the caller's change and NO signal is sent: call `signalTenantRevoked` after the commit. Without it the signal is sent here.
+     * @param {string} userId @param {string} tenantId @param {{ client?: any }} [options]
+     */
+    revokeByUserAndTenant: async (userId, tenantId, { client } = {}) => {
+      const result = await store.revokeByUserAndTenant(userId, tenantId, clock(), client);
+      if (!client) notify({ subjectId: userId, tenantId });
+      return result;
+    },
+    /** After the commit of a change that called `revokeByUserAndTenant` with a transaction: disconnects that person's sockets of that tenant. */
+    signalTenantRevoked: (userId, tenantId) => notify({ subjectId: userId, tenantId }),
     /** @param {string} sessionId @param {string | null} tenantId */
     setActiveTenant: (sessionId, tenantId) => store.setActiveTenant(sessionId, tenantId),
   });

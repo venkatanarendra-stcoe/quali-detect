@@ -79,6 +79,9 @@ const envSchema = z.object({
   // (select on the report views only, read-only transactions): a SECRET, never logged. Optional in development (the shared pool is used and a
   // warning is logged), REQUIRED in production while the flag is on. Provision it with `pnpm --filter @qmentisai/db provision:reporting-logins`.
   REPORTING_ENABLED: booleanFlag.default("false"),
+  // Identity and Access Administration (docs/modules/identity-access-admin/SPEC.md 17): OFF unless IAA_ENABLED=true (no identity.* outbox event and
+  // no refusal audit row is written while false).
+  IAA_ENABLED: booleanFlag.default("false"),
   // the directory the reporting worker writes generated reports to (the same ARTIFACT_STORE_ROOT of the worker; an absolute path); the API only reads it
   ARTIFACT_STORE_ROOT: z.string().optional(),
   REPORTING_RO_DATABASE_URL: z.string().url().optional(),
@@ -370,6 +373,7 @@ export function loadConfig(env = process.env) {
       abortGraceSeconds: e.EXECUTION_ABORT_GRACE_SECONDS,
       retryChainMax: e.EXECUTION_RETRY_CHAIN_MAX,
     }),
+    iaa: Object.freeze({ enabled: e.IAA_ENABLED }),
     reporting: Object.freeze({
       enabled: e.REPORTING_ENABLED,
       artifactStoreRoot: e.ARTIFACT_STORE_ROOT ?? null,

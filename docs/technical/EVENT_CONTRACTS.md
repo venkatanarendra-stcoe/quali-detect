@@ -56,3 +56,16 @@ Use domain-qualified names, for example:
 ## Reliability
 
 Database state changes that must reliably result in a message use the transactional outbox (`outbox.enqueue(tx, ...)` in the same transaction; the relay publishes with publisher confirms; ADR-011). Delivery is at-least-once, so every consumer is idempotent (`processed_messages`). Do not assume a database write and a RabbitMQ publish are atomic.
+
+## Identity administration events (`identity.*`)
+
+Written through the transactional outbox, in the SAME transaction as the mutation, by the users, groups, roles and role-assignments services (`apps/api/src/authz/identity-events.js`), only while `IAA_ENABLED=true` (flag off: nothing is written). Queue `notification`, kind `event`, scope tenant, `schemaVersion` 1, `.strict()` payloads validated at the producer (`outbox.enqueue` parses against the catalogue). Payloads hold ids and enums only: never a name, an e-mail address, a token, a hash or a password. Consumers today: the notification worker acknowledges and logs ids (no delivery channel exists); the worker ownership verifier checks that the person of an `identity.user.*` event has a membership in the message's tenant. Nothing else consumes them yet (the realtime listener of SPEC identity-access-admin 10 is future work; the API signals the realtime layer directly for session revocation).
+
+| Type | Payload |
+|---|---|
+| `identity.user.invited` | `{ userId, invitationKind: "membership" }` |
+| `identity.user.activated`, `.suspended`, `.removed` | `{ userId }` |
+| `identity.group.created`, `.updated`, `.deleted` | `{ groupId }` |
+| `identity.group_member.added`, `.removed` | `{ groupId, userId }` |
+| `identity.role.created`, `.updated`, `.deleted` | `{ roleId }` |
+| `identity.role_assignment.created`, `.updated`, `.revoked` | `{ assignmentId, subjectType, subjectId, roleId, scopeType, workspaceId }` (the envelope also carries `workspaceId` for workspace scope) |

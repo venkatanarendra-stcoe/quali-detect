@@ -133,9 +133,14 @@ export function createAuthzRepository({ db }) {
     /** @param {string} key */
     lockWorkspaceAdministrators: (tenantId, workspaceId, client) =>
       client.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`workspace-admins:${tenantId}:${workspaceId}`}))`,
-    /** Serializes administrator-affecting changes of one tenant (released at commit). @param {string} tenantId */
-    lockTenantAdministrators: (tenantId, client) =>
-      client.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`tenant-admins:${tenantId}`}))`,
+    /**
+     * THE tenant advisory lock of every grant-changing mutation (SPEC identity-access-admin IAA-023): role assignment, group-role
+     * assignment, group membership, membership suspend or remove, revoke, expiry, role key changes. Taken inside the transaction,
+     * released at commit or rollback; one key per tenant, so two such requests of one tenant never interleave and other tenants never wait.
+     * @param {string} tenantId
+     */
+    lockTenantGrants: (tenantId, client) =>
+      client.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`authz:${tenantId}`}))`,
     /** Runs `fn(tx)` in one database transaction. */
     transaction: (fn, options) => db.$transaction(fn, options),
   });

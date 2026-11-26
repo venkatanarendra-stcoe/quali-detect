@@ -1,3 +1,4 @@
+import { createIaaKit } from "../../authz/iaa-kit.js";
 import { API_PREFIX, MODULE_NAME } from "./constants/index.js";
 import { createRoleController } from "./controllers/index.js";
 import { createRoleRepository } from "./repositories/index.js";
@@ -7,7 +8,12 @@ import { createRoleService } from "./services/index.js";
 /** @type {import("../../../lib/route-kit.js").RouteRegistrarFn} */
 async function rolesPlugin(app) {
   const repository = createRoleRepository({ db: app.infra.db });
-  const service = createRoleService({ repository, authz: app.authz.service, audit: app.audit });
+  const service = createRoleService({
+    repository,
+    authz: app.authz.service,
+    audit: app.audit,
+    ...createIaaKit(app),
+  });
   await app.register(roleRoutes(createRoleController({ service }), app.authz));
 }
 

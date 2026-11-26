@@ -70,7 +70,7 @@ export function createAuthzService({ repository, clock = () => new Date() }) {
      */
     transactionKeepingAdministrator(tenantId, fn) {
       return repository.transaction(async (tx) => {
-        await repository.lockTenantAdministrators(tenantId, tx);
+        await repository.lockTenantGrants(tenantId, tx);
         const before = await repository.findTenantAdministratorIds({ tenantId, now: clock() }, tx);
         const result = await fn(tx);
         const after = await repository.findTenantAdministratorIds({ tenantId, now: clock() }, tx);
@@ -94,6 +94,8 @@ export function createAuthzService({ repository, clock = () => new Date() }) {
      */
     transactionKeepingWorkspaceAdministrator({ tenantId, workspaceId }, fn) {
       return repository.transaction(async (tx) => {
+        // Tenant lock first, then the workspace lock (one order everywhere): a workspace grant change is a grant change of the tenant.
+        await repository.lockTenantGrants(tenantId, tx);
         await repository.lockWorkspaceAdministrators(tenantId, workspaceId, tx);
         const count = () =>
           repository.countWorkspaceAdministratorAssignments(
@@ -110,6 +112,22 @@ export function createAuthzService({ repository, clock = () => new Date() }) {
           );
         }
         return result;
+      });
+    },
+
+    /**
+     * Runs `fn(tx)` in a transaction that holds the tenant grant lock (IAA-023) for changes that GRANT access without risking the last
+     * administrator (assigning a role, adding a group member): the checks `fn` makes and its writes cannot interleave with another
+     * grant change of the same tenant.
+     * @template T
+     * @param {string} tenantId
+     * @param {(tx: any) => Promise<T>} fn
+     * @returns {Promise<T>}
+     */
+    transactionLockingGrants(tenantId, fn) {
+      return repository.transaction(async (tx) => {
+        await repository.lockTenantGrants(tenantId, tx);
+        return fn(tx);
       });
     },
 

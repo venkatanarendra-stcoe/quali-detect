@@ -8,7 +8,15 @@ export const userParamsSchema = uuidParams("userId");
 export const listUsersQuerySchema = createCollectionQuerySchema({
   sortableFields: SORTABLE_FIELDS,
   defaultSort: [{ field: "name", direction: "asc" }],
-  filters: { status: z.enum(LISTED_STATUSES).optional(), q: searchText },
+  filters: {
+    status: z.enum(LISTED_STATUSES).optional(),
+    q: searchText,
+    // SPEC identity-access-admin 9.1: members holding a role (directly or through a group), members of a group, members whose last
+    // sign-in is before a date (never signed in counts). Ids are checked against THIS tenant by the query itself (tenant-scoped joins).
+    role: z.string().uuid().optional(),
+    group: z.string().uuid().optional(),
+    lastLoginBefore: z.coerce.date().optional(),
+  },
 });
 export const inviteUserBodySchema = z
   .object({ email: z.string().trim().toLowerCase().email().max(254), name: text(120) })
@@ -26,6 +34,8 @@ const userDto = z.object({
   joinedAt: z.string().nullable(),
   invitedAt: z.string(),
   lastLoginAt: z.string().nullable(),
+  /** Credential state of the account in this tenant's view: `none` (no password; for an invited member always `none` until the setup-token state of the credential tables is wired), `pending` (a setup link is outstanding), `set`. */
+  passwordState: z.enum(["none", "pending", "set"]),
 });
 export const userResponseSchema = createSuccessSchema(userDto);
 export const userListResponseSchema = createPaginatedSchema(userDto);

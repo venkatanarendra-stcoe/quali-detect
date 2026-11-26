@@ -2,15 +2,29 @@ import { ConflictError, NotFoundError } from "../../../errors/app-error.js";
 import { AUDIT_ACTIONS } from "../../../audit/actions.js";
 import { toPage } from "../../../lib/http.js";
 import { ENTITLEMENT_KEYS } from "@qmentisai/db";
+import { noIdentityEvents } from "../../../authz/identity-events.js";
+import { noRefusalAudit } from "../../../authz/refusal-audit.js";
+import { IDENTITY_EVENT_TYPES } from "../../identity/events/index.js";
 import { toUserDto } from "../mappers/index.js";
 import { userPolicy } from "../policies/index.js";
 
 /**
  * User use cases (tenant view = membership). Invitations need the invitee's acceptance (`POST /me/invitations/{tenantId}/accept`)
  * before any access exists, which also keeps invitations from revealing whether an email already has an account.
- * @param {{ repository: ReturnType<typeof import("../repositories/index.js").createUserRepository>, authz: any, audit: any, entitlements: any }} deps
+ * Suspending or removing a member ends THAT PERSON'S sessions whose active tenant is this tenant (never their sessions elsewhere) and
+ * their sockets joined to this tenant; `sessions` is the tenant session service (optional in tests).
+ * `events` writes the identity.* outbox rows and `refusals` audits last-administrator refusals (both gated by IAA_ENABLED).
+ * @param {{ repository: ReturnType<typeof import("../repositories/index.js").createUserRepository>, authz: any, audit: any, entitlements: any, sessions?: any, events?: ReturnType<typeof import("../../../authz/identity-events.js").createIdentityEvents>, refusals?: ReturnType<typeof import("../../../authz/refusal-audit.js").createRefusalAudit> }} deps
  */
-export function createUserService({ repository, authz, audit, entitlements }) {
+export function createUserService({
+  repository,
+  authz,
+  audit,
+  entitlements,
+  sessions,
+  events = noIdentityEvents,
+  refusals = noRefusalAudit,
+}) {
   const entry = (actor, action, userId, extra = {}) => ({
     tenantId: actor.tenantId,
     actorUserId: actor.userId,
@@ -64,6 +78,11 @@ export function createUserService({ repository, authz, audit, entitlements }) {
             entry(actor, AUDIT_ACTIONS.USER_INVITED, user.id, { metadata: { email } }),
             { tx },
           );
+          await events.emit(tx, actor, {
+            type: IDENTITY_EVENT_TYPES.USER_INVITED,
+            subject: { type: "user", id: user.id },
+            payload: { userId: user.id, invitationKind: "membership" },
+          });
           return invited;
         }),
       );
@@ -71,8 +90,13 @@ export function createUserService({ repository, authz, audit, entitlements }) {
     /** Suspend or reactivate an ACTIVE/SUSPENDED member. Invited members cannot be activated by the tenant. */
     async setStatus(actor, userId, status) {
       userPolicy.assertNotSelf(actor, userId);
-      return toUserDto(
-        await authz.transactionKeepingAdministrator(actor.tenantId, async (tx) => {
+      const base = {
+        operation: status === "suspended" ? "user.suspend" : "user.activate",
+        targetType: "user",
+        targetId: userId,
+      };
+      const updated = await refusals.guard(actor, base, () =>
+        authz.transactionKeepingAdministrator(actor.tenantId, async (tx) => {
           const current = await requireMembership(actor, userId, tx);
           const from = status === "suspended" ? ["active"] : ["suspended"];
           if (!from.includes(current.status)) {
@@ -90,24 +114,48 @@ export function createUserService({ repository, authz, audit, entitlements }) {
             ),
             { tx },
           );
+          if (status === "suspended")
+            await sessions?.revokeByUserAndTenant(userId, actor.tenantId, { client: tx });
+          await events.emit(tx, actor, {
+            type:
+              status === "suspended"
+                ? IDENTITY_EVENT_TYPES.USER_SUSPENDED
+                : IDENTITY_EVENT_TYPES.USER_ACTIVATED,
+            subject: { type: "user", id: userId },
+            payload: { userId },
+          });
           return repository.findMembership({ tenantId: actor.tenantId, userId }, tx);
         }),
       );
+      if (status === "suspended") sessions?.signalTenantRevoked(userId, actor.tenantId);
+      return toUserDto(updated);
     },
     /** Ends the membership (also cancels a pending invitation) and removes everything it granted. */
     async remove(actor, userId) {
       userPolicy.assertNotSelf(actor, userId);
-      return authz.transactionKeepingAdministrator(actor.tenantId, async (tx) => {
-        const current = await requireMembership(actor, userId, tx);
-        await repository.removeMembership({ tenantId: actor.tenantId, userId }, tx);
-        await audit.tenant.record(
-          entry(actor, AUDIT_ACTIONS.USER_REMOVED, userId, {
-            changes: { before: { status: current.status } },
-          }),
-          { tx },
-        );
-        return { removed: true };
-      });
+      const base = { operation: "user.remove", targetType: "user", targetId: userId };
+      const result = await refusals.guard(actor, base, () =>
+        authz.transactionKeepingAdministrator(actor.tenantId, async (tx) => {
+          const current = await requireMembership(actor, userId, tx);
+          // End the sessions of THIS tenant first (the repository detaches whatever is left), then everything the membership granted.
+          await sessions?.revokeByUserAndTenant(userId, actor.tenantId, { client: tx });
+          await repository.removeMembership({ tenantId: actor.tenantId, userId }, tx);
+          await audit.tenant.record(
+            entry(actor, AUDIT_ACTIONS.USER_REMOVED, userId, {
+              changes: { before: { status: current.status } },
+            }),
+            { tx },
+          );
+          await events.emit(tx, actor, {
+            type: IDENTITY_EVENT_TYPES.USER_REMOVED,
+            subject: { type: "user", id: userId },
+            payload: { userId },
+          });
+          return { removed: true };
+        }),
+      );
+      sessions?.signalTenantRevoked(userId, actor.tenantId);
+      return result;
     },
     /** Explainable resolution (docs/AUTHORIZATION.md §8): effective permissions and the assignments behind them. */
     async explainPermissions(actor, tenant, userId, workspaceId) {

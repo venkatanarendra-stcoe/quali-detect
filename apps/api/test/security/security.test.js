@@ -5773,25 +5773,6 @@ const TOKEN_MATERIAL = /ghs_stub_|ghu_stub_|BEGIN (RSA )?PRIVATE KEY/;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// Identity and Access Administration (ADR-008 area 21, docs/modules/identity-access-admin/SPEC.md 15.2): ONE aggregated block, each part registers in
-// its own file (helpers/iaa/iaa-<part>-checks.js) and its own line of helpers/iaa/expected.js. Fresh tenants per check, in process.
-// ---------------------------------------------------------------------------------------------------------------------
-{
-  const add = group(
-    "Identity and Access Administration: grant lock, refusal audit, session and socket scope, events",
-  );
-  const iaaWorld = () => once("iaa", () => buildIaaWorld(suiteDb()));
-  for (const { id, name, run } of IAA_CHECKS)
-    add(
-      id,
-      name,
-      { status: 200 },
-      async () => ({ status: 200, json: null, problems: await run(await iaaWorld()) }),
-      (r) => r.problems,
-    );
-}
-
-// ---------------------------------------------------------------------------------------------------------------------
 // 13. Pipelines API (SPEC pipelines-triggers §14.1, part C): tenant isolation, 404/403, the fork-policy permission, the manual
 //     run, quota and entitlement blocks, immutable versions and the "no code execution" configuration. HTTP checks run against
 //     the real API; the world is built through the public API (GitHub stub, linking, connecting) and read back from the
@@ -10560,6 +10541,25 @@ const schWorld = () =>
     KEY,
   }))
     add(id, name, { status: 200 }, run, (r) => r.problems);
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Identity and Access Administration (ADR-008 area 21, docs/modules/identity-access-admin/SPEC.md 15.2): ONE aggregated block, registered LAST because it creates fresh tenants (the cursor walks of PAG-018 cap the platform tenant list), each part registers in
+// its own file (helpers/iaa/iaa-<part>-checks.js) and its own line of helpers/iaa/expected.js. Fresh tenants per check, in process.
+// ---------------------------------------------------------------------------------------------------------------------
+{
+  const add = group(
+    "Identity and Access Administration: grant lock, refusal audit, session and socket scope, events",
+  );
+  const iaaWorld = () => once("iaa", () => buildIaaWorld(suiteDb()));
+  for (const { id, name, run } of IAA_CHECKS)
+    add(
+      id,
+      name,
+      { status: 200 },
+      async () => ({ status: 200, json: null, problems: await run(await iaaWorld()) }),
+      (r) => r.problems,
+    );
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

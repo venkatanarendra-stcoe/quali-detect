@@ -5,6 +5,7 @@ import { usePageList } from "@/hooks/use-page-list.js";
 import { toast } from "sonner";
 import { describeError, isApiError } from "@/lib/api/index.js";
 import { CONFLICT_TEXT, CREDENTIAL_SHAPE_TEXT, FORBIDDEN_TEXT } from "../constants/index.js";
+import { describePolicyRefusal } from "../schemas/policy-errors.js";
 import { conflictReason, validationDetails } from "../schemas/validate.js";
 import { FINDINGS_MOCK_ENABLED, findingsService } from "../services/findings-service.js";
 import { bindMockActor } from "../services/findings-api.mock.js";
@@ -256,6 +257,8 @@ export function describeActionError(error) {
       text: "A severity override only applies to a true positive.",
       field: "severityOverride",
     };
+  const policy = describePolicyRefusal(error);
+  if (policy) return policy;
   if (isApiError(error) && error.status === 403) {
     return { text: FORBIDDEN_TEXT[error.details?.reason] ?? FORBIDDEN_TEXT.missing_permission };
   }

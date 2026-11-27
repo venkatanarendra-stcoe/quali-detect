@@ -13,6 +13,8 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/
 import { Textarea } from "@/components/ui/textarea.jsx";
 import { useSession } from "@/features/auth/hooks/use-session.js";
 import { absoluteTime } from "@/features/executions/components/execution-bits.jsx";
+import { FIELD_META } from "@/features/policies/constants/index.js";
+import { formatValue } from "@/features/policies/services/policy-mapper.js";
 import { ADMIN_CHANGE_KINDS, MESSAGES } from "../constants/index.js";
 import { describeRefusal } from "../constants/refusals.js";
 import {
@@ -100,9 +102,32 @@ function Body({ request, onClose }) {
           </ul>
         </div>
       ) : null}
+      {c.kind === "policy_relaxation" && c.operation?.change ? (
+        <div className="space-y-1">
+          <p className="text-xs text-muted-foreground">What changes (in effect now to after)</p>
+          {c.operation.change.stale ? (
+            <p role="alert" className="text-sm text-status-warning">
+              The policy changed after this was requested, so approving it will be refused.
+            </p>
+          ) : null}
+          <ul className="space-y-0.5 text-sm">
+            {c.operation.change.changes.map((x) => (
+              <li key={x.field}>
+                <span className="font-medium">{FIELD_META[x.field]?.label ?? x.field}</span>{" "}
+                <span className="text-muted-foreground tabular-nums">
+                  {formatValue(FIELD_META[x.field], x.from)} to{" "}
+                  {formatValue(FIELD_META[x.field], x.to)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
       <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Row label="Requested by">{c.requestedBy?.name ?? "—"}</Row>
-        <Row label="Gives access to">{c.subject?.name ?? "—"}</Row>
+        {c.kind === "policy_relaxation" ? null : (
+          <Row label="Gives access to">{c.subject?.name ?? "—"}</Row>
+        )}
         <Row label="Requested">{absoluteTime(c.requestedAt)}</Row>
         <Row label={c.status === "pending" ? "Expires" : "Expiry"}>{absoluteTime(c.expiresAt)}</Row>
         {c.decidedBy ? <Row label="Decided by">{c.decidedBy.name}</Row> : null}

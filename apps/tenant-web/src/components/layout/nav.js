@@ -57,6 +57,7 @@ export const NAV_ITEMS = Object.freeze({
   users: org("Users & groups", Users, "/users", ["/groups"]),
   integrations: org("Integrations", Cable, "/integrations"),
   roles: org("Roles & permissions", Key, "/roles"),
+  "tenant-policies": org("Policies", Scale, "/policies", ["/policies/approval"]),
   settings: org("Organization settings", Settings, "/settings"),
   "audit-logs": org("Audit logs", ScrollText, "/audit-logs"),
   // own pages (both layouts)

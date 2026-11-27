@@ -1,5 +1,5 @@
 import { Combobox, Pagination } from "@qmentisai/ui";
-import { CircleCheck, UserX } from "lucide-react";
+import { CircleCheck, Scale, UserX } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
 import { QueryTable } from "@/components/common/query-table.jsx";
@@ -11,6 +11,7 @@ import { Skeleton } from "@/components/ui/skeleton.jsx";
 import { DisabledWithReason } from "@/features/authorization/components/permission-gate.jsx";
 import { absoluteTime } from "@/features/executions/components/execution-bits.jsx";
 import { useListParams } from "@/hooks/use-page-list.js";
+import { POLICY_TIGHTENED_TEXT } from "@/features/policies/constants/index.js";
 import { REASONS, SEVERITY_OPTIONS, SEVERITY_LABELS } from "../constants/index.js";
 import {
   useApprovalQueue,
@@ -50,6 +51,12 @@ function DecisionCell({ item }) {
         <div className="flex items-center gap-1 text-xs text-muted-foreground">
           <UserX aria-hidden="true" className="size-3.5" />
           Needs another approver
+        </div>
+      ) : null}
+      {item.cannotDecideReason === "policy_tightened" ? (
+        <div className="flex items-center gap-1 text-xs text-muted-foreground">
+          <Scale aria-hidden="true" className="size-3.5" />
+          Expiry now above the policy limit
         </div>
       ) : null}
     </div>
@@ -133,6 +140,8 @@ function ApprovalSheet({ workspaceId, item, onClose, onDecided }) {
   const reason = sod
     ? (serverReason ?? (item.kind === "exception" ? REASONS.sod_exception : REASONS.sod_review))
     : null;
+  // the policy was tightened after this exception was requested: Approve is refused (409 POLICY_TIGHTENED), Reject stays available
+  const tightened = item.cannotDecideReason === "policy_tightened";
   const decide = item.cannotDecideReason !== "missing_permission";
   const detail = finding?.review.current ?? null;
   const exc = finding?.exception ?? null;
@@ -193,7 +202,14 @@ function ApprovalSheet({ workspaceId, item, onClose, onDecided }) {
           </Link>
         </div>
       )}
-      <div className="mt-auto flex flex-wrap items-center justify-end gap-2 border-t border-border pt-4">
+      {tightened ? (
+        <p role="note" className="mt-auto text-sm text-muted-foreground">
+          {POLICY_TIGHTENED_TEXT}
+        </p>
+      ) : null}
+      <div
+        className={`${tightened ? "" : "mt-auto "}flex flex-wrap items-center justify-end gap-2 border-t border-border pt-4`}
+      >
         {decide && finding ? (
           <>
             <DisabledWithReason reason={reason}>
@@ -201,7 +217,7 @@ function ApprovalSheet({ workspaceId, item, onClose, onDecided }) {
                 Reject with comment
               </Button>
             </DisabledWithReason>
-            <DisabledWithReason reason={reason}>
+            <DisabledWithReason reason={reason ?? (tightened ? POLICY_TIGHTENED_TEXT : null)}>
               <Button onClick={() => setDialog("approve")}>Approve</Button>
             </DisabledWithReason>
           </>

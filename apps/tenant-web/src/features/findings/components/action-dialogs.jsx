@@ -16,6 +16,7 @@ import { Input } from "@/components/ui/input.jsx";
 import { Textarea } from "@/components/ui/textarea.jsx";
 import { LIMITS } from "../constants/index.js";
 import { describeActionError, useFindingAction } from "../hooks/use-findings.js";
+import { effectiveLimitsOf } from "../schemas/effective-limits.js";
 import {
   assignFormSchema,
   optionalCommentSchema,
@@ -91,7 +92,9 @@ export function DecisionDialog({ workspaceId, finding, onClose, onReload }) {
  */
 export function DecideDialog({ workspaceId, finding, request, mode, onClose, onDone, onReload }) {
   const { act, banner, run } = useSubmit(workspaceId);
-  const schema = mode === "reject" ? requiredCommentSchema : optionalCommentSchema;
+  // an approver must write a comment when the organization's Approval policy says so (the server enforces it again)
+  const commentRequired = mode === "reject" || effectiveLimitsOf(finding).requireApproveComment;
+  const schema = commentRequired ? requiredCommentSchema : optionalCommentSchema;
   const {
     register,
     handleSubmit,
@@ -168,8 +171,13 @@ export function DecideDialog({ workspaceId, finding, request, mode, onClose, onD
         ) : null}
         <Field
           id="decide-comment"
-          label={mode === "reject" ? "Comment" : "Comment (optional)"}
-          required={mode === "reject"}
+          label={commentRequired ? "Comment" : "Comment (optional)"}
+          required={commentRequired}
+          hint={
+            mode === "approve" && commentRequired
+              ? "Your organization requires a comment on every decision."
+              : undefined
+          }
           error={errors.comment?.message}
           counter={{ value: comment.length, max: LIMITS.approvalCommentMax }}
         >

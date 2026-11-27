@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button.jsx";
@@ -16,9 +16,10 @@ import { Textarea } from "@/components/ui/textarea.jsx";
 import { useSession } from "@/features/auth/hooks/use-session.js";
 import { useCan } from "@/features/authorization/hooks/use-permissions.js";
 import { cn } from "@/lib/cn.js";
-import { EXPIRY_PICKER_MAX_DAYS, LIMITS } from "../constants/index.js";
+import { LIMITS } from "../constants/index.js";
 import { describeActionError, useFindingAction } from "../hooks/use-findings.js";
-import { dateInDays, exceptionFormSchema, expiryInstant } from "../schemas/forms.js";
+import { effectiveLimitsOf, pickerMaxDays } from "../schemas/effective-limits.js";
+import { buildExceptionFormSchema, dateInDays, expiryInstant } from "../schemas/forms.js";
 import { newIdempotencyKey } from "../services/findings-service.js";
 import { AssigneePicker } from "./action-dialogs.jsx";
 import { SeverityBadge, StatusBadge, Untrusted } from "./finding-bits.jsx";
@@ -43,6 +44,17 @@ export function ExceptionDialog({ workspaceId, finding, initialKind, onClose, on
   const act = useFindingAction(workspaceId);
   const key = useRef(newIdempotencyKey());
   const [banner, setBanner] = useState(null);
+  // the limits in force for this workspace (the Approval policy); the platform floor when the server sends none
+  const limits = effectiveLimitsOf(finding);
+  const schema = useMemo(
+    () => buildExceptionFormSchema(limits),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [
+      limits.minJustificationChars,
+      limits.exceptionMaxDays.acceptRisk,
+      limits.exceptionMaxDays.suppress,
+    ],
+  );
   const kinds = [
     can("finding.accept_risk") ? ["accept_risk", "Accepted risk"] : null,
     can("finding.suppress") ? ["suppress", "Suppression"] : null,
@@ -57,7 +69,7 @@ export function ExceptionDialog({ workspaceId, finding, initialKind, onClose, on
     setFocus,
     formState: { errors },
   } = useForm({
-    resolver: zodResolver(exceptionFormSchema),
+    resolver: zodResolver(schema),
     defaultValues: {
       kind: kinds.some(([k]) => k === initialKind) ? initialKind : (kinds[0]?.[0] ?? "accept_risk"),
       justification: "",
@@ -70,8 +82,9 @@ export function ExceptionDialog({ workspaceId, finding, initialKind, onClose, on
   const justification = watch("justification") ?? "";
   const controls = watch("compensatingControls") ?? "";
   const expiresAt = watch("expiresAt");
-  const maxDays = EXPIRY_PICKER_MAX_DAYS[kind];
-  const presets = [30, 90, maxDays];
+  const maxDays = pickerMaxDays(limits, kind);
+  const longest = limits.exceptionMaxDays[kind === "suppress" ? "suppress" : "acceptRisk"];
+  const presets = [...new Set([30, 90, maxDays].filter((d) => d <= maxDays))];
 
   const submit = handleSubmit(async (v) => {
     setBanner(null);
@@ -163,7 +176,7 @@ export function ExceptionDialog({ workspaceId, finding, initialKind, onClose, on
             id="exc-justification"
             label="Risk statement / justification"
             required
-            hint={`${LIMITS.justificationMin} to ${LIMITS.justificationMax.toLocaleString()} characters. Plain text only.`}
+            hint={`${limits.minJustificationChars} to ${LIMITS.justificationMax.toLocaleString()} characters. Plain text only.`}
             error={errors.justification?.message}
             counter={{ value: justification.length, max: LIMITS.justificationMax }}
           >
@@ -195,7 +208,11 @@ export function ExceptionDialog({ workspaceId, finding, initialKind, onClose, on
             id="exc-expiry"
             label={kind === "accept_risk" ? "Expiry date" : "Expiry date (optional)"}
             required={kind === "accept_risk"}
-            hint={`Format YYYY-MM-DD, from tomorrow to ${maxDays} days.${kind === "suppress" ? " Leave empty for no expiry." : ""}`}
+            hint={`Format YYYY-MM-DD, from tomorrow. Your organization allows an expiry of at most ${longest} days.${
+              kind === "suppress" && longest >= LIMITS.suppressMaxDays
+                ? " Leave empty for no expiry."
+                : ""
+            }`}
             error={errors.expiresAt?.message}
           >
             <div className="flex flex-wrap items-center gap-2">
@@ -220,7 +237,7 @@ export function ExceptionDialog({ workspaceId, finding, initialKind, onClose, on
                   {days} days
                 </Button>
               ))}
-              {kind === "suppress" ? (
+              {kind === "suppress" && longest >= LIMITS.suppressMaxDays ? (
                 <Button
                   type="button"
                   size="sm"

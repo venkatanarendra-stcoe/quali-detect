@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useImperativeHandle, useRef, useState } from "react";
+import { useImperativeHandle, useMemo, useRef, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button.jsx";
@@ -7,7 +7,8 @@ import { Select } from "@/components/ui/select.jsx";
 import { Textarea } from "@/components/ui/textarea.jsx";
 import { LIMITS, SEVERITY_LABELS } from "../constants/index.js";
 import { describeActionError, useFindingAction } from "../hooks/use-findings.js";
-import { decisionFormSchema } from "../schemas/forms.js";
+import { effectiveLimitsOf } from "../schemas/effective-limits.js";
+import { buildDecisionFormSchema } from "../schemas/forms.js";
 import { newIdempotencyKey } from "../services/findings-service.js";
 import { ConflictBanner, Field, describedBy } from "./form-bits.jsx";
 
@@ -32,6 +33,9 @@ export function DecisionForm({
   const act = useFindingAction(workspaceId);
   const key = useRef(newIdempotencyKey());
   const [banner, setBanner] = useState(null);
+  // the shortest rationale the organization's Approval policy allows (the platform floor when the server sends none)
+  const { minRationaleChars } = effectiveLimitsOf(finding);
+  const schema = useMemo(() => buildDecisionFormSchema({ minRationaleChars }), [minRationaleChars]);
   const {
     register,
     control,
@@ -42,7 +46,7 @@ export function DecisionForm({
     setError,
     formState: { errors },
   } = useForm({
-    resolver: zodResolver(decisionFormSchema),
+    resolver: zodResolver(schema),
     defaultValues: { decision: undefined, rationale: "", severityOverride: "" },
   });
   const decision = watch("decision");
@@ -125,7 +129,7 @@ export function DecisionForm({
         id={`${formId}-rationale`}
         label="Rationale"
         required
-        hint={`${LIMITS.rationaleMin} to ${LIMITS.rationaleMax.toLocaleString()} characters. Plain text only.`}
+        hint={`${minRationaleChars} to ${LIMITS.rationaleMax.toLocaleString()} characters. Plain text only.`}
         error={errors.rationale?.message}
         counter={{ value: rationale.length, max: LIMITS.rationaleMax }}
       >

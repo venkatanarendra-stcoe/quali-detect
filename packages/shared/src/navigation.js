@@ -45,6 +45,7 @@ export const ORG_NAV_GROUPS = Object.freeze([
     item("users", "user.view", "tenant", true),
     item("integrations", "integration.view", "tenant", true),
     item("roles", "role.view", "tenant", true),
+    item("tenant-policies", "tenant_policy.view", "tenant", true),
     item("settings", "tenant_settings.view", "tenant", true),
     item("audit-logs", "audit_log.view_all", "tenant", true),
   ]),

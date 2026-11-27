@@ -1,5 +1,10 @@
 import { AuditLogsPage } from "@/features/audit/index.js";
 import { GroupsPage } from "@/features/groups/index.js";
+import {
+  ApprovalPolicyPage,
+  PoliciesHomePage,
+  WorkspacePoliciesPage,
+} from "@/features/policies/index.js";
 import { RoleEditorPage, RolesPage } from "@/features/roles/index.js";
 import { UserDetailPage, UsersPage } from "@/features/users/index.js";
 import { ExecutionDetailPage, ExecutionsPage } from "@/features/executions/index.js";
@@ -145,6 +150,19 @@ export const ORG_ROUTES = [
     element: <RoleEditorPage />,
   },
   {
+    itemId: "tenant-policies",
+    path: "policies",
+    permission: "tenant_policy.view",
+    scope: "tenant",
+    element: <PoliciesHomePage />,
+  },
+  {
+    path: "policies/approval",
+    permission: "tenant_policy.view",
+    scope: "tenant",
+    element: <ApprovalPolicyPage />,
+  },
+  {
     itemId: "settings",
     path: "settings",
     permission: "tenant_settings.view",
@@ -276,7 +294,7 @@ export const WORKSPACE_ROUTES = [
     itemId: "policies",
     path: "policies",
     permission: "policy.view",
-    element: planned("Policies", "Workspace policies are planned."),
+    element: <WorkspacePoliciesPage />,
   },
   {
     itemId: "members",

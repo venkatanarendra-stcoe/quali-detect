@@ -631,12 +631,28 @@ export function createMockFindingsService() {
   const checkRev = (rec, expectedRev) => {
     if (rec.rev !== expectedRev) throw conflict("stale_revision");
   };
-  const result = (rec) => validated(findingDetailSchema, toDetail(rec));
+  /**
+   * Walk hook for the Approval-policy screens (`window.__findingsPolicy`, development only): `limits` adds the DTO field `effectiveLimits`
+   * that the schemas of `@qmentisai/shared` do not carry yet (the real server sends it), `tightened` marks pending exceptions
+   * `cannotDecideReason: "policy_tightened"`, `sodOff` lets the walk decide its own requests and `refuseNext` makes the next write answer a 409 with `{ code, details }`.
+   */
+  const walkHook = () => globalThis.__findingsPolicy ?? null;
+  const result = (rec) => {
+    const dto = validated(findingDetailSchema, toDetail(rec));
+    const limits = walkHook()?.limits;
+    return limits ? { ...dto, effectiveLimits: limits } : dto;
+  };
 
   async function write(id, schema, body, key, fn, signal) {
     await gate(signal);
     const parsed = parseOrApiError(schema, body);
     requireKey(key);
+    const hook = walkHook();
+    if (hook?.refuseNext) {
+      const { code, details, message } = hook.refuseNext;
+      hook.refuseNext = null;
+      throw apiError(409, code, message ?? "Refused", details);
+    }
     const rec = record(id);
     if (parsed.expectedRev !== undefined) checkRev(rec, parsed.expectedRev);
     fn(rec, parsed);
@@ -837,7 +853,20 @@ export function createMockFindingsService() {
       if (sev.length) filtered = filtered.filter((x) => sev.includes(x.finding.severity));
       if (q.pipelineId) filtered = filtered.filter((x) => x.finding.pipeline.id === q.pipelineId);
       filtered.sort((x, y) => Date.parse(x.submittedAt) - Date.parse(y.submittedAt));
-      return validatedList(approvalQueueItemSchema, pageOf(filtered, q));
+      const page = validatedList(approvalQueueItemSchema, pageOf(filtered, q));
+      if (walkHook()?.sodOff)
+        page.items = page.items.map((i) =>
+          i.cannotDecideReason === "separation_of_duties"
+            ? { ...i, canDecide: true, cannotDecideReason: null }
+            : i,
+        );
+      if (walkHook()?.tightened)
+        page.items = page.items.map((i) =>
+          i.kind === "exception" && i.cannotDecideReason !== "missing_permission"
+            ? { ...i, canDecide: false, cannotDecideReason: "policy_tightened" }
+            : i,
+        );
+      return page;
     },
     async board(q, { signal } = {}) {
       await gate(signal);

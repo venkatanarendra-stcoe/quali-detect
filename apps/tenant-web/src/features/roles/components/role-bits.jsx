@@ -1,6 +1,7 @@
 import { Building2, Layers, Lock } from "lucide-react";
 import { Badge } from "@/components/ui/badge.jsx";
 import { describeError, isApiError } from "@/lib/api/index.js";
+import { VIOLATION_TEXT } from "@/features/policies/constants/index.js";
 import { ROLE_CODES, ROLE_MESSAGES } from "../constants/index.js";
 
 /** A permission key in mono, as everywhere identifiers are shown. @param {{ children: string }} props */
@@ -73,6 +74,11 @@ export function describeRoleError(error) {
       return count
         ? `${ROLE_MESSAGES.escalation} ${count} permissions are not available to you.`
         : ROLE_MESSAGES.escalation;
+    }
+    case "POLICY_VIOLATION": {
+      // the organization's Approval policy forbids a role that can both review and approve findings (A6)
+      const say = VIOLATION_TEXT[error.details?.reason];
+      return say ? say(error.details) : describeError(error);
     }
     default:
       return describeError(error);

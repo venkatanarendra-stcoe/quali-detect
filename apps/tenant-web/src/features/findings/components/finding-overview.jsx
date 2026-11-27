@@ -7,6 +7,7 @@ import {
   useFindingAction,
   useSimilarFindings,
 } from "../hooks/use-findings.js";
+import { policyStamp } from "../schemas/effective-limits.js";
 import { newIdempotencyKey } from "../services/findings-service.js";
 import { AiAdvisoryCard } from "./ai-advisory-card.jsx";
 import { EvidencePanel } from "./code-viewer.jsx";
@@ -113,6 +114,11 @@ function DecisionBlock({ finding }) {
         </p>
       ) : null}
       <Untrusted className="mt-2 block text-sm">{review.rationale}</Untrusted>
+      {finding.status !== "awaiting_approval" && policyStamp(finding.review.approval ?? review) ? (
+        <p className="mt-2 text-xs text-muted-foreground">
+          {policyStamp(finding.review.approval ?? review)}
+        </p>
+      ) : null}
     </Card>
   );
 }
@@ -159,6 +165,9 @@ function ExceptionBlock({ finding, workspaceId, onReload }) {
         ) : null}
       </p>
       <Untrusted className="mt-2 block text-sm">{exception.justification}</Untrusted>
+      {!pending && policyStamp(exception) ? (
+        <p className="mt-2 text-xs text-muted-foreground">{policyStamp(exception)}</p>
+      ) : null}
     </Card>
   );
 }

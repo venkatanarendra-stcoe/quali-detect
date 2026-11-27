@@ -18,6 +18,8 @@ export function describeOperation(op) {
       return `Add ${op.addedKeys?.length ?? 0} permission(s) to the role ${n(op.roleName, "(unknown role)")}, which people already hold`;
     case "role_reassign_delete":
       return `Move every assignment of the role ${n(op.roleName, "(unknown role)")} to ${n(op.replacementRoleName, "(unknown role)")} and delete it`;
+    case "policy_relaxation":
+      return `Loosen the Approval policy of ${op.scopeType === "workspace" ? n(op.workspaceName, "a workspace") : "the organization"}`;
     default:
       return "A change that needs a second administrator";
   }

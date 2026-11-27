@@ -1,10 +1,15 @@
 import { randomBytes, randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { createServer } from "node:http";
 import http from "node:http";
 import express from "express";
+import { MESSAGE_TYPES, createEventEnvelope, parseMessage } from "@qmentisai/contracts";
 import { createOutboxRepository } from "@qmentisai/db";
 import { createOutbox } from "@qmentisai/infra";
 import { BUILT_IN_ROLES, permissionKeysByScope } from "@qmentisai/shared";
+import { createNotificationHandler } from "../../../../../workers/src/notification/handler.js";
+import { createOwnershipVerifier } from "../../../../../workers/src/ownership/index.js";
 import { createAuditService } from "../../../../src/audit/audit-service.js";
 import { createAuthResolvers } from "../../../../src/auth/context.js";
 import { createSessionService } from "../../../../src/auth/session-service.js";
@@ -1317,6 +1322,131 @@ const IAAC_10 = {
   },
 };
 
+const IAAC_11 = {
+  id: "IAAC-11",
+  name: "[IAA-S12] every identity.* event type written to the outbox is registered in the contracts registry and handled by the notification worker; the three credential-setup events (72 of them were dead-lettered `unknown-type` in the live test of 2026-11-27) run strictly through the registry, the handler and the ownership verifier, and a forged tenant is refused",
+  async run(c) {
+    const p = [];
+    // Every identity.* event type that was ACTUALLY WRITTEN to the outbox by the scenarios of this run is in the contracts registry and
+    // has a case in the worker handler (the invariant whose violation the live test found: a producer that parses with
+    // `allowUnknownTypes` can write what no consumer accepts). Types that exist only as unbuilt names in a constants list are not written
+    // and are not a failure.
+    const handlerText = readFileSync(
+      fileURLToPath(new URL("../../../../../workers/src/notification/handler.js", import.meta.url)),
+      "utf8",
+    );
+    const written = (
+      await c.db.$queryRawUnsafe(
+        "SELECT DISTINCT type FROM outbox_messages WHERE type LIKE 'identity.%' ORDER BY type",
+      )
+    ).map((row) => row.type);
+    ok(
+      p,
+      written.length >= 5,
+      `only ${written.length} identity event types were written: ${written.join(", ")}`,
+    );
+    for (const type of written) {
+      if (!Object.hasOwn(MESSAGE_TYPES, type))
+        p.push(`${type}: written to the outbox but not in the contracts registry`);
+      if (!handlerText.includes(`case "${type}"`))
+        p.push(`${type}: written to the outbox but no case in the notification handler`);
+    }
+    // Behavioural: the three credential events through parseMessage (strict registry), the handler and the verifier.
+    // A member of tenant A who is NOT also a member of tenant B (other scenarios create people in both world tenants, so a plain
+    // findFirst would be data dependent and the forged-tenant assertion below could not be proved).
+    const inB = new Set(
+      (
+        await c.db.tenantMembership.findMany({
+          where: { tenantId: c.B.tenant.id },
+          select: { userId: true },
+        })
+      ).map((m) => m.userId),
+    );
+    const membership = (
+      await c.db.tenantMembership.findMany({
+        where: { tenantId: c.A.tenant.id },
+        select: { userId: true },
+        orderBy: { createdAt: "asc" },
+      })
+    ).find((m) => !inB.has(m.userId));
+    ok(p, Boolean(membership), "no member of tenant A outside tenant B to prove the forged tenant");
+    if (!membership) return p;
+    const bystanderTenant = c.B.tenant.id;
+    const payloads = {
+      "identity.credential_setup.issued": {
+        userId: membership.userId,
+        purpose: "accept_invitation",
+        expiresAt: new Date(Date.now() + 86400000).toISOString(),
+      },
+      "identity.credential_setup.revoked": {
+        userId: membership.userId,
+        reason: "membership_ended",
+      },
+      "identity.credential_setup.redeemed": { userId: membership.userId, purpose: "set_password" },
+    };
+    const logged = [];
+    const handler = createNotificationHandler({ db: c.db });
+    const log = { info: (...a) => logged.push(a), warn: (...a) => logged.push(a) };
+    const verify = createOwnershipVerifier({ db: c.db });
+    for (const [type, payload] of Object.entries(payloads)) {
+      let message = null;
+      try {
+        message = parseMessage(
+          createEventEnvelope({
+            type,
+            schemaVersion: 1,
+            tenantId: c.A.tenant.id,
+            initiator: { type: "user", id: membership.userId },
+            subject: { type: "user", id: membership.userId },
+            payload,
+          }),
+        );
+      } catch (error) {
+        p.push(`${type}: the strict registry refused a valid event (${error.message})`);
+        continue;
+      }
+      const out = await handler(message, { log, attempt: 1 }).then(
+        () => "ok",
+        (e) => `failed: ${e.message}`,
+      );
+      if (out !== "ok") p.push(`${type}: the worker handler ${out}`);
+      const own = await verify(message).then(
+        () => true,
+        () => false,
+      );
+      ok(p, own === true, `${type}: the verifier refused the tenant's own member`);
+      const forged = await verify({ ...message, tenantId: bystanderTenant }).then(
+        () => null,
+        (e) => e,
+      );
+      ok(p, forged !== null, `${type}: a forged tenant was accepted by the verifier`);
+      // the strict payload refuses a smuggled secret field
+      let smuggled = true;
+      try {
+        parseMessage(
+          createEventEnvelope({
+            type,
+            schemaVersion: 1,
+            tenantId: c.A.tenant.id,
+            initiator: { type: "user", id: membership.userId },
+            subject: { type: "user", id: membership.userId },
+            payload: { ...payload, token: "x".repeat(40) },
+          }),
+        );
+      } catch {
+        smuggled = false;
+      }
+      ok(p, smuggled === false, `${type}: a token field was accepted in the payload`);
+    }
+    ok(
+      p,
+      logged.length === 3 && !JSON.stringify(logged).includes("@"),
+      "the handler did not log exactly the three ids-only lines",
+    );
+    return p;
+  },
+};
+
 export const IAAC_CHECKS = [
   IAAC_01,
   IAAC_02,
@@ -1328,4 +1458,5 @@ export const IAAC_CHECKS = [
   IAAC_08,
   IAAC_09,
   IAAC_10,
+  IAAC_11,
 ];

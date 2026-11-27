@@ -147,6 +147,19 @@ const RESOURCE_CHECKS = {
         ),
     ]),
   ),
+  // A credential setup event is about a person who has (had) a membership in the tenant (ids only; ADR-003).
+  ...Object.fromEntries(
+    ["issued", "revoked", "redeemed"].map((action) => [
+      `identity.credential_setup.${action}`,
+      async (db, message) =>
+        Boolean(
+          await db.tenantMembership.findFirst({
+            where: { tenantId: message.tenantId, userId: message.payload.userId },
+            select: { id: true },
+          }),
+        ),
+    ]),
+  ),
   // An admin change event: the request, its requester and its subject must belong to the message's tenant (ids only; ADR-003).
   // A policy event: the policy row (tenant row, or the override row of a workspace of THIS tenant) must exist for the tenant (ADR-003).
   "policy.updated": async (db, message) => {

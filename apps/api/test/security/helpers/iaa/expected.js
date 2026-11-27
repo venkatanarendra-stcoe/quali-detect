@@ -34,7 +34,7 @@ export const EXPECTED_IAA_CHECKS = Object.freeze({
   IAA1: 30,
   IAA2: 18,
   IAA3: 15,
-  IAAC: 10,
+  IAAC: 11,
   IAA4: 22,
   IAAD: 13,
   IAAP: 22,

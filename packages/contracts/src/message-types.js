@@ -856,6 +856,35 @@ export const MESSAGE_TYPES = Object.freeze({
       })
       .strict(),
   }),
+  // Credential setup events (ADR-016, AS_BUILT_P1A1.md): written in the transaction of the change while the credential flow is on. Ids and
+  // enums only: NEVER a token, hash, link, address or password. They were produced since Phase 1 but missing from this registry, so the
+  // notification consumer dead-lettered every one as `unknown-type` (found by the live test of 2026-11-27).
+  "identity.credential_setup.issued": Object.freeze({
+    kind: "event",
+    scope: "tenant",
+    schemaVersion: 1,
+    payload: z
+      .object({
+        userId: uuid,
+        purpose: z.enum(["set_password", "accept_invitation"]),
+        expiresAt: z.string().datetime(),
+      })
+      .strict(),
+  }),
+  "identity.credential_setup.revoked": Object.freeze({
+    kind: "event",
+    scope: "tenant",
+    schemaVersion: 1,
+    payload: z
+      .object({ userId: uuid, reason: z.enum(["revoked", "reissued", "membership_ended"]) })
+      .strict(),
+  }),
+  "identity.credential_setup.redeemed": Object.freeze({
+    kind: "event",
+    scope: "tenant",
+    schemaVersion: 1,
+    payload: z.object({ userId: uuid, purpose: z.enum(["set_password"]) }).strict(),
+  }),
   // A policy changed (docs/modules/identity-access-admin/SPEC.md 10, Phase 3): ids, the domain and the new version ONLY (never a value).
   // `scopeKey` is "tenant" or the workspace id. Published in the transaction of the write while IAA_POLICY_APPROVAL_ENABLED is on.
   "policy.updated": Object.freeze({

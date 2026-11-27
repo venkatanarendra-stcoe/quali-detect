@@ -1,0 +1,33 @@
+# Approval and SOD policy: live test on the real dev stack (2026-11-27)
+
+Status: **run on the owner's real dev stack.** The policy flags (`IAA_POLICY_APPROVAL_ENABLED`, `IAA_WORKSPACE_OVERRIDES_ENABLED`) were ON for the test and are **OFF again**; the policy is at the platform defaults (stored values empty, effective 180/365/10/20/no comment); the four identity flags stay ON from the earlier identity test. Nothing was pushed. Access, Scan and Data and retention are not started.
+
+## Setup
+
+A backup of the dev database was taken first. Migrations `20261202100000_iaa_policy_approval` and `20261203100000_iaa_policy_hardening` were applied (the UTF8 guard passed and the hour-based CHECK constraints held for the existing exceptions); the idempotent seed was re-run (catalogue 88; Admin holds `approval_policy.manage` and `tenant_policy.view`; Manager holds `tenant_policy.view` and not `policy.manage`). The dev database is **UTF8**, collation `en_US.UTF-8`, PostgreSQL 18.6, session time zone `Asia/Kolkata`.
+
+## What was exercised against the real API and in a real browser
+
+- **Effective policy and editor** (tenant): explainer with 11 fields, source badges, "Not available yet" rows for multi-approval and MFA; validate (dry run); tighten (version moves, versions history with the note); stale `expectedVersion` 409; unsupported `approvalsRequired` and `mfaRequired` refused 422 `POLICY_VALUE_NOT_SUPPORTED` with nothing saved; the loosening gate and the "Request created" panel.
+- **Findings enforcement** (Analyst requests, Lead approves, since Lead is the only holder of `approval.approve` and may not approve what Lead requested): expiry above the ceiling and just beyond it refused 409 `POLICY_VIOLATION`; justification below the effective minimum refused; approve without a comment refused while required; exception stamps (`policyVersion`, `workspacePolicyVersion`) on submission and decision; `effectiveLimits` in the finding DTO and in the request dialog ("40 to 2,000 characters", "at most 20 days").
+- **In flight:** a pending 60-day exception after the ceiling was tightened to 30: approval refused 409 `POLICY_TIGHTENED`, the queue row shows `policy_tightened`, Approve is shown unavailable with the reason (tooltip and accessible label); an exception approved before the tightening stayed approved with the same expiry; a new request within the new ceiling worked.
+- **Workspace override:** Payments 20 days accepted; a looser one refused 422 `WORKSPACE_WEAKER_THAN_TENANT`; the explainer shows Payments from the workspace and Identity from the tenant; the Findings dialog honours the override.
+- **Relaxations with a second administrator:** loosening answers 202 with a `policy_relaxation` request carrying domain, scope, base version and next values; the requester cannot approve it (403) and the sheet shows the before and after values; the second administrator approves it in the real sheet (ceiling 120, version moved); a relaxation filed against a stale base version is refused 409 `POLICY_VERSION_CHANGED` (the request marked failed, the policy untouched); **reset** (tenant and workspace) answers 202, is approved by the second administrator and restores the defaults; after the reset previously refused values are accepted again.
+- **Role-combination rule:** enabling it lists the existing combining roles (nothing changed, roles still at version 1) in the remediation panel; creating another combining role is refused 409 `role_combination_forbidden`; the reset lifts it.
+- **Review stamps:** a review keeps the policy version it was submitted under and its approval carries its own; the finding page shows "Submitted under policy v10" and "Decided under policy v10".
+- **Clamp, flag, audit:** a hand-written `approvalsRequired.tpDecision: 3` reads back as 1, is flagged in the explainer and the editor, and produced exactly one `policy.clamped` audit row (version 11) over repeated reads; a repair through the API cleared it.
+- **Release gate:** with the flags off the policy routes answer the identical 404, the reset route still works, and Findings show the platform defaults.
+- **RabbitMQ:** the outbox relayed every `policy.updated` event (`sent`, 0 attempts of retry, valid versioned envelope: tenant, domain, version, scope key); the notification worker, started for the test, consumed and logged all seven on the first attempt.
+
+## Defect found by the live test and fixed
+
+The three Phase 1 credential-setup events (`identity.credential_setup.issued`, `.revoked`, `.redeemed`) were produced since Phase 1 but never registered in the contracts message registry (the producer parsed with `allowUnknownTypes`), so the notification consumer dead-lettered every one as `unknown-type`: **72** messages sat in `qmentis.notification.dlq` after the first consumer run. They are now registered with their strict ids-and-enums payloads, handled by the worker (ids only) and covered by the worker ownership check; a new security check **IAAC-11** asserts that every `identity.*` type present in the outbox is registered and handled and runs the three credential events through the strict parser, the handler and the verifier (mutation-tested: unregistering one type fails it). Verified live: a new invitation's events were consumed with 0 dead letters.
+
+## Not verified / left as is
+
+- The 72 old dead-lettered messages remain in `qmentis.notification.dlq` (log-only events, harmless); purge them in the RabbitMQ management UI or with `rabbitmqctl purge_queue qmentis.notification.dlq` if you want the queue empty.
+- The dev stack does not run a notification worker (queue `qmentis.notification` had 247 unconsumed messages before the test); it was started once for the test and stopped, and the backlog was drained. `pnpm --filter @qmentisai/workers dev:notification` runs it.
+- Test side effects on seeded data that cannot be rewound (immutable history): the findings used for the walk changed state. Pending exceptions were withdrawn; an approved accepted-risk exception was revoked, which reopened that finding (it was "new", it is "reopened"); one finding closed as a false positive was reopened into review (it was "new", it is "in_review"); two findings were claimed during the test. The test users, roles and groups were removed (their memberships remain as `removed` rows).
+- The Approve-unavailable reason is a tooltip (shown on hover and keyboard focus) and the accessible label, not inline text.
+- A review of a finding decided before the module existed has no stamp and shows no policy line.
+- Cross-tenant behaviour of the policy (the dev database has one tenant): suite only. No keyboard or screen-reader review.

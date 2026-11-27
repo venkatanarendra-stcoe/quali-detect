@@ -77,6 +77,9 @@ export function createNotificationHandler({ db }) {
       // identity.* administration events (SPEC identity-access-admin 10): no delivery channel exists yet, the event is only recorded.
       // Ids only; the message carries no name, address or secret.
       case "identity.user.invited":
+      case "identity.credential_setup.issued":
+      case "identity.credential_setup.revoked":
+      case "identity.credential_setup.redeemed":
       case "identity.user.activated":
       case "identity.user.suspended":
       case "identity.user.removed":

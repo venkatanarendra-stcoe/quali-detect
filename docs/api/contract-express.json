@@ -39,8 +39,316 @@
       }
     }
   },
-  "operationCount": 170,
+  "operationCount": 181,
   "operations": [
+    {
+      "method": "GET",
+      "path": "/api/v1/access/summary",
+      "module": "admin-changes",
+      "audience": "public",
+      "permission": "user.view",
+      "permissionScope": "tenant",
+      "successStatus": 200,
+      "documentedErrorStatuses": [
+        400,
+        401,
+        403,
+        404,
+        429
+      ],
+      "errorCodes": {
+        "transport": [
+          {
+            "code": "INTERNAL_ERROR",
+            "status": 500
+          }
+        ],
+        "domain": []
+      },
+      "request": {
+        "params": [],
+        "query": [],
+        "body": null
+      },
+      "response": {
+        "envelope": "success",
+        "dataShape": "{ approvalEnabled, administratorCount, approverCount, otherApproverCount, singleAdministrator, activeMembers, pendingInvitations, pendingAdminChanges, privilegedKeys, privilegedHolders, approvalKeyHolders }",
+        "metaKeys": [
+          "correlationId"
+        ]
+      },
+      "summary": "Read-only access summary: who holds the privileged keys (directly, through a role or a group), the administrator and approver counts"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin-change-requests",
+      "module": "admin-changes",
+      "audience": "public",
+      "permission": null,
+      "permissionScope": null,
+      "successStatus": 200,
+      "documentedErrorStatuses": [
+        400,
+        401,
+        403,
+        404,
+        429
+      ],
+      "errorCodes": {
+        "transport": [
+          {
+            "code": "INTERNAL_ERROR",
+            "status": 500
+          },
+          {
+            "code": "VALIDATION_FAILED",
+            "status": 400
+          }
+        ],
+        "domain": []
+      },
+      "request": {
+        "params": [],
+        "query": [
+          "page",
+          "pageSize",
+          "sort",
+          "status"
+        ],
+        "body": null
+      },
+      "response": {
+        "envelope": "paginated",
+        "dataShape": "[{ id, kind, status, requestedBy, subject, operation, operationHash, reason, createdAt, expiresAt, decidedBy, decidedAt, decisionNote, executedAt, failureCode, isRequester, canDecide, cannotDecideReason }]",
+        "metaKeys": [
+          "correlationId",
+          "pagination"
+        ]
+      },
+      "summary": "List admin change requests (an approver sees all, a requester only their own); due requests are expired first"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin-change-requests",
+      "module": "admin-changes",
+      "audience": "public",
+      "permission": null,
+      "permissionScope": null,
+      "successStatus": 202,
+      "documentedErrorStatuses": [
+        400,
+        401,
+        403,
+        404,
+        409,
+        429
+      ],
+      "errorCodes": {
+        "transport": [
+          {
+            "code": "INTERNAL_ERROR",
+            "status": 500
+          },
+          {
+            "code": "VALIDATION_FAILED",
+            "status": 400
+          }
+        ],
+        "domain": []
+      },
+      "request": {
+        "params": [],
+        "query": [],
+        "body": "{ kind, operation, reason }"
+      },
+      "response": {
+        "envelope": "success",
+        "dataShape": "{ id, kind, status, requestedBy, subject, operation, operationHash, reason, createdAt, expiresAt, decidedBy, decidedAt, decisionNote, executedAt, failureCode, isRequester, canDecide, cannotDecideReason }",
+        "metaKeys": [
+          "correlationId"
+        ]
+      },
+      "summary": "File a privileged-grant request explicitly (validated as the approval will validate it; 202). Other kinds are not available yet"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin-change-requests/{requestId}",
+      "module": "admin-changes",
+      "audience": "public",
+      "permission": null,
+      "permissionScope": null,
+      "successStatus": 200,
+      "documentedErrorStatuses": [
+        400,
+        401,
+        403,
+        404,
+        429
+      ],
+      "errorCodes": {
+        "transport": [
+          {
+            "code": "INTERNAL_ERROR",
+            "status": 500
+          },
+          {
+            "code": "VALIDATION_FAILED",
+            "status": 400
+          }
+        ],
+        "domain": []
+      },
+      "request": {
+        "params": [
+          "requestId"
+        ],
+        "query": [],
+        "body": null
+      },
+      "response": {
+        "envelope": "success",
+        "dataShape": "{ id, kind, status, requestedBy, subject, operation, operationHash, reason, createdAt, expiresAt, decidedBy, decidedAt, decisionNote, executedAt, failureCode, isRequester, canDecide, cannotDecideReason }",
+        "metaKeys": [
+          "correlationId"
+        ]
+      },
+      "summary": "One admin change request, with the caller's canDecide and cannotDecideReason"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin-change-requests/{requestId}/approve",
+      "module": "admin-changes",
+      "audience": "public",
+      "permission": null,
+      "permissionScope": null,
+      "successStatus": 200,
+      "documentedErrorStatuses": [
+        400,
+        401,
+        403,
+        404,
+        409,
+        429
+      ],
+      "errorCodes": {
+        "transport": [
+          {
+            "code": "INTERNAL_ERROR",
+            "status": 500
+          },
+          {
+            "code": "VALIDATION_FAILED",
+            "status": 400
+          }
+        ],
+        "domain": []
+      },
+      "request": {
+        "params": [
+          "requestId"
+        ],
+        "query": [],
+        "body": "{ operationHash }"
+      },
+      "response": {
+        "envelope": "success",
+        "dataShape": "{ id, kind, status, requestedBy, subject, operation, operationHash, reason, createdAt, expiresAt, decidedBy, decidedAt, decisionNote, executedAt, failureCode, isRequester, canDecide, cannotDecideReason }",
+        "metaKeys": [
+          "correlationId"
+        ]
+      },
+      "summary": "Approve a request: bound to the operation hash, re-validated and executed in one transaction (403 separation_of_duties for the requester or the grantee)"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin-change-requests/{requestId}/reject",
+      "module": "admin-changes",
+      "audience": "public",
+      "permission": null,
+      "permissionScope": null,
+      "successStatus": 200,
+      "documentedErrorStatuses": [
+        400,
+        401,
+        403,
+        404,
+        409,
+        429
+      ],
+      "errorCodes": {
+        "transport": [
+          {
+            "code": "INTERNAL_ERROR",
+            "status": 500
+          },
+          {
+            "code": "VALIDATION_FAILED",
+            "status": 400
+          }
+        ],
+        "domain": []
+      },
+      "request": {
+        "params": [
+          "requestId"
+        ],
+        "query": [],
+        "body": "{ note }"
+      },
+      "response": {
+        "envelope": "success",
+        "dataShape": "{ id, kind, status, requestedBy, subject, operation, operationHash, reason, createdAt, expiresAt, decidedBy, decidedAt, decisionNote, executedAt, failureCode, isRequester, canDecide, cannotDecideReason }",
+        "metaKeys": [
+          "correlationId"
+        ]
+      },
+      "summary": "Reject a request (a comment is required)"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin-change-requests/{requestId}/withdraw",
+      "module": "admin-changes",
+      "audience": "public",
+      "permission": null,
+      "permissionScope": null,
+      "successStatus": 200,
+      "documentedErrorStatuses": [
+        400,
+        401,
+        403,
+        404,
+        409,
+        429
+      ],
+      "errorCodes": {
+        "transport": [
+          {
+            "code": "INTERNAL_ERROR",
+            "status": 500
+          },
+          {
+            "code": "VALIDATION_FAILED",
+            "status": 400
+          }
+        ],
+        "domain": []
+      },
+      "request": {
+        "params": [
+          "requestId"
+        ],
+        "query": [],
+        "body": "{  }"
+      },
+      "response": {
+        "envelope": "success",
+        "dataShape": "{ id, kind, status, requestedBy, subject, operation, operationHash, reason, createdAt, expiresAt, decidedBy, decidedAt, decisionNote, executedAt, failureCode, isRequester, canDecide, cannotDecideReason }",
+        "metaKeys": [
+          "correlationId"
+        ]
+      },
+      "summary": "The requester withdraws their own pending request"
+    },
     {
       "method": "GET",
       "path": "/api/v1/approvals",
@@ -189,6 +497,45 @@
         ]
       },
       "summary": "List the tenant audit log (newest first; filter by actor, action, date range, result)"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/credential-setup/redeem",
+      "module": "identity-admin",
+      "audience": "public",
+      "permission": null,
+      "permissionScope": null,
+      "successStatus": 200,
+      "documentedErrorStatuses": [
+        400,
+        429
+      ],
+      "errorCodes": {
+        "transport": [
+          {
+            "code": "INTERNAL_ERROR",
+            "status": 500
+          },
+          {
+            "code": "VALIDATION_FAILED",
+            "status": 400
+          }
+        ],
+        "domain": []
+      },
+      "request": {
+        "params": [],
+        "query": [],
+        "body": "{ token, password }"
+      },
+      "response": {
+        "envelope": "success",
+        "dataShape": "{ ok }",
+        "metaKeys": [
+          "correlationId"
+        ]
+      },
+      "summary": "Redeem a one-time setup link: set the first password and accept the invitation of the link's tenant (no session is created; every invalid link is the same 400)"
     },
     {
       "method": "POST",
@@ -2651,10 +2998,6 @@
           {
             "code": "RESOURCE_NOT_FOUND",
             "status": 404
-          },
-          {
-            "code": "ROLE_ESCALATION",
-            "status": 403
           }
         ]
       },
@@ -2725,10 +3068,6 @@
           {
             "code": "LAST_TENANT_ADMIN",
             "status": 409
-          },
-          {
-            "code": "ROLE_ESCALATION",
-            "status": 403
           }
         ]
       },
@@ -2864,10 +3203,6 @@
           {
             "code": "LAST_TENANT_ADMIN",
             "status": 409
-          },
-          {
-            "code": "ROLE_ESCALATION",
-            "status": 403
           }
         ]
       },
@@ -3009,10 +3344,6 @@
           {
             "code": "LAST_TENANT_ADMIN",
             "status": 409
-          },
-          {
-            "code": "ROLE_ESCALATION",
-            "status": 403
           }
         ]
       },
@@ -3086,10 +3417,6 @@
           {
             "code": "LAST_TENANT_ADMIN",
             "status": 409
-          },
-          {
-            "code": "ROLE_ESCALATION",
-            "status": 403
           }
         ]
       },
@@ -3108,7 +3435,44 @@
           "correlationId"
         ]
       },
-      "summary": "Add a tenant member to a group (idempotent; escalation-checked)"
+      "summary": "Add a tenant member to a group (idempotent; escalation-checked; 202 with a request when the group confers a privileged key and a second administrator must approve)"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/identity-providers",
+      "module": "identity-admin",
+      "audience": "public",
+      "permission": null,
+      "permissionScope": null,
+      "successStatus": 200,
+      "documentedErrorStatuses": [
+        401,
+        403,
+        404,
+        429
+      ],
+      "errorCodes": {
+        "transport": [
+          {
+            "code": "INTERNAL_ERROR",
+            "status": 500
+          }
+        ],
+        "domain": []
+      },
+      "request": {
+        "params": [],
+        "query": [],
+        "body": null
+      },
+      "response": {
+        "envelope": "success",
+        "dataShape": "[{ id, kind, displayName, status, capabilities }]",
+        "metaKeys": [
+          "correlationId"
+        ]
+      },
+      "summary": "The identity providers available to the tenant (read-only; the Local provider today)"
     },
     {
       "method": "GET",
@@ -3612,6 +3976,10 @@
         ],
         "domain": [
           {
+            "code": "EMAIL_NOT_VERIFIED",
+            "status": 409
+          },
+          {
             "code": "RESOURCE_NOT_FOUND",
             "status": 404
           }
@@ -3713,7 +4081,12 @@
             "status": 400
           }
         ],
-        "domain": []
+        "domain": [
+          {
+            "code": "EMAIL_NOT_VERIFIED",
+            "status": 409
+          }
+        ]
       },
       "request": {
         "params": [
@@ -8362,23 +8735,15 @@
             "status": 409
           },
           {
-            "code": "LAST_TENANT_ADMIN",
-            "status": 409
-          },
-          {
             "code": "RESOURCE_NOT_FOUND",
             "status": 404
-          },
-          {
-            "code": "ROLE_ESCALATION",
-            "status": 403
           }
         ]
       },
       "request": {
         "params": [],
         "query": [],
-        "body": "{ subjectType, subjectId, roleId, expiresAt }"
+        "body": "{ subjectType, subjectId, roleId, expiresAt, reason }"
       },
       "response": {
         "envelope": "success",
@@ -8387,7 +8752,7 @@
           "correlationId"
         ]
       },
-      "summary": "Assign a role to a user or group at tenant scope (escalation-checked)"
+      "summary": "Assign a role to a user or group at tenant scope (escalation-checked; 202 with a request when it confers a privileged key and a second administrator must approve)"
     },
     {
       "method": "DELETE",
@@ -8438,14 +8803,6 @@
           {
             "code": "CONFLICT",
             "status": 409
-          },
-          {
-            "code": "LAST_TENANT_ADMIN",
-            "status": 409
-          },
-          {
-            "code": "ROLE_ESCALATION",
-            "status": 403
           }
         ]
       },
@@ -8514,14 +8871,6 @@
           {
             "code": "CONFLICT",
             "status": 409
-          },
-          {
-            "code": "LAST_TENANT_ADMIN",
-            "status": 409
-          },
-          {
-            "code": "ROLE_ESCALATION",
-            "status": 403
           }
         ]
       },
@@ -8654,16 +9003,8 @@
             "status": 409
           },
           {
-            "code": "LAST_TENANT_ADMIN",
-            "status": 409
-          },
-          {
             "code": "RESOURCE_NOT_FOUND",
             "status": 404
-          },
-          {
-            "code": "ROLE_ESCALATION",
-            "status": 403
           },
           {
             "code": "ROLE_IN_USE",
@@ -8734,14 +9075,6 @@
           {
             "code": "CONFLICT",
             "status": 409
-          },
-          {
-            "code": "LAST_TENANT_ADMIN",
-            "status": 409
-          },
-          {
-            "code": "ROLE_ESCALATION",
-            "status": 403
           },
           {
             "code": "ROLE_IN_USE",
@@ -8879,14 +9212,6 @@
             "status": 409
           },
           {
-            "code": "LAST_TENANT_ADMIN",
-            "status": 409
-          },
-          {
-            "code": "ROLE_ESCALATION",
-            "status": 403
-          },
-          {
             "code": "ROLE_IN_USE",
             "status": 409
           }
@@ -8906,7 +9231,7 @@
           "correlationId"
         ]
       },
-      "summary": "Update a custom role (applies to all holders immediately)"
+      "summary": "Update a custom role (applies to all holders immediately; 202 with a request, nothing changed, when it adds a privileged key to a role in use and a second administrator must approve)"
     },
     {
       "method": "GET",
@@ -9310,13 +9635,16 @@
           "pageSize",
           "sort",
           "status",
-          "q"
+          "q",
+          "role",
+          "group",
+          "lastLoginBefore"
         ],
         "body": null
       },
       "response": {
         "envelope": "paginated",
-        "dataShape": "[{ userId, email, name, status, joinedAt, invitedAt, lastLoginAt }]",
+        "dataShape": "[{ userId, email, name, status, joinedAt, invitedAt, lastLoginAt, passwordState }]",
         "metaKeys": [
           "correlationId",
           "pagination"
@@ -9397,7 +9725,7 @@
       },
       "response": {
         "envelope": "success",
-        "dataShape": "{ userId, email, name, status, joinedAt, invitedAt, lastLoginAt }",
+        "dataShape": "{ userId, email, name, status, joinedAt, invitedAt, lastLoginAt, passwordState }",
         "metaKeys": [
           "correlationId"
         ]
@@ -9540,7 +9868,7 @@
       },
       "response": {
         "envelope": "success",
-        "dataShape": "{ userId, email, name, status, joinedAt, invitedAt, lastLoginAt }",
+        "dataShape": "{ userId, email, name, status, joinedAt, invitedAt, lastLoginAt, passwordState }",
         "metaKeys": [
           "correlationId"
         ]
@@ -9620,7 +9948,7 @@
       },
       "response": {
         "envelope": "success",
-        "dataShape": "{ userId, email, name, status, joinedAt, invitedAt, lastLoginAt }",
+        "dataShape": "{ userId, email, name, status, joinedAt, invitedAt, lastLoginAt, passwordState }",
         "metaKeys": [
           "correlationId"
         ]
@@ -9691,6 +10019,94 @@
         ]
       },
       "summary": "Explain a member's effective permissions and the assignments behind them"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/users/{userId}/invitation/resend",
+      "module": "identity-admin",
+      "audience": "public",
+      "permission": null,
+      "permissionScope": null,
+      "successStatus": 201,
+      "documentedErrorStatuses": [
+        400,
+        401,
+        403,
+        404,
+        429
+      ],
+      "errorCodes": {
+        "transport": [
+          {
+            "code": "INTERNAL_ERROR",
+            "status": 500
+          },
+          {
+            "code": "VALIDATION_FAILED",
+            "status": 400
+          }
+        ],
+        "domain": []
+      },
+      "request": {
+        "params": [
+          "userId"
+        ],
+        "query": [],
+        "body": "{  }"
+      },
+      "response": {
+        "envelope": "success",
+        "dataShape": "{ userId, invitation }",
+        "metaKeys": [
+          "correlationId"
+        ]
+      },
+      "summary": "Issue a new one-time setup link for a pending invitation (shown once, the previous link is revoked; never replayed from the idempotency store)"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/users/{userId}/invitation/revoke",
+      "module": "identity-admin",
+      "audience": "public",
+      "permission": null,
+      "permissionScope": null,
+      "successStatus": 200,
+      "documentedErrorStatuses": [
+        400,
+        401,
+        403,
+        404,
+        429
+      ],
+      "errorCodes": {
+        "transport": [
+          {
+            "code": "INTERNAL_ERROR",
+            "status": 500
+          },
+          {
+            "code": "VALIDATION_FAILED",
+            "status": 400
+          }
+        ],
+        "domain": []
+      },
+      "request": {
+        "params": [
+          "userId"
+        ],
+        "query": [],
+        "body": "{  }"
+      },
+      "response": {
+        "envelope": "success",
+        "dataShape": "{ revoked }",
+        "metaKeys": [
+          "correlationId"
+        ]
+      },
+      "summary": "End the pending setup link of a member (the membership is unchanged)"
     },
     {
       "method": "POST",
@@ -11293,14 +11709,6 @@
           {
             "code": "CONFLICT",
             "status": 409
-          },
-          {
-            "code": "LAST_TENANT_ADMIN",
-            "status": 409
-          },
-          {
-            "code": "ROLE_ESCALATION",
-            "status": 403
           }
         ]
       },
@@ -11309,7 +11717,7 @@
           "workspaceId"
         ],
         "query": [],
-        "body": "{ subjectType, subjectId, roleId, expiresAt }"
+        "body": "{ subjectType, subjectId, roleId, expiresAt, reason }"
       },
       "response": {
         "envelope": "success",
@@ -11369,14 +11777,6 @@
           {
             "code": "CONFLICT",
             "status": 409
-          },
-          {
-            "code": "LAST_TENANT_ADMIN",
-            "status": 409
-          },
-          {
-            "code": "ROLE_ESCALATION",
-            "status": 403
           }
         ]
       },
@@ -11446,14 +11846,6 @@
           {
             "code": "CONFLICT",
             "status": 409
-          },
-          {
-            "code": "LAST_TENANT_ADMIN",
-            "status": 409
-          },
-          {
-            "code": "ROLE_ESCALATION",
-            "status": 403
           }
         ]
       },

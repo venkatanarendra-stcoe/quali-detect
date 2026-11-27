@@ -39,7 +39,7 @@
       }
     }
   },
-  "operationCount": 181,
+  "operationCount": 185,
   "operations": [
     {
       "method": "GET",
@@ -4403,7 +4403,7 @@
       },
       "response": {
         "envelope": "success",
-        "dataShape": "[{ key, scope, description }]",
+        "dataShape": "[{ key, scope, description, group, privileged, hints }]",
         "metaKeys": [
           "correlationId"
         ]
@@ -8946,7 +8946,7 @@
       },
       "response": {
         "envelope": "paginated",
-        "dataShape": "[{ id, key, name, description, kind, tenantPermissions, workspacePermissions, assignmentCount, createdAt, updatedAt }]",
+        "dataShape": "[{ id, key, name, description, kind, tenantPermissions, workspacePermissions, assignmentCount, version, keyCount, groupCount, userAssignmentCount, workspaceAssignmentCount, memberCount, createdAt, updatedAt }]",
         "metaKeys": [
           "correlationId",
           "pagination"
@@ -9003,11 +9003,31 @@
             "status": 409
           },
           {
+            "code": "PREVIEW_TOO_LARGE",
+            "status": 422
+          },
+          {
             "code": "RESOURCE_NOT_FOUND",
             "status": 404
           },
           {
+            "code": "ROLE_ESCALATION",
+            "status": 403
+          },
+          {
             "code": "ROLE_IN_USE",
+            "status": 409
+          },
+          {
+            "code": "ROLE_NAME_RESERVED",
+            "status": 409
+          },
+          {
+            "code": "ROLE_NAME_TAKEN",
+            "status": 409
+          },
+          {
+            "code": "ROLE_VERSION_CONFLICT",
             "status": 409
           }
         ]
@@ -9019,7 +9039,7 @@
       },
       "response": {
         "envelope": "success",
-        "dataShape": "{ id, key, name, description, kind, tenantPermissions, workspacePermissions, assignmentCount, createdAt, updatedAt }",
+        "dataShape": "{ id, key, name, description, kind, tenantPermissions, workspacePermissions, assignmentCount, version, keyCount, groupCount, userAssignmentCount, workspaceAssignmentCount, memberCount, createdAt, updatedAt }",
         "metaKeys": [
           "correlationId"
         ]
@@ -9077,7 +9097,27 @@
             "status": 409
           },
           {
+            "code": "PREVIEW_TOO_LARGE",
+            "status": 422
+          },
+          {
+            "code": "ROLE_ESCALATION",
+            "status": 403
+          },
+          {
             "code": "ROLE_IN_USE",
+            "status": 409
+          },
+          {
+            "code": "ROLE_NAME_RESERVED",
+            "status": 409
+          },
+          {
+            "code": "ROLE_NAME_TAKEN",
+            "status": 409
+          },
+          {
+            "code": "ROLE_VERSION_CONFLICT",
             "status": 409
           }
         ]
@@ -9154,7 +9194,7 @@
       },
       "response": {
         "envelope": "success",
-        "dataShape": "{ id, key, name, description, kind, tenantPermissions, workspacePermissions, assignmentCount, createdAt, updatedAt }",
+        "dataShape": "{ id, key, name, description, kind, tenantPermissions, workspacePermissions, assignmentCount, version, keyCount, groupCount, userAssignmentCount, workspaceAssignmentCount, memberCount, createdAt, updatedAt }",
         "metaKeys": [
           "correlationId"
         ]
@@ -9212,7 +9252,27 @@
             "status": 409
           },
           {
+            "code": "PREVIEW_TOO_LARGE",
+            "status": 422
+          },
+          {
+            "code": "ROLE_ESCALATION",
+            "status": 403
+          },
+          {
             "code": "ROLE_IN_USE",
+            "status": 409
+          },
+          {
+            "code": "ROLE_NAME_RESERVED",
+            "status": 409
+          },
+          {
+            "code": "ROLE_NAME_TAKEN",
+            "status": 409
+          },
+          {
+            "code": "ROLE_VERSION_CONFLICT",
             "status": 409
           }
         ]
@@ -9222,16 +9282,361 @@
           "roleId"
         ],
         "query": [],
-        "body": "{ name, description, permissions }"
+        "body": "{ expectedVersion, name, description, permissions, reason }"
       },
       "response": {
         "envelope": "success",
-        "dataShape": "{ id, key, name, description, kind, tenantPermissions, workspacePermissions, assignmentCount, createdAt, updatedAt }",
+        "dataShape": "{ id, key, name, description, kind, tenantPermissions, workspacePermissions, assignmentCount, version, keyCount, groupCount, userAssignmentCount, workspaceAssignmentCount, memberCount, createdAt, updatedAt }",
         "metaKeys": [
           "correlationId"
         ]
       },
       "summary": "Update a custom role (applies to all holders immediately; 202 with a request, nothing changed, when it adds a privileged key to a role in use and a second administrator must approve)"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/roles/{roleId}/clone",
+      "module": "roles",
+      "audience": "tenant",
+      "permission": null,
+      "permissionScope": null,
+      "successStatus": 201,
+      "documentedErrorStatuses": [
+        400,
+        401,
+        403,
+        404,
+        409,
+        429
+      ],
+      "errorCodes": {
+        "transport": [
+          {
+            "code": "INTERNAL_ERROR",
+            "status": 500
+          },
+          {
+            "code": "RESOURCE_NOT_FOUND",
+            "status": 404
+          },
+          {
+            "code": "TENANT_CONTEXT_REQUIRED",
+            "status": 403
+          },
+          {
+            "code": "TENANT_SUSPENDED",
+            "status": 403
+          },
+          {
+            "code": "UNAUTHENTICATED",
+            "status": 401
+          },
+          {
+            "code": "VALIDATION_FAILED",
+            "status": 400
+          }
+        ],
+        "domain": [
+          {
+            "code": "CONFLICT",
+            "status": 409
+          },
+          {
+            "code": "FORBIDDEN",
+            "status": 403
+          },
+          {
+            "code": "PREVIEW_TOO_LARGE",
+            "status": 422
+          },
+          {
+            "code": "ROLE_ESCALATION",
+            "status": 403
+          },
+          {
+            "code": "ROLE_IN_USE",
+            "status": 409
+          },
+          {
+            "code": "ROLE_NAME_RESERVED",
+            "status": 409
+          },
+          {
+            "code": "ROLE_NAME_TAKEN",
+            "status": 409
+          },
+          {
+            "code": "ROLE_VERSION_CONFLICT",
+            "status": 409
+          }
+        ]
+      },
+      "request": {
+        "params": [
+          "roleId"
+        ],
+        "query": [],
+        "body": "{ name, description }"
+      },
+      "response": {
+        "envelope": "success",
+        "dataShape": "{ id, key, name, description, kind, tenantPermissions, workspacePermissions, assignmentCount, version, keyCount, groupCount, userAssignmentCount, workspaceAssignmentCount, memberCount, createdAt, updatedAt }",
+        "metaKeys": [
+          "correlationId"
+        ]
+      },
+      "summary": "Clone a built-in or custom role into a new custom role (refused with the missing key names when the caller cannot grant every key)"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/roles/{roleId}/impact",
+      "module": "roles",
+      "audience": "tenant",
+      "permission": null,
+      "permissionScope": null,
+      "successStatus": 200,
+      "documentedErrorStatuses": [
+        400,
+        401,
+        403,
+        404,
+        429
+      ],
+      "errorCodes": {
+        "transport": [
+          {
+            "code": "INTERNAL_ERROR",
+            "status": 500
+          },
+          {
+            "code": "RESOURCE_NOT_FOUND",
+            "status": 404
+          },
+          {
+            "code": "TENANT_CONTEXT_REQUIRED",
+            "status": 403
+          },
+          {
+            "code": "TENANT_SUSPENDED",
+            "status": 403
+          },
+          {
+            "code": "UNAUTHENTICATED",
+            "status": 401
+          },
+          {
+            "code": "VALIDATION_FAILED",
+            "status": 400
+          }
+        ],
+        "domain": [
+          {
+            "code": "CONFLICT",
+            "status": 409
+          },
+          {
+            "code": "FORBIDDEN",
+            "status": 403
+          },
+          {
+            "code": "PREVIEW_TOO_LARGE",
+            "status": 422
+          },
+          {
+            "code": "ROLE_ESCALATION",
+            "status": 403
+          },
+          {
+            "code": "ROLE_IN_USE",
+            "status": 409
+          },
+          {
+            "code": "ROLE_NAME_RESERVED",
+            "status": 409
+          },
+          {
+            "code": "ROLE_NAME_TAKEN",
+            "status": 409
+          },
+          {
+            "code": "ROLE_VERSION_CONFLICT",
+            "status": 409
+          }
+        ]
+      },
+      "request": {
+        "params": [
+          "roleId"
+        ],
+        "query": [],
+        "body": "{ permissions }"
+      },
+      "response": {
+        "envelope": "success",
+        "dataShape": "{ roleId, version, affected, addedKeys, removedKeys, privilegedAddedKeys, usersGainingPrivilegedKeys, usersLosingKeys, notGrantableKeys, requiresApproval, warnings }",
+        "metaKeys": [
+          "correlationId"
+        ]
+      },
+      "summary": "Impact preview (read-only): who is affected by a proposed key set, the keys added and removed, who would gain a privileged key"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/roles/{roleId}/reassign-and-delete",
+      "module": "roles",
+      "audience": "tenant",
+      "permission": null,
+      "permissionScope": null,
+      "successStatus": 200,
+      "documentedErrorStatuses": [
+        400,
+        401,
+        403,
+        404,
+        409,
+        429
+      ],
+      "errorCodes": {
+        "transport": [
+          {
+            "code": "INTERNAL_ERROR",
+            "status": 500
+          },
+          {
+            "code": "RESOURCE_NOT_FOUND",
+            "status": 404
+          },
+          {
+            "code": "TENANT_CONTEXT_REQUIRED",
+            "status": 403
+          },
+          {
+            "code": "TENANT_SUSPENDED",
+            "status": 403
+          },
+          {
+            "code": "UNAUTHENTICATED",
+            "status": 401
+          },
+          {
+            "code": "VALIDATION_FAILED",
+            "status": 400
+          }
+        ],
+        "domain": [
+          {
+            "code": "CONFLICT",
+            "status": 409
+          },
+          {
+            "code": "FORBIDDEN",
+            "status": 403
+          },
+          {
+            "code": "PREVIEW_TOO_LARGE",
+            "status": 422
+          },
+          {
+            "code": "ROLE_ESCALATION",
+            "status": 403
+          },
+          {
+            "code": "ROLE_IN_USE",
+            "status": 409
+          },
+          {
+            "code": "ROLE_NAME_RESERVED",
+            "status": 409
+          },
+          {
+            "code": "ROLE_NAME_TAKEN",
+            "status": 409
+          },
+          {
+            "code": "ROLE_VERSION_CONFLICT",
+            "status": 409
+          }
+        ]
+      },
+      "request": {
+        "params": [
+          "roleId"
+        ],
+        "query": [],
+        "body": "{ replacementRoleId, expectedVersion, reason }"
+      },
+      "response": {
+        "envelope": "success",
+        "dataShape": "{ deleted, replacementRoleId, moved, merged }",
+        "metaKeys": [
+          "correlationId"
+        ]
+      },
+      "summary": "Move every assignment of a custom role to a replacement role and delete the role, in one transaction (202 with a request when the replacement newly confers a privileged key)"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/roles/{roleId}/revisions",
+      "module": "roles",
+      "audience": "tenant",
+      "permission": null,
+      "permissionScope": null,
+      "successStatus": 200,
+      "documentedErrorStatuses": [
+        400,
+        401,
+        403,
+        404,
+        429
+      ],
+      "errorCodes": {
+        "transport": [
+          {
+            "code": "INTERNAL_ERROR",
+            "status": 500
+          },
+          {
+            "code": "RESOURCE_NOT_FOUND",
+            "status": 404
+          },
+          {
+            "code": "TENANT_CONTEXT_REQUIRED",
+            "status": 403
+          },
+          {
+            "code": "TENANT_SUSPENDED",
+            "status": 403
+          },
+          {
+            "code": "UNAUTHENTICATED",
+            "status": 401
+          },
+          {
+            "code": "VALIDATION_FAILED",
+            "status": 400
+          }
+        ],
+        "domain": []
+      },
+      "request": {
+        "params": [
+          "roleId"
+        ],
+        "query": [
+          "page",
+          "pageSize"
+        ],
+        "body": null
+      },
+      "response": {
+        "envelope": "paginated",
+        "dataShape": "[{ version, changeKind, name, description, permissions, addedKeys, removedKeys, clonedFromRoleId, createdByUserId, createdAt }]",
+        "metaKeys": [
+          "correlationId",
+          "pagination"
+        ]
+      },
+      "summary": "Revision history of a custom role, newest first, with the key diff of each revision (outlives the role)"
     },
     {
       "method": "GET",

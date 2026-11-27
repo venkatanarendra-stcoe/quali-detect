@@ -850,4 +850,4 @@ These are listed, not decided; each has a proposal.
 
 ## 20. Implementation notes
 
-(Empty until built.)
+**Phase 2 (custom roles) built 2026-11-27, flag `IAA_ROLES_ENABLED` off by default:** `AS_BUILT_P2.md` is the record. Where reality differs from this SPEC: the impact preview is `POST /roles/{id}/impact` (not `/impact-preview`), needs `role.view`, and returns counts and key names only (no `holders`, no `PREVIEW_TOO_LARGE` rehearsal beyond the bound); a role edit that only renames is audited as `role.renamed` (every other edit as `role.updated`); the clone refusal names the missing keys (`details.missingKeys`, a deliberate exception to Q13 because the source role's keys are readable); reassign-and-delete is its own route (`POST /roles/{id}/reassign-and-delete`) rather than a body on `DELETE`; a role that existed before the module gets a `baseline` revision at its first change; IAA-040 to IAA-048 are built and tested (`IAA4-01` to `IAA4-22`), IAA-049 (the Approval policy's role-combination rule) waits for Phase 3.

@@ -2117,6 +2117,69 @@ const IAA4_21 = {
   },
 };
 
+const IAA4_22 = {
+  id: "IAA4-22",
+  name: "Last-administrator floor under reassign-and-delete (IAA-S04): a reassignment that would leave the tenant without an administrator is refused 409 LAST_TENANT_ADMIN, everything is rolled back (the role and the assignment stay) and the refusal is audited; with a second administrator in the tenant the same call succeeds (stepping down is allowed)",
+  async run(c) {
+    const p = [];
+    const api = (await roleApis(c)).on;
+    // an exact administrator count needs a tenant of its own (the one fresh tenant of this part)
+    const s = await scenario(c, { admins: 0, tenant: "fresh" });
+    await s.person("own");
+    const R = await s.role("floor-admin", [
+      "role.view",
+      "role.manage",
+      "role_assignment.manage_tenant",
+    ]);
+    const P = await s.role("floor-plain", ["role.view"]);
+    await s.assign("own", R);
+    const call = () =>
+      api.call(s.who("own"), "POST", `/roles/${R.id}/reassign-and-delete`, {
+        replacementRoleId: P.id,
+      });
+    const refused = await call();
+    same(p, "the only administrator", codeOf(refused), [409, "LAST_TENANT_ADMIN"]);
+    same(
+      p,
+      "everything rolled back: the role and the assignment stay, nothing moved",
+      [
+        await c.db.role.count({ where: { id: R.id } }),
+        await assignmentsOn(c.db, s.tenantId, R.id),
+        await assignmentsOn(c.db, s.tenantId, P.id),
+      ],
+      [1, { users: 1, groups: 0 }, { users: 0, groups: 0 }],
+    );
+    same(
+      p,
+      "no revision beyond none, no reassign audit",
+      [
+        (await revisions(c.db, s.tenantId, R.id)).length,
+        (await audits(c.db, s.tenantId, "role.reassigned_deleted", R.id)).length,
+      ],
+      [0, 0],
+    );
+    const refusal = await audits(c.db, s.tenantId, "tenant.last_admin_refused");
+    ok(
+      p,
+      refusal.some(
+        (x) => x.actorUserId === s.id("own") && x.metadata?.operation === "role.reassign_delete",
+      ),
+      "the refusal is not audited",
+    );
+    await s.person("adm2");
+    await s.assign("adm2", s.adminRole);
+    const stepDown = await call();
+    same(p, "with a second administrator the same call succeeds", stepDown.status, 200);
+    same(
+      p,
+      "the assignment moved and the role is gone",
+      [await c.db.role.count({ where: { id: R.id } }), await assignmentsOn(c.db, s.tenantId, P.id)],
+      [0, { users: 1, groups: 0 }],
+    );
+    return p;
+  },
+};
+
 export const IAA4_CHECKS = [
   IAA4_01,
   IAA4_02,
@@ -2139,4 +2202,5 @@ export const IAA4_CHECKS = [
   IAA4_19,
   IAA4_20,
   IAA4_21,
+  IAA4_22,
 ];

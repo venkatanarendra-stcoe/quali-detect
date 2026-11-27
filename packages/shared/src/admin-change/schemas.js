@@ -32,6 +32,10 @@ export const privilegedGrantOperationSchema = z.discriminatedUnion("type", [
       addedKeys: z.array(z.string().min(3).max(100)).min(1).max(100),
     })
     .strict(),
+  // Phase 2 (custom roles): moving every assignment of a role to a replacement that newly confers a privileged key, then deleting the role.
+  z
+    .object({ type: z.literal("role_reassign_delete"), roleId: uuid, replacementRoleId: uuid })
+    .strict(),
 ]);
 
 /** The reason a person gives for a request (5 to 500 characters). */

@@ -64,6 +64,7 @@ export const PRIVILEGED_GRANT_OPERATION_TYPES = Object.freeze([
   "assign_role",
   "group_member_add",
   "role_keys_add",
+  "role_reassign_delete",
 ]);
 
 /** A request expires after this many hours without a decision (SPEC IAA-091 default and ceiling). */

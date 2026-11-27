@@ -11,6 +11,8 @@
  *  - IAA2 (part A2, `iaa-a2-checks.js`): `IAA2-01..18`, the second-administrator approval mechanism and the grant rule.
  *  - IAA3 (part A3, `iaa-a3-checks.js`): `IAA3-01..15`, tenant advisory lock, step-down ruling, refusal audit, tenant-scoped session and socket
  *    revocation, identity.* outbox events, reserved policy keys, users DTO and list filters.
+ *  - IAA4 (Phase 2, custom roles, `iaa-roles-checks.js`): `IAA4-01..21`, the hold rule on create, clone, edit and reassign, remove-any, optimistic
+ *    versions, immutable revisions, name rules, built-in immutability, delete in use, reassign-and-delete, impact preview, audit, DTOs, events, flag.
  * Other parts add add THEIR OWN line here and their own file; a part that is not built counts 0.
  * @type {Readonly<Record<string, number>>}
  */
@@ -18,10 +20,11 @@ export const EXPECTED_IAA_CHECKS = Object.freeze({
   IAA1: 30,
   IAA2: 18,
   IAA3: 15,
+  IAA4: 21,
 });
 
 /** The part names in registration order. */
-export const IAA_PARTS = Object.freeze(["IAA1", "IAA2", "IAA3"]);
+export const IAA_PARTS = Object.freeze(["IAA1", "IAA2", "IAA3", "IAA4"]);
 
 /** Sum of the expected counts, added to the base count of the suite. */
 export const IAA_CHECKS_TOTAL = Object.values(EXPECTED_IAA_CHECKS).reduce((a, b) => a + b, 0);

@@ -8,7 +8,7 @@ const TENANT = Object.freeze({ scopeType: "tenant" });
  * gate skipped (the second administrator IS the approval) and the request id recorded in the audit metadata. Every guard of that path
  * therefore applies again at execution time: the escalation guard (the requester must still hold what they hand out, the closed
  * exemption included), the grant lock, the last-administrator invariant, existence and expiry of the objects.
- * @param {{ assignments: { create: Function }, groups: { addMember: Function }, roles: { update: Function },
+ * @param {{ assignments: { create: Function }, groups: { addMember: Function }, roles: { update: Function, reassignAndDelete: Function },
  *   roleRepository: { findVisible: Function } }} deps
  * @returns {Record<string, (actor: any, operation: any, tx: any, context: { requestId: string | null, approvedByUserId: string | null }) => Promise<unknown>>}
  */
@@ -42,5 +42,12 @@ export function createOperationExecutors({ assignments, groups, roles, roleRepos
         { tx, skipApproval: true, approval: context },
       );
     },
+    role_reassign_delete: (actor, op, tx, context) =>
+      roles.reassignAndDelete(
+        actor,
+        op.roleId,
+        { replacementRoleId: op.replacementRoleId },
+        { tx, skipApproval: true, approval: context },
+      ),
   });
 }

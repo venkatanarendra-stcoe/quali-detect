@@ -39,7 +39,7 @@ export const ok = (p, cond, label) => {
 
 const principals = new Map();
 
-async function startApi(db, iaa) {
+export async function startApi(db, iaa) {
   configureCursorSigning(["iaa-a2-suite-cursor-secret-1", "iaa-a2-suite-cursor-secret-2"]);
   const pass = (_req, _res, next) => next();
   const authenticate = (req, res, next) => {

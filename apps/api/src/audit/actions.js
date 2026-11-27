@@ -18,6 +18,10 @@ export const AUDIT_ACTIONS = Object.freeze({
   ROLE_CREATED: "role.created",
   ROLE_UPDATED: "role.updated",
   ROLE_DELETED: "role.deleted",
+  // Custom roles (IAA_ROLES_ENABLED, docs/modules/identity-access-admin/SPEC.md 12.4, AS_BUILT_P2.md). Metadata: ids, name, versions, key NAMES added and removed; never PII.
+  ROLE_CLONED: "role.cloned",
+  ROLE_RENAMED: "role.renamed",
+  ROLE_REASSIGNED_DELETED: "role.reassigned_deleted",
   ROLE_ASSIGNMENT_CREATED: "role_assignment.created",
   ROLE_ASSIGNMENT_UPDATED: "role_assignment.updated",
   ROLE_ASSIGNMENT_REVOKED: "role_assignment.revoked",

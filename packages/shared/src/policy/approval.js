@@ -109,8 +109,9 @@ export const APPROVAL_FIELDS = Object.freeze([
   }),
   define("A6", ["forbidReviewApproveRoleCombination"], "mustBool", false, true, [0, 1], {
     workspaceOverride: false,
-    enforcedAt: ["service"],
-    note: "Governs role editing (custom roles); tenant-wide, so a workspace cannot override it.",
+    // Stored and explained in wave 1; the role service reads it in wave 2 (then: enforcedAt ["service"]). `enforced` is honest until then.
+    enforcedAt: [],
+    note: "Governs role editing (custom roles); tenant-wide, so a workspace cannot override it. Stored now; the role service enforces it from the next release.",
   }),
   define(
     "A7",

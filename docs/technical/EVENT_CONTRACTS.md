@@ -70,4 +70,6 @@ Written through the transactional outbox, in the SAME transaction as the mutatio
 | `identity.role.created`, `.updated`, `.deleted` | `{ roleId }` |
 | `identity.role_assignment.created`, `.updated`, `.revoked` | `{ assignmentId, subjectType, subjectId, roleId, scopeType, workspaceId }` (the envelope also carries `workspaceId` for workspace scope) |
 
+| `policy.updated` (Phase 3 wave 1, `AS_BUILT_P3A.md`) | `{ domain, scopeKey, version }`: `scopeKey` is `tenant` or the workspace id; never a value. Subject `{ type: "policy", id }` (the tenant id or the workspace id); the envelope carries `workspaceId` for an override. Written in the transaction of the policy write (a tightening, a repair, an approved relaxation) while `IAA_POLICY_APPROVAL_ENABLED` is on; queue `notification`; the worker logs it and its ownership check verifies the policy row (and the workspace) belongs to the tenant |
+
 Phase 2 (custom roles, `AS_BUILT_P2.md`) adds no event type and changes no payload: a reassign-and-delete writes one `identity.role_assignment.updated` per moved assignment (with the replacement role id) and one `identity.role.deleted`, all in the transaction of the change; a role version never travels in a payload.

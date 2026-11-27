@@ -1,6 +1,6 @@
 # Approval and segregation-of-duties policy: design note for sign-off
 
-Status: **Recommended, awaiting owner sign-off. Nothing here is built.** Written 2026-11-27 for Phase 3 of `SPEC.md` section 17 (decisions D2 and D3 are Confirmed; this note applies them to the Approval domain and settles the points the SPEC left open). Where this note and the SPEC differ, the difference is named. Facts about today's code were read from the repository, not taken from the SPEC.
+Status: **Confirmed by the owner 2026-11-27, as written, with ONE change: `policy.manage` (workspace scope) is Admin only (removed from Manager), Manager may hold the new tenant key `tenant_policy.view` and nothing else of the policy keys, and the tenant administrator writes workspace overrides with `approval_policy.manage` (`docs/AUTHORIZATION.md` decision 39, SPEC O-9 resolved). Phase 3 wave 1 is built: see `AS_BUILT_P3A.md`; where this note says `policy.manage` writes a workspace override, read `approval_policy.manage`.** Originally written 2026-11-27 for Phase 3 of `SPEC.md` section 17 (decisions D2 and D3 are Confirmed; this note applies them to the Approval domain and settles the points the SPEC left open). Where this note and the SPEC differ, the difference is named. Facts about today's code were read from the repository, not taken from the SPEC.
 
 ## 0. What exists today (verified in code)
 
@@ -139,7 +139,7 @@ Rule: **a decision is made under the policy in force at the moment of the decisi
 **Policy-change requests in flight.** A relaxation filed as an admin-change request carries the **base version** of the policy row it relaxes. Approval re-validates against the then-current version and floors (SPEC 6.4); if the version moved in between, the approval is refused `409 POLICY_VERSION_CHANGED` and the approver must re-review, so a stale relaxation can never override a later tightening.
 **Relaxations mid-stream** apply to new requests; they never revive a request that was refused for `POLICY_TIGHTENED` (the requester files again). Satisfiability (section 1) is checked before a tightening saves, so a tightening cannot strand pending decisions with no eligible approver.
 
-## 7. Decisions needed from the owner
+## 7. Decisions needed from the owner (all answered 2026-11-27: confirmed as recommended, with the Manager change in item 6)
 
 1. **Floor list** (section 1): is F2 (`MIN_APPROVALS = 1`, no zero-approver or self-supplied second approval) the "minimum approver count" you meant, and is anything missing?
 2. **Database triggers for A1 to A5** (section 4): approve the SQL function and the three BEFORE INSERT triggers with the equivalence check, or accept service plus DTO only (weaker: a future path that forgets the service could write a violating row). Recommended: approve.

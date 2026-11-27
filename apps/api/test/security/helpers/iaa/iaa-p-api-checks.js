@@ -740,7 +740,7 @@ const IAAP_19 = {
       same(p, `${name} support`, [field.supported, field.enforced, field.supportedMax, /Not available yet/.test(field.note ?? "")], [false, false, 1, true]);
     }
     same(p, "A1 to A5 are enforced and supported", ["exceptionMaxDays.acceptRisk", "exceptionMaxDays.suppress", "minRationaleChars", "minJustificationChars", "requireApproveComment"].map((n) => [d.fields[n].enforced, d.fields[n].supported]), Array(5).fill([true, true]));
-    same(p, "A6 and A7 are supported", [d.fields.forbidReviewApproveRoleCombination.supported, d.fields.adminChangeTtlHours.supported, d.fields.adminChangeTtlHours.floor], [true, true, 72]);
+    same(p, "A6 and A7 are supported, A7 is enforced, A6 is not enforced yet (wave 2)", [d.fields.forbidReviewApproveRoleCombination.supported, d.fields.forbidReviewApproveRoleCombination.enforced, d.fields.adminChangeTtlHours.supported, d.fields.adminChangeTtlHours.enforced, d.fields.adminChangeTtlHours.floor], [true, false, true, true, 72]);
     same(p, "versions on a policy-less tenant", [d.versions, d.workspaceId], [{ tenant: d.versions.tenant, workspace: null }, null]);
     // the policy DTO
     await put(api, adm1, { exceptionMaxDays: { acceptRisk: 90 } }, (await getPolicy(api, adm1)).version);

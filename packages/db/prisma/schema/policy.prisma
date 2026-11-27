@@ -2,7 +2,7 @@
 // Phase 3: the stored policy of a tenant and the overrides of its workspaces, plus the immutable version history. No row means "floor defaults".
 // Structural CHECKs, the composite foreign keys to the membership and the admin-change request, the guard triggers (a version moves up by one,
 // the history is insert-only) and the SQL function `qm_effective_approval_limits` live in the migration SQL because Prisma cannot express them.
-// Only the foreign keys to `tenants` and `workspaces` are declared as relations here.
+// Only the foreign keys to `tenants` and `workspaces` are declared as relations here. `adminChangeRequestId` is a plain uuid (no foreign key).
 
 /// The tenant-wide policy of one domain (Phase 3: `approval`). `values` holds only the fields the tenant tightened.
 model TenantPolicy {

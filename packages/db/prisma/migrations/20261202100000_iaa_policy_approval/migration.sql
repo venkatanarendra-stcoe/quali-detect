@@ -14,6 +14,13 @@
 --     so a tenant with no policy (or a policy that tightens nothing) gets exactly the errors it always got (the CHECK names). With no policy
 --     rows the function returns the floor defaults, the triggers change nothing and the stamped versions are NULL.
 -- The permission keys `tenant_policy.view` and `approval_policy.manage` need no migration: the catalogue is mirrored by the seed.
+--
+-- Owner change of 2026-11-27 (docs/AUTHORIZATION.md decision 39): the workspace key `policy.manage` is Admin only. Built-in bundles are global
+-- rows re-synced by the seed; a database that is not re-seeded would keep the key on the Manager bundle, so this data statement removes it
+-- (idempotent; custom roles are never touched, the precedent is 20261117100000_overview_admin_only). `policy.manage` is required by no route.
+DELETE FROM "role_permissions"
+WHERE "permission_key" = 'policy.manage'
+  AND "role_id" IN (SELECT "id" FROM "roles" WHERE "kind" = 'built_in' AND "key" = 'manager');
 
 -- ---- columns of the Findings tables (additive, nullable) ----------------------------------------------------------------------------
 ALTER TABLE "finding_approvals" ADD COLUMN "policy_version" INTEGER;
@@ -80,7 +87,9 @@ ALTER TABLE "workspace_policy_overrides" ADD CONSTRAINT "workspace_policy_overri
 ALTER TABLE "workspace_policy_overrides" ADD CONSTRAINT "workspace_policy_overrides_updated_by_fkey" FOREIGN KEY ("tenant_id", "updated_by_user_id") REFERENCES "tenant_memberships"("tenant_id", "user_id") ON DELETE RESTRICT ON UPDATE CASCADE;
 ALTER TABLE "policy_versions" ADD CONSTRAINT "policy_versions_tenant_id_fkey" FOREIGN KEY ("tenant_id") REFERENCES "tenants"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 ALTER TABLE "policy_versions" ADD CONSTRAINT "policy_versions_created_by_fkey" FOREIGN KEY ("tenant_id", "created_by_user_id") REFERENCES "tenant_memberships"("tenant_id", "user_id") ON DELETE RESTRICT ON UPDATE CASCADE;
-ALTER TABLE "policy_versions" ADD CONSTRAINT "policy_versions_admin_change_fkey" FOREIGN KEY ("tenant_id", "admin_change_request_id") REFERENCES "admin_change_requests"("tenant_id", "id") ON DELETE RESTRICT ON UPDATE CASCADE;
+-- `admin_change_request_id` is a plain uuid with NO foreign key on purpose: a foreign key to `admin_change_requests` would make PostgreSQL refuse
+-- its TRUNCATE before the guard trigger runs (IAA2-09 proves that trigger), and the history must outlive the request anyway (the role_revisions
+-- precedent). The service writes it from the request row it is executing, in the same transaction.
 
 -- ---- structural CHECKs (never the floors: a stored value below the floor is clamped by the readers, SPEC 6.4 point 6) -----------------
 ALTER TABLE "tenant_policies" ADD CONSTRAINT "tenant_policies_values_check" CHECK (

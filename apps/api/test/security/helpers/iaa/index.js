@@ -5,6 +5,7 @@ import { IAA2_CHECKS } from "./iaa-a2-checks.js";
 import { IAA3_CHECKS } from "./iaa-a3-checks.js";
 import { IAAC_CHECKS } from "./iaa-c-checks.js";
 import { IAAD_CHECKS } from "./iaa-d-checks.js";
+import { IAAF_CHECKS } from "./iaa-f-checks.js";
 import { IAAP_CHECKS } from "./iaa-p-checks.js";
 import { IAA4_CHECKS } from "./iaa-roles-checks.js";
 
@@ -26,6 +27,7 @@ const BY_PART = Object.freeze({
   IAA4: IAA4_CHECKS,
   IAAD: IAAD_CHECKS,
   IAAP: IAAP_CHECKS,
+  IAAF: IAAF_CHECKS,
 });
 
 /**

@@ -13,6 +13,7 @@ import {
 } from "../schemas/index.js";
 import { lifecycleResponses } from "../schemas/lifecycle.js";
 import { createFindingsExceptionsService } from "../services/exceptions.js";
+import { createLimitsSource } from "../policies/limits.js";
 import { createFindingsReadService } from "../services/read.js";
 
 /**
@@ -28,10 +29,16 @@ export const findingsExceptionRoutes = (deps) =>
   async function register(app) {
     const { authz } = deps;
     const repository = createFindingsLifecycleRepository({ db: deps.db });
-    const reads = createFindingsReadService({ repository: repository.reads });
+    const limits = createLimitsSource(deps.policies);
+    const reads = createFindingsReadService({ repository: repository.reads, limits });
     const resolvePermissions = (subject, workspaceId) =>
       authz.service.resolveFor(subject, workspaceId);
-    const service = createFindingsExceptionsService({ repository, reads, resolvePermissions });
+    const service = createFindingsExceptionsService({
+      repository,
+      reads,
+      resolvePermissions,
+      limits,
+    });
     const controller = createFindingsExceptionsController({ service });
     const tags = [OPENAPI_TAGS.findings];
     const config = { audience: "tenant" };

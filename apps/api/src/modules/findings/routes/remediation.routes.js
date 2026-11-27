@@ -17,6 +17,7 @@ import {
 import { lifecycleResponses } from "../schemas/lifecycle.js";
 import { remediationResponses } from "../schemas/remediation.js";
 import { createFindingsBoardService } from "../services/board.js";
+import { createLimitsSource } from "../policies/limits.js";
 import { createFindingsReadService } from "../services/read.js";
 import { createFindingsRemediationService } from "../services/remediation.js";
 
@@ -35,7 +36,10 @@ export const findingsRemediationRoutes = (deps) =>
   async function register(app) {
     const { authz } = deps;
     const repository = createFindingsRemediationRepository({ db: deps.db });
-    const reads = createFindingsReadService({ repository: repository.reads });
+    const reads = createFindingsReadService({
+      repository: repository.reads,
+      limits: createLimitsSource(deps.policies),
+    });
     const resolvePermissions = (subject, workspaceId) =>
       authz.service.resolveFor(subject, workspaceId);
     const remediation = createFindingsRemediationService({

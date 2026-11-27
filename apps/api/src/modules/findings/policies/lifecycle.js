@@ -19,6 +19,8 @@ export const DISABLED_REASONS = Object.freeze({
   assigneeOnly: "You can only move findings assigned to you.",
   pipelineDeleted: "The pipeline was deleted, so no scan can verify a fix.",
   advisoryPending: "Advice is already being prepared.",
+  policyTightened:
+    "The organization's policy now allows a shorter expiry than this request asks for. Reject it; the requester can file a new one.",
 });
 
 /**
@@ -31,7 +33,7 @@ export const DISABLED_REASONS = Object.freeze({
  * @property {string | null} claimedByUserId
  * @property {string | null} assigneeUserId
  * @property {{ reviewerUserId: string } | null} pendingReview the review awaiting approval
- * @property {{ requestedByUserId: string } | null} pendingException
+ * @property {{ requestedByUserId: string, policyTightened?: boolean } | null} pendingException `policyTightened`: its expiry now exceeds the effective ceiling (it cannot be approved)
  * @property {readonly string[]} sodUserIds every user who recorded a review or requested an exception on this finding (any round)
  * @property {string} [advisoryStatus] the advisory DTO status (`pending` disables a new request)
  */
@@ -114,10 +116,12 @@ export function computeAllowedActions(f, can) {
     if (can("approval.approve"))
       add(
         "approve_exception",
-        !blocked,
-        f.pendingException?.requestedByUserId === me
-          ? DISABLED_REASONS.separationOfDutiesException
-          : DISABLED_REASONS.separationOfDutiesReview,
+        !blocked && f.pendingException?.policyTightened !== true,
+        blocked
+          ? f.pendingException?.requestedByUserId === me
+            ? DISABLED_REASONS.separationOfDutiesException
+            : DISABLED_REASONS.separationOfDutiesReview
+          : DISABLED_REASONS.policyTightened,
       );
     if (can("approval.reject"))
       add(
@@ -140,14 +144,23 @@ export function computeAllowedActions(f, can) {
 
 /**
  * `canDecide` and `cannotDecideReason` of one row of the Approvals queue for ONE caller (SPEC 8.1 `GET /approvals`): the caller needs
- * `approval.approve` or `approval.reject`, and must not be blocked by segregation of duties on that finding.
- * @param {{ canApprove: boolean, canReject: boolean, callerUserId: string, sodUserIds: readonly string[] }} input
- * @returns {{ canDecide: boolean, cannotDecideReason: "separation_of_duties" | "missing_permission" | null }}
+ * `approval.approve` or `approval.reject`, and must not be blocked by segregation of duties on that finding. `policyTightened` (a pending
+ * EXCEPTION whose expiry now exceeds the effective ceiling, `exceedsExpiryCeiling`) means it can no longer be APPROVED: the reason is
+ * `policy_tightened`, and `canDecide` stays true only for a caller who can still REJECT it (reject and withdraw remain allowed).
+ * @param {{ canApprove: boolean, canReject: boolean, callerUserId: string, sodUserIds: readonly string[], policyTightened?: boolean }} input
+ * @returns {{ canDecide: boolean, cannotDecideReason: "separation_of_duties" | "missing_permission" | "policy_tightened" | null }}
  */
-export function decideStateOf({ canApprove, canReject, callerUserId, sodUserIds }) {
+export function decideStateOf({
+  canApprove,
+  canReject,
+  callerUserId,
+  sodUserIds,
+  policyTightened = false,
+}) {
   if (!canApprove && !canReject)
     return { canDecide: false, cannotDecideReason: "missing_permission" };
   if (isSodBlocked(sodUserIds, callerUserId))
     return { canDecide: false, cannotDecideReason: "separation_of_duties" };
+  if (policyTightened) return { canDecide: canReject, cannotDecideReason: "policy_tightened" };
   return { canDecide: true, cannotDecideReason: null };
 }

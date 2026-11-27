@@ -9,6 +9,7 @@ import {
   toListItemDto,
   toSimilarDto,
 } from "../mappers/index.js";
+import { createLimitsSource } from "../policies/limits.js";
 
 /** Cursor kinds: a cursor minted for one endpoint is refused by every other (`INVALID_CURSOR`). */
 const CURSOR_KINDS = Object.freeze({
@@ -85,9 +86,14 @@ const toCursorKey = (sort, key) =>
  * have already authorized the caller in the right workspace (`finding.view`); this layer still reads by tenant, workspace and id and
  * never trusts an id alone. Cursors are signed and bound to endpoint, tenant, filters, sort and (for `assignee=me`) the user; they are
  * positions, never a scope.
- * @param {{ repository: ReturnType<typeof import("@qmentisai/db").createFindingsRepository>, clock?: () => Date }} deps
+ * @param {{ repository: ReturnType<typeof import("@qmentisai/db").createFindingsRepository>, limits?: ReturnType<typeof createLimitsSource>, clock?: () => Date }} deps
+ *   `limits` reads the effective Approval policy for the detail DTO's `effectiveLimits` (the floor defaults when absent)
  */
-export function createFindingsReadService({ repository, clock = () => new Date() }) {
+export function createFindingsReadService({
+  repository,
+  limits: limitsSource = createLimitsSource(null),
+  clock = () => new Date(),
+}) {
   const scopeOf = (actor, workspaceId) => ({ tenantId: actor.tenantId, workspaceId });
   const guard = async (fn) => {
     try {
@@ -213,7 +219,13 @@ export function createFindingsReadService({ repository, clock = () => new Date()
     async get(actor, ref) {
       const detail = await repository.getDetail(scopeOf(actor, ref.workspaceId), ref.id);
       if (!detail) throw new NotFoundError();
+      // ONE reader call per request: the effective limits of the finding's workspace (the forms and the decision UI read them)
+      const effectiveLimits = await limitsSource.forWorkspace({
+        tenantId: actor.tenantId,
+        workspaceId: ref.workspaceId,
+      });
       return toDetailDto(detail, {
+        effectiveLimits,
         now: clock(),
         workspaceId: ref.workspaceId,
         callerUserId: actor.userId,

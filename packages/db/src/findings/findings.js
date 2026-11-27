@@ -574,6 +574,7 @@ export function createFindingsRepository({ db }) {
         UNION ALL
         SELECT 'approval', id::text, created_at, 'user', approver_user_id::text, NULL, NULL, NULL, 'approval_' || decision, comment,
                jsonb_build_object('decision', decision, 'kind', CASE WHEN review_id IS NOT NULL THEN 'review' ELSE 'exception' END)
+               || jsonb_strip_nulls(jsonb_build_object('policyVersion', policy_version, 'workspacePolicyVersion', workspace_policy_version))
           FROM finding_approvals WHERE ${f}
         UNION ALL
         SELECT 'assignment', id::text, created_at, 'user', assigned_by_user_id::text, NULL, NULL, NULL, 'assigned', note,
@@ -589,6 +590,7 @@ export function createFindingsRepository({ db }) {
         UNION ALL
         SELECT 'exception', id::text, created_at, 'user', requested_by_user_id::text, NULL, NULL, NULL, 'exception_' || kind, justification,
                jsonb_build_object('kind', kind, 'state', state, 'expiresAt', to_char(expires_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'))
+               || jsonb_strip_nulls(jsonb_build_object('policyVersion', policy_version, 'workspacePolicyVersion', workspace_policy_version))
           FROM finding_exceptions WHERE ${f}`;
       const cursor = page.after
         ? Prisma.sql`WHERE (t.at, t.id) < (${assertMicros(page.after[0])}::timestamptz, ${assertUuid(page.after[1])}::text)`

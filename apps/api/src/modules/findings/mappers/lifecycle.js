@@ -12,14 +12,18 @@ const iso = (d) => (d ? new Date(d).toISOString() : null);
 /**
  * One row of the Approvals queue (`approvalQueueItemSchema`).
  * @param {{ kind: "review" | "exception", requestId: string, entry: any, requestedBy: { id: string, displayName: string }, submittedAt: Date | string, decision?: string | null, text?: string | null, expiresAt?: Date | string | null, exceptionKind?: string | null }} row from `pendingApprovals`
- * @param {{ now: Date, callerUserId: string, canApprove: boolean, canReject: boolean, sodUserIds: readonly string[] }} context
+ * @param {{ now: Date, callerUserId: string, canApprove: boolean, canReject: boolean, sodUserIds: readonly string[], policyTightened?: boolean }} context `policyTightened`: the row is a pending exception over the effective ceiling (computed once per page by the service)
  */
-export function toApprovalItemDto(row, { now, callerUserId, canApprove, canReject, sodUserIds }) {
+export function toApprovalItemDto(
+  row,
+  { now, callerUserId, canApprove, canReject, sodUserIds, policyTightened = false },
+) {
   const { canDecide, cannotDecideReason } = decideStateOf({
     canApprove,
     canReject,
     callerUserId,
     sodUserIds,
+    policyTightened,
   });
   return {
     kind: row.kind,

@@ -1192,7 +1192,7 @@
       },
       "response": {
         "envelope": "success",
-        "dataShape": "{ id, title, scanType, kind, ruleId, cwe, severity, toolSeverity, severityOverridden, status, claimedBy, location, component, pipeline, repository, assignee, sla, firstDetectedAt, lastSeenAt, occurrenceCount, reopenCount, pendingDecision, advisoryHint, rev, workspaceId, fingerprint, fix, advisories, confidence, provenance, evidence, link, advisory, review, exception, remediation, lifecycle, coverage, similarCount }",
+        "dataShape": "{ id, title, scanType, kind, ruleId, cwe, severity, toolSeverity, severityOverridden, status, claimedBy, location, component, pipeline, repository, assignee, sla, firstDetectedAt, lastSeenAt, occurrenceCount, reopenCount, pendingDecision, advisoryHint, rev, workspaceId, fingerprint, fix, advisories, confidence, provenance, evidence, link, advisory, review, exception, effectiveLimits, remediation, lifecycle, coverage, similarCount }",
         "metaKeys": [
           "correlationId"
         ]
@@ -1340,7 +1340,7 @@
       },
       "response": {
         "envelope": "success",
-        "dataShape": "{ id, title, scanType, kind, ruleId, cwe, severity, toolSeverity, severityOverridden, status, claimedBy, location, component, pipeline, repository, assignee, sla, firstDetectedAt, lastSeenAt, occurrenceCount, reopenCount, pendingDecision, advisoryHint, rev, workspaceId, fingerprint, fix, advisories, confidence, provenance, evidence, link, advisory, review, exception, remediation, lifecycle, coverage, similarCount }",
+        "dataShape": "{ id, title, scanType, kind, ruleId, cwe, severity, toolSeverity, severityOverridden, status, claimedBy, location, component, pipeline, repository, assignee, sla, firstDetectedAt, lastSeenAt, occurrenceCount, reopenCount, pendingDecision, advisoryHint, rev, workspaceId, fingerprint, fix, advisories, confidence, provenance, evidence, link, advisory, review, exception, effectiveLimits, remediation, lifecycle, coverage, similarCount }",
         "metaKeys": [
           "correlationId"
         ]
@@ -1414,7 +1414,7 @@
       },
       "response": {
         "envelope": "success",
-        "dataShape": "{ id, title, scanType, kind, ruleId, cwe, severity, toolSeverity, severityOverridden, status, claimedBy, location, component, pipeline, repository, assignee, sla, firstDetectedAt, lastSeenAt, occurrenceCount, reopenCount, pendingDecision, advisoryHint, rev, workspaceId, fingerprint, fix, advisories, confidence, provenance, evidence, link, advisory, review, exception, remediation, lifecycle, coverage, similarCount }",
+        "dataShape": "{ id, title, scanType, kind, ruleId, cwe, severity, toolSeverity, severityOverridden, status, claimedBy, location, component, pipeline, repository, assignee, sla, firstDetectedAt, lastSeenAt, occurrenceCount, reopenCount, pendingDecision, advisoryHint, rev, workspaceId, fingerprint, fix, advisories, confidence, provenance, evidence, link, advisory, review, exception, effectiveLimits, remediation, lifecycle, coverage, similarCount }",
         "metaKeys": [
           "correlationId"
         ]
@@ -1488,7 +1488,7 @@
       },
       "response": {
         "envelope": "success",
-        "dataShape": "{ id, title, scanType, kind, ruleId, cwe, severity, toolSeverity, severityOverridden, status, claimedBy, location, component, pipeline, repository, assignee, sla, firstDetectedAt, lastSeenAt, occurrenceCount, reopenCount, pendingDecision, advisoryHint, rev, workspaceId, fingerprint, fix, advisories, confidence, provenance, evidence, link, advisory, review, exception, remediation, lifecycle, coverage, similarCount }",
+        "dataShape": "{ id, title, scanType, kind, ruleId, cwe, severity, toolSeverity, severityOverridden, status, claimedBy, location, component, pipeline, repository, assignee, sla, firstDetectedAt, lastSeenAt, occurrenceCount, reopenCount, pendingDecision, advisoryHint, rev, workspaceId, fingerprint, fix, advisories, confidence, provenance, evidence, link, advisory, review, exception, effectiveLimits, remediation, lifecycle, coverage, similarCount }",
         "metaKeys": [
           "correlationId"
         ]
@@ -1708,7 +1708,7 @@
       },
       "response": {
         "envelope": "success",
-        "dataShape": "{ id, title, scanType, kind, ruleId, cwe, severity, toolSeverity, severityOverridden, status, claimedBy, location, component, pipeline, repository, assignee, sla, firstDetectedAt, lastSeenAt, occurrenceCount, reopenCount, pendingDecision, advisoryHint, rev, workspaceId, fingerprint, fix, advisories, confidence, provenance, evidence, link, advisory, review, exception, remediation, lifecycle, coverage, similarCount }",
+        "dataShape": "{ id, title, scanType, kind, ruleId, cwe, severity, toolSeverity, severityOverridden, status, claimedBy, location, component, pipeline, repository, assignee, sla, firstDetectedAt, lastSeenAt, occurrenceCount, reopenCount, pendingDecision, advisoryHint, rev, workspaceId, fingerprint, fix, advisories, confidence, provenance, evidence, link, advisory, review, exception, effectiveLimits, remediation, lifecycle, coverage, similarCount }",
         "metaKeys": [
           "correlationId"
         ]
@@ -1783,7 +1783,7 @@
       },
       "response": {
         "envelope": "success",
-        "dataShape": "{ id, title, scanType, kind, ruleId, cwe, severity, toolSeverity, severityOverridden, status, claimedBy, location, component, pipeline, repository, assignee, sla, firstDetectedAt, lastSeenAt, occurrenceCount, reopenCount, pendingDecision, advisoryHint, rev, workspaceId, fingerprint, fix, advisories, confidence, provenance, evidence, link, advisory, review, exception, remediation, lifecycle, coverage, similarCount }",
+        "dataShape": "{ id, title, scanType, kind, ruleId, cwe, severity, toolSeverity, severityOverridden, status, claimedBy, location, component, pipeline, repository, assignee, sla, firstDetectedAt, lastSeenAt, occurrenceCount, reopenCount, pendingDecision, advisoryHint, rev, workspaceId, fingerprint, fix, advisories, confidence, provenance, evidence, link, advisory, review, exception, effectiveLimits, remediation, lifecycle, coverage, similarCount }",
         "metaKeys": [
           "correlationId"
         ]
@@ -1858,7 +1858,7 @@
       },
       "response": {
         "envelope": "success",
-        "dataShape": "{ id, title, scanType, kind, ruleId, cwe, severity, toolSeverity, severityOverridden, status, claimedBy, location, component, pipeline, repository, assignee, sla, firstDetectedAt, lastSeenAt, occurrenceCount, reopenCount, pendingDecision, advisoryHint, rev, workspaceId, fingerprint, fix, advisories, confidence, provenance, evidence, link, advisory, review, exception, remediation, lifecycle, coverage, similarCount }",
+        "dataShape": "{ id, title, scanType, kind, ruleId, cwe, severity, toolSeverity, severityOverridden, status, claimedBy, location, component, pipeline, repository, assignee, sla, firstDetectedAt, lastSeenAt, occurrenceCount, reopenCount, pendingDecision, advisoryHint, rev, workspaceId, fingerprint, fix, advisories, confidence, provenance, evidence, link, advisory, review, exception, effectiveLimits, remediation, lifecycle, coverage, similarCount }",
         "metaKeys": [
           "correlationId"
         ]
@@ -1933,7 +1933,7 @@
       },
       "response": {
         "envelope": "success",
-        "dataShape": "{ id, title, scanType, kind, ruleId, cwe, severity, toolSeverity, severityOverridden, status, claimedBy, location, component, pipeline, repository, assignee, sla, firstDetectedAt, lastSeenAt, occurrenceCount, reopenCount, pendingDecision, advisoryHint, rev, workspaceId, fingerprint, fix, advisories, confidence, provenance, evidence, link, advisory, review, exception, remediation, lifecycle, coverage, similarCount }",
+        "dataShape": "{ id, title, scanType, kind, ruleId, cwe, severity, toolSeverity, severityOverridden, status, claimedBy, location, component, pipeline, repository, assignee, sla, firstDetectedAt, lastSeenAt, occurrenceCount, reopenCount, pendingDecision, advisoryHint, rev, workspaceId, fingerprint, fix, advisories, confidence, provenance, evidence, link, advisory, review, exception, effectiveLimits, remediation, lifecycle, coverage, similarCount }",
         "metaKeys": [
           "correlationId"
         ]
@@ -2008,7 +2008,7 @@
       },
       "response": {
         "envelope": "success",
-        "dataShape": "{ id, title, scanType, kind, ruleId, cwe, severity, toolSeverity, severityOverridden, status, claimedBy, location, component, pipeline, repository, assignee, sla, firstDetectedAt, lastSeenAt, occurrenceCount, reopenCount, pendingDecision, advisoryHint, rev, workspaceId, fingerprint, fix, advisories, confidence, provenance, evidence, link, advisory, review, exception, remediation, lifecycle, coverage, similarCount }",
+        "dataShape": "{ id, title, scanType, kind, ruleId, cwe, severity, toolSeverity, severityOverridden, status, claimedBy, location, component, pipeline, repository, assignee, sla, firstDetectedAt, lastSeenAt, occurrenceCount, reopenCount, pendingDecision, advisoryHint, rev, workspaceId, fingerprint, fix, advisories, confidence, provenance, evidence, link, advisory, review, exception, effectiveLimits, remediation, lifecycle, coverage, similarCount }",
         "metaKeys": [
           "correlationId"
         ]
@@ -2154,7 +2154,7 @@
       },
       "response": {
         "envelope": "success",
-        "dataShape": "{ id, title, scanType, kind, ruleId, cwe, severity, toolSeverity, severityOverridden, status, claimedBy, location, component, pipeline, repository, assignee, sla, firstDetectedAt, lastSeenAt, occurrenceCount, reopenCount, pendingDecision, advisoryHint, rev, workspaceId, fingerprint, fix, advisories, confidence, provenance, evidence, link, advisory, review, exception, remediation, lifecycle, coverage, similarCount }",
+        "dataShape": "{ id, title, scanType, kind, ruleId, cwe, severity, toolSeverity, severityOverridden, status, claimedBy, location, component, pipeline, repository, assignee, sla, firstDetectedAt, lastSeenAt, occurrenceCount, reopenCount, pendingDecision, advisoryHint, rev, workspaceId, fingerprint, fix, advisories, confidence, provenance, evidence, link, advisory, review, exception, effectiveLimits, remediation, lifecycle, coverage, similarCount }",
         "metaKeys": [
           "correlationId"
         ]
@@ -2228,7 +2228,7 @@
       },
       "response": {
         "envelope": "success",
-        "dataShape": "{ id, title, scanType, kind, ruleId, cwe, severity, toolSeverity, severityOverridden, status, claimedBy, location, component, pipeline, repository, assignee, sla, firstDetectedAt, lastSeenAt, occurrenceCount, reopenCount, pendingDecision, advisoryHint, rev, workspaceId, fingerprint, fix, advisories, confidence, provenance, evidence, link, advisory, review, exception, remediation, lifecycle, coverage, similarCount }",
+        "dataShape": "{ id, title, scanType, kind, ruleId, cwe, severity, toolSeverity, severityOverridden, status, claimedBy, location, component, pipeline, repository, assignee, sla, firstDetectedAt, lastSeenAt, occurrenceCount, reopenCount, pendingDecision, advisoryHint, rev, workspaceId, fingerprint, fix, advisories, confidence, provenance, evidence, link, advisory, review, exception, effectiveLimits, remediation, lifecycle, coverage, similarCount }",
         "metaKeys": [
           "correlationId"
         ]
@@ -2302,7 +2302,7 @@
       },
       "response": {
         "envelope": "success",
-        "dataShape": "{ id, title, scanType, kind, ruleId, cwe, severity, toolSeverity, severityOverridden, status, claimedBy, location, component, pipeline, repository, assignee, sla, firstDetectedAt, lastSeenAt, occurrenceCount, reopenCount, pendingDecision, advisoryHint, rev, workspaceId, fingerprint, fix, advisories, confidence, provenance, evidence, link, advisory, review, exception, remediation, lifecycle, coverage, similarCount }",
+        "dataShape": "{ id, title, scanType, kind, ruleId, cwe, severity, toolSeverity, severityOverridden, status, claimedBy, location, component, pipeline, repository, assignee, sla, firstDetectedAt, lastSeenAt, occurrenceCount, reopenCount, pendingDecision, advisoryHint, rev, workspaceId, fingerprint, fix, advisories, confidence, provenance, evidence, link, advisory, review, exception, effectiveLimits, remediation, lifecycle, coverage, similarCount }",
         "metaKeys": [
           "correlationId"
         ]
@@ -2376,7 +2376,7 @@
       },
       "response": {
         "envelope": "success",
-        "dataShape": "{ id, title, scanType, kind, ruleId, cwe, severity, toolSeverity, severityOverridden, status, claimedBy, location, component, pipeline, repository, assignee, sla, firstDetectedAt, lastSeenAt, occurrenceCount, reopenCount, pendingDecision, advisoryHint, rev, workspaceId, fingerprint, fix, advisories, confidence, provenance, evidence, link, advisory, review, exception, remediation, lifecycle, coverage, similarCount }",
+        "dataShape": "{ id, title, scanType, kind, ruleId, cwe, severity, toolSeverity, severityOverridden, status, claimedBy, location, component, pipeline, repository, assignee, sla, firstDetectedAt, lastSeenAt, occurrenceCount, reopenCount, pendingDecision, advisoryHint, rev, workspaceId, fingerprint, fix, advisories, confidence, provenance, evidence, link, advisory, review, exception, effectiveLimits, remediation, lifecycle, coverage, similarCount }",
         "metaKeys": [
           "correlationId"
         ]
@@ -2451,7 +2451,7 @@
       },
       "response": {
         "envelope": "success",
-        "dataShape": "{ id, title, scanType, kind, ruleId, cwe, severity, toolSeverity, severityOverridden, status, claimedBy, location, component, pipeline, repository, assignee, sla, firstDetectedAt, lastSeenAt, occurrenceCount, reopenCount, pendingDecision, advisoryHint, rev, workspaceId, fingerprint, fix, advisories, confidence, provenance, evidence, link, advisory, review, exception, remediation, lifecycle, coverage, similarCount }",
+        "dataShape": "{ id, title, scanType, kind, ruleId, cwe, severity, toolSeverity, severityOverridden, status, claimedBy, location, component, pipeline, repository, assignee, sla, firstDetectedAt, lastSeenAt, occurrenceCount, reopenCount, pendingDecision, advisoryHint, rev, workspaceId, fingerprint, fix, advisories, confidence, provenance, evidence, link, advisory, review, exception, effectiveLimits, remediation, lifecycle, coverage, similarCount }",
         "metaKeys": [
           "correlationId"
         ]
@@ -2526,7 +2526,7 @@
       },
       "response": {
         "envelope": "success",
-        "dataShape": "{ id, title, scanType, kind, ruleId, cwe, severity, toolSeverity, severityOverridden, status, claimedBy, location, component, pipeline, repository, assignee, sla, firstDetectedAt, lastSeenAt, occurrenceCount, reopenCount, pendingDecision, advisoryHint, rev, workspaceId, fingerprint, fix, advisories, confidence, provenance, evidence, link, advisory, review, exception, remediation, lifecycle, coverage, similarCount }",
+        "dataShape": "{ id, title, scanType, kind, ruleId, cwe, severity, toolSeverity, severityOverridden, status, claimedBy, location, component, pipeline, repository, assignee, sla, firstDetectedAt, lastSeenAt, occurrenceCount, reopenCount, pendingDecision, advisoryHint, rev, workspaceId, fingerprint, fix, advisories, confidence, provenance, evidence, link, advisory, review, exception, effectiveLimits, remediation, lifecycle, coverage, similarCount }",
         "metaKeys": [
           "correlationId"
         ]
@@ -2601,7 +2601,7 @@
       },
       "response": {
         "envelope": "success",
-        "dataShape": "{ id, title, scanType, kind, ruleId, cwe, severity, toolSeverity, severityOverridden, status, claimedBy, location, component, pipeline, repository, assignee, sla, firstDetectedAt, lastSeenAt, occurrenceCount, reopenCount, pendingDecision, advisoryHint, rev, workspaceId, fingerprint, fix, advisories, confidence, provenance, evidence, link, advisory, review, exception, remediation, lifecycle, coverage, similarCount }",
+        "dataShape": "{ id, title, scanType, kind, ruleId, cwe, severity, toolSeverity, severityOverridden, status, claimedBy, location, component, pipeline, repository, assignee, sla, firstDetectedAt, lastSeenAt, occurrenceCount, reopenCount, pendingDecision, advisoryHint, rev, workspaceId, fingerprint, fix, advisories, confidence, provenance, evidence, link, advisory, review, exception, effectiveLimits, remediation, lifecycle, coverage, similarCount }",
         "metaKeys": [
           "correlationId"
         ]
@@ -9221,6 +9221,10 @@
             "status": 409
           },
           {
+            "code": "POLICY_VIOLATION",
+            "status": 409
+          },
+          {
             "code": "PREVIEW_TOO_LARGE",
             "status": 422
           },
@@ -9316,6 +9320,10 @@
           },
           {
             "code": "LAST_TENANT_ADMIN",
+            "status": 409
+          },
+          {
+            "code": "POLICY_VIOLATION",
             "status": 409
           },
           {
@@ -9478,6 +9486,10 @@
             "status": 409
           },
           {
+            "code": "POLICY_VIOLATION",
+            "status": 409
+          },
+          {
             "code": "PREVIEW_TOO_LARGE",
             "status": 422
           },
@@ -9576,6 +9588,10 @@
             "status": 409
           },
           {
+            "code": "POLICY_VIOLATION",
+            "status": 409
+          },
+          {
             "code": "PREVIEW_TOO_LARGE",
             "status": 422
           },
@@ -9670,6 +9686,10 @@
           },
           {
             "code": "LAST_TENANT_ADMIN",
+            "status": 409
+          },
+          {
+            "code": "POLICY_VIOLATION",
             "status": 409
           },
           {
@@ -9771,6 +9791,10 @@
             "status": 409
           },
           {
+            "code": "POLICY_VIOLATION",
+            "status": 409
+          },
+          {
             "code": "PREVIEW_TOO_LARGE",
             "status": 422
           },
@@ -9865,6 +9889,10 @@
           },
           {
             "code": "LAST_TENANT_ADMIN",
+            "status": 409
+          },
+          {
+            "code": "POLICY_VIOLATION",
             "status": 409
           },
           {

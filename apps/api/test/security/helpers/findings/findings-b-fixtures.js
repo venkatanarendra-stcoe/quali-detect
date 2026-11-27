@@ -101,9 +101,9 @@ export async function makeUser(db, tree, label) {
 /**
  * The real findings routes on a minimal Express app. `register` names a principal; `get` and `post` call as that principal.
  * @param {any} db
- * @param {{ limits?: { write?: { windowMs: number, max: number }, read?: { windowMs: number, max: number } } }} [options]
+ * @param {{ limits?: { write?: { windowMs: number, max: number }, read?: { windowMs: number, max: number } }, policies?: { getEffectiveApprovalPolicy: Function } | null }} [options]
  */
-export async function startWriteApi(db, { limits } = {}) {
+export async function startWriteApi(db, { limits, policies = null } = {}) {
   configureCursorSigning(["findings-b-suite-cursor-secret-1", "findings-b-suite-cursor-secret-2"]);
   /** @type {Map<string, any>} */
   const principals = new Map();
@@ -151,6 +151,7 @@ export async function startWriteApi(db, { limits } = {}) {
     outbox: null,
     entitlements: null,
     config: {},
+    policies, // the internal reader of the effective Approval policy (null: the floor defaults, the behaviour before the policy)
     log: silent,
   })(routeKit.registrar("/api/v1"));
   const app = express();

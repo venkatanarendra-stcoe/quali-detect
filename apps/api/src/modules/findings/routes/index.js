@@ -17,6 +17,8 @@ import { findingsSettingsRoutes } from "./settings.routes.js";
  * @property {any} entitlements
  * @property {any} config
  * @property {import("pino").Logger} log
+ * @property {{ getEffectiveApprovalPolicy: Function } | null} [policies] the internal reader of the effective Approval policy (the `policies`
+ *   module, `createPoliciesFromApp(app).reader`); absent or null: the floor defaults, exactly the behaviour before the policy existed
  */
 
 /**

@@ -1091,7 +1091,11 @@ const IAAP_07 = {
       p,
       "toPolicyViolation",
       [mapped?.statusCode, mapped?.code, mapped?.details],
-      [409, "POLICY_VIOLATION", { reason: "policy_expiry_too_long" }],
+      [
+        409,
+        "POLICY_VIOLATION",
+        { reason: "policy_expiry_too_long", limit: 14, field: "expiresAt" },
+      ],
     );
     same(p, "toPolicyViolation(other)", toPolicyViolation(new Error("boom")), null);
     return p;

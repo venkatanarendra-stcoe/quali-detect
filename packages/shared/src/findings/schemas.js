@@ -513,9 +513,26 @@ export const findingDetailSchema = findingListItemSchema
         expiresAt: iso.nullable(),
         requestedBy: userRefSchema,
         approvedBy: userRefSchema.nullable(),
+        // the Approval-policy versions in force when the request was filed (stamped by the database; null: no policy row then)
+        policyVersion: z.number().int().min(1).nullable(),
+        workspacePolicyVersion: z.number().int().min(1).nullable(),
       })
       .strict()
       .nullable(),
+    // the EFFECTIVE Approval-policy limits of the finding's workspace (floor defaults when no policy is in force): the exception and review forms
+    // and the decision UI read them; the server enforces them (docs/modules/identity-access-admin/APPROVAL_SOD_DESIGN.md 4)
+    effectiveLimits: z
+      .object({
+        exceptionMaxDays: z
+          .object({ acceptRisk: z.number().int().min(1), suppress: z.number().int().min(1) })
+          .strict(),
+        minRationaleChars: z.number().int().min(1),
+        minJustificationChars: z.number().int().min(1),
+        requireApproveComment: z.boolean(),
+        policyVersion: z.number().int().min(1).nullable(),
+        workspacePolicyVersion: z.number().int().min(1).nullable(),
+      })
+      .strict(),
     remediation: z
       .object({
         assignment: z
@@ -619,7 +636,9 @@ export const approvalQueueItemSchema = z
     expiresAt: iso.nullable().optional(),
     rationalePreview: z.string().max(200),
     canDecide: z.boolean(),
-    cannotDecideReason: z.enum(["separation_of_duties", "missing_permission"]).nullable(),
+    cannotDecideReason: z
+      .enum(["separation_of_duties", "missing_permission", "policy_tightened"])
+      .nullable(),
   })
   .strict();
 

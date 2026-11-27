@@ -8,6 +8,7 @@ import {
   normalizeRoleName,
   partitionPermissionKeys,
   privilegedKeysIn,
+  reviewApproveCombination,
   roleKeyWarnings,
   roleNameSchema,
 } from "@qmentisai/shared";
@@ -63,7 +64,7 @@ const validation = (path, code, message) =>
  * `rolesEnabled` (IAA_ROLES_ENABLED, Phase 2) turns on: versions and optimistic concurrency, the immutable revision rows, the name rules
  * (3 to 64 characters, normalised uniqueness, reserved names), in-use counts and the clone, impact, revisions and reassign-and-delete use
  * cases. With it off the service behaves as before the phase.
- * @param {{ repository: ReturnType<typeof import("../repositories/index.js").createRoleRepository>, authz: any, audit: any, gate?: ReturnType<typeof import("../../admin-changes/services/gate.js").createAdminChangeGate>, clock?: () => Date, events?: ReturnType<typeof import("../../../authz/identity-events.js").createIdentityEvents>, refusals?: ReturnType<typeof import("../../../authz/refusal-audit.js").createRefusalAudit>, rolesEnabled?: boolean }} deps
+ * @param {{ repository: ReturnType<typeof import("../repositories/index.js").createRoleRepository>, authz: any, audit: any, gate?: ReturnType<typeof import("../../admin-changes/services/gate.js").createAdminChangeGate>, clock?: () => Date, events?: ReturnType<typeof import("../../../authz/identity-events.js").createIdentityEvents>, refusals?: ReturnType<typeof import("../../../authz/refusal-audit.js").createRefusalAudit>, rolesEnabled?: boolean, policies?: { getEffectiveApprovalPolicy: Function } | null }} deps `policies` is the internal reader of the effective Approval policy (A6: the review-and-approve role combination); null: no check
  */
 export function createRoleService({
   repository,
@@ -74,6 +75,7 @@ export function createRoleService({
   events = noIdentityEvents,
   refusals = noRefusalAudit,
   rolesEnabled = false,
+  policies = null,
 }) {
   const emit = (tx, actor, type, roleId) =>
     events.emit(tx, actor, { type, subject: { type: "role", id: roleId }, payload: { roleId } });
@@ -104,6 +106,32 @@ export function createRoleService({
       "The role is still assigned. Reassign or revoke the assignments first.",
       counts ? { details: counts } : undefined,
     );
+
+  /**
+   * A6 (SPEC IAA-049): with the effective TENANT policy `forbidReviewApproveRoleCombination` on, a custom role that would hold `finding.review`
+   * together with `approval.approve` or `approval.reject` is refused `409 POLICY_VIOLATION` (`details.reason: role_combination_forbidden`, `keys`
+   * = the conflicting key names). It is the ONE helper of create, clone and edit and runs INSIDE the grant transaction (the policy is read through
+   * it). An edit of an EXISTING role that already combines the keys is refused only when it ADDS a key of the combination (existing roles are not
+   * edited by the policy; the built-in roles are immutable anyway). The policy flag off: no check and no read.
+   * @param {any} tx @param {{ tenantId: string }} actor @param {{ keys: readonly string[], before?: readonly string[], added?: readonly string[] }} input
+   */
+  async function assertCombinationAllowed(tx, actor, { keys, before = [], added = keys }) {
+    if (!policies) return;
+    const conflict = reviewApproveCombination(keys);
+    if (conflict.length === 0) return;
+    if (reviewApproveCombination(before).length > 0 && !added.some((key) => conflict.includes(key)))
+      return;
+    const policy = await policies.getEffectiveApprovalPolicy({
+      tenantId: actor.tenantId,
+      client: tx,
+    });
+    if (policy.values.forbidReviewApproveRoleCombination !== true) return;
+    throw new AppError(
+      ERROR_CODES.POLICY_VIOLATION,
+      "The organization's approval policy does not allow one role to review findings and approve or reject them.",
+      { details: { reason: "role_combination_forbidden", keys: conflict } },
+    );
+  }
 
   /** Display name and comparison form of a name; with the module on, the shared name rules and the reserved list apply. */
   function checkName(name, { currentNormalized } = {}) {
@@ -403,6 +431,7 @@ export function createRoleService({
               }
               throw error;
             }
+            await assertCombinationAllowed(tx, actor, { keys });
             const created = await repository.create(
               {
                 tenantId: actor.tenantId,
@@ -518,6 +547,7 @@ export function createRoleService({
             if (patch.permissions) {
               validateKeys(after);
               const { added } = diffKeys(before, after);
+              await assertCombinationAllowed(tx, actor, { keys: after, before, added });
               if (added.length > 0) {
                 exempted = grant(actor.permissions, added, { scope: "tenant" });
                 // Adding keys to a role you hold would raise your own access: you must already hold them, with NO exemption.

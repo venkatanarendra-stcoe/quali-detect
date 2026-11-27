@@ -7,6 +7,7 @@ import {
   ForbiddenError,
   NotFoundError,
 } from "../../../errors/app-error.js";
+import { toPolicyViolation } from "../../policies/lib/db-errors.js";
 
 /**
  * Shared machinery of the findings WRITE services (Part B): the error mapping of the repositories' domain errors to the API's codes,
@@ -59,6 +60,9 @@ export function mapFindingError(error) {
   if (error instanceof FindingNotFoundError) return new NotFoundError();
   if (error instanceof FindingConflictError) return stateConflict(error.reason);
   if (isSodTriggerError(error)) return forbidden("separation_of_duties");
+  // the approval-policy triggers (the backstop of the services' own checks): 409 POLICY_VIOLATION with { reason, limit, field }
+  const violation = toPolicyViolation(error);
+  if (violation) return violation;
   // the partial unique indexes (one pending review, one pending or approved exception per finding) lost a race
   if (/** @type {any} */ (error)?.code === "P2002") return stateConflict("already_decided");
   return error;

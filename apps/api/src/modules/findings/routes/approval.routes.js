@@ -10,6 +10,7 @@ import {
 } from "../schemas/index.js";
 import { lifecycleResponses } from "../schemas/lifecycle.js";
 import { createFindingsApprovalService } from "../services/approval.js";
+import { createLimitsSource } from "../policies/limits.js";
 import { createFindingsReadService } from "../services/read.js";
 
 /**
@@ -24,8 +25,9 @@ export const findingsApprovalRoutes = (deps) =>
   async function register(app) {
     const { authz } = deps;
     const repository = createFindingsLifecycleRepository({ db: deps.db });
-    const reads = createFindingsReadService({ repository: repository.reads });
-    const service = createFindingsApprovalService({ repository, reads });
+    const limits = createLimitsSource(deps.policies);
+    const reads = createFindingsReadService({ repository: repository.reads, limits });
+    const service = createFindingsApprovalService({ repository, reads, limits });
     const controller = createFindingsApprovalController({ service });
     const tags = [OPENAPI_TAGS.approvals];
     const config = { audience: "tenant" };

@@ -56208,6 +56208,16 @@
                                 "displayName"
                               ],
                               "additionalProperties": false
+                            },
+                            "policyVersion": {
+                              "type": "integer",
+                              "nullable": true,
+                              "minimum": 1
+                            },
+                            "workspacePolicyVersion": {
+                              "type": "integer",
+                              "nullable": true,
+                              "minimum": 1
                             }
                           },
                           "required": [
@@ -56217,7 +56227,62 @@
                             "justification",
                             "expiresAt",
                             "requestedBy",
-                            "approvedBy"
+                            "approvedBy",
+                            "policyVersion",
+                            "workspacePolicyVersion"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "effectiveLimits": {
+                          "type": "object",
+                          "properties": {
+                            "exceptionMaxDays": {
+                              "type": "object",
+                              "properties": {
+                                "acceptRisk": {
+                                  "type": "integer",
+                                  "minimum": 1
+                                },
+                                "suppress": {
+                                  "type": "integer",
+                                  "minimum": 1
+                                }
+                              },
+                              "required": [
+                                "acceptRisk",
+                                "suppress"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "minRationaleChars": {
+                              "type": "integer",
+                              "minimum": 1
+                            },
+                            "minJustificationChars": {
+                              "type": "integer",
+                              "minimum": 1
+                            },
+                            "requireApproveComment": {
+                              "type": "boolean"
+                            },
+                            "policyVersion": {
+                              "type": "integer",
+                              "nullable": true,
+                              "minimum": 1
+                            },
+                            "workspacePolicyVersion": {
+                              "type": "integer",
+                              "nullable": true,
+                              "minimum": 1
+                            }
+                          },
+                          "required": [
+                            "exceptionMaxDays",
+                            "minRationaleChars",
+                            "minJustificationChars",
+                            "requireApproveComment",
+                            "policyVersion",
+                            "workspacePolicyVersion"
                           ],
                           "additionalProperties": false
                         },
@@ -56447,6 +56512,7 @@
                         "advisory",
                         "review",
                         "exception",
+                        "effectiveLimits",
                         "remediation",
                         "lifecycle",
                         "coverage",
@@ -60646,6 +60712,16 @@
                                 "displayName"
                               ],
                               "additionalProperties": false
+                            },
+                            "policyVersion": {
+                              "type": "integer",
+                              "nullable": true,
+                              "minimum": 1
+                            },
+                            "workspacePolicyVersion": {
+                              "type": "integer",
+                              "nullable": true,
+                              "minimum": 1
                             }
                           },
                           "required": [
@@ -60655,7 +60731,62 @@
                             "justification",
                             "expiresAt",
                             "requestedBy",
-                            "approvedBy"
+                            "approvedBy",
+                            "policyVersion",
+                            "workspacePolicyVersion"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "effectiveLimits": {
+                          "type": "object",
+                          "properties": {
+                            "exceptionMaxDays": {
+                              "type": "object",
+                              "properties": {
+                                "acceptRisk": {
+                                  "type": "integer",
+                                  "minimum": 1
+                                },
+                                "suppress": {
+                                  "type": "integer",
+                                  "minimum": 1
+                                }
+                              },
+                              "required": [
+                                "acceptRisk",
+                                "suppress"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "minRationaleChars": {
+                              "type": "integer",
+                              "minimum": 1
+                            },
+                            "minJustificationChars": {
+                              "type": "integer",
+                              "minimum": 1
+                            },
+                            "requireApproveComment": {
+                              "type": "boolean"
+                            },
+                            "policyVersion": {
+                              "type": "integer",
+                              "nullable": true,
+                              "minimum": 1
+                            },
+                            "workspacePolicyVersion": {
+                              "type": "integer",
+                              "nullable": true,
+                              "minimum": 1
+                            }
+                          },
+                          "required": [
+                            "exceptionMaxDays",
+                            "minRationaleChars",
+                            "minJustificationChars",
+                            "requireApproveComment",
+                            "policyVersion",
+                            "workspacePolicyVersion"
                           ],
                           "additionalProperties": false
                         },
@@ -60885,6 +61016,7 @@
                         "advisory",
                         "review",
                         "exception",
+                        "effectiveLimits",
                         "remediation",
                         "lifecycle",
                         "coverage",
@@ -62049,6 +62181,16 @@
                                 "displayName"
                               ],
                               "additionalProperties": false
+                            },
+                            "policyVersion": {
+                              "type": "integer",
+                              "nullable": true,
+                              "minimum": 1
+                            },
+                            "workspacePolicyVersion": {
+                              "type": "integer",
+                              "nullable": true,
+                              "minimum": 1
                             }
                           },
                           "required": [
@@ -62058,7 +62200,62 @@
                             "justification",
                             "expiresAt",
                             "requestedBy",
-                            "approvedBy"
+                            "approvedBy",
+                            "policyVersion",
+                            "workspacePolicyVersion"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "effectiveLimits": {
+                          "type": "object",
+                          "properties": {
+                            "exceptionMaxDays": {
+                              "type": "object",
+                              "properties": {
+                                "acceptRisk": {
+                                  "type": "integer",
+                                  "minimum": 1
+                                },
+                                "suppress": {
+                                  "type": "integer",
+                                  "minimum": 1
+                                }
+                              },
+                              "required": [
+                                "acceptRisk",
+                                "suppress"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "minRationaleChars": {
+                              "type": "integer",
+                              "minimum": 1
+                            },
+                            "minJustificationChars": {
+                              "type": "integer",
+                              "minimum": 1
+                            },
+                            "requireApproveComment": {
+                              "type": "boolean"
+                            },
+                            "policyVersion": {
+                              "type": "integer",
+                              "nullable": true,
+                              "minimum": 1
+                            },
+                            "workspacePolicyVersion": {
+                              "type": "integer",
+                              "nullable": true,
+                              "minimum": 1
+                            }
+                          },
+                          "required": [
+                            "exceptionMaxDays",
+                            "minRationaleChars",
+                            "minJustificationChars",
+                            "requireApproveComment",
+                            "policyVersion",
+                            "workspacePolicyVersion"
                           ],
                           "additionalProperties": false
                         },
@@ -62288,6 +62485,7 @@
                         "advisory",
                         "review",
                         "exception",
+                        "effectiveLimits",
                         "remediation",
                         "lifecycle",
                         "coverage",
@@ -63437,6 +63635,16 @@
                                 "displayName"
                               ],
                               "additionalProperties": false
+                            },
+                            "policyVersion": {
+                              "type": "integer",
+                              "nullable": true,
+                              "minimum": 1
+                            },
+                            "workspacePolicyVersion": {
+                              "type": "integer",
+                              "nullable": true,
+                              "minimum": 1
                             }
                           },
                           "required": [
@@ -63446,7 +63654,62 @@
                             "justification",
                             "expiresAt",
                             "requestedBy",
-                            "approvedBy"
+                            "approvedBy",
+                            "policyVersion",
+                            "workspacePolicyVersion"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "effectiveLimits": {
+                          "type": "object",
+                          "properties": {
+                            "exceptionMaxDays": {
+                              "type": "object",
+                              "properties": {
+                                "acceptRisk": {
+                                  "type": "integer",
+                                  "minimum": 1
+                                },
+                                "suppress": {
+                                  "type": "integer",
+                                  "minimum": 1
+                                }
+                              },
+                              "required": [
+                                "acceptRisk",
+                                "suppress"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "minRationaleChars": {
+                              "type": "integer",
+                              "minimum": 1
+                            },
+                            "minJustificationChars": {
+                              "type": "integer",
+                              "minimum": 1
+                            },
+                            "requireApproveComment": {
+                              "type": "boolean"
+                            },
+                            "policyVersion": {
+                              "type": "integer",
+                              "nullable": true,
+                              "minimum": 1
+                            },
+                            "workspacePolicyVersion": {
+                              "type": "integer",
+                              "nullable": true,
+                              "minimum": 1
+                            }
+                          },
+                          "required": [
+                            "exceptionMaxDays",
+                            "minRationaleChars",
+                            "minJustificationChars",
+                            "requireApproveComment",
+                            "policyVersion",
+                            "workspacePolicyVersion"
                           ],
                           "additionalProperties": false
                         },
@@ -63676,6 +63939,7 @@
                         "advisory",
                         "review",
                         "exception",
+                        "effectiveLimits",
                         "remediation",
                         "lifecycle",
                         "coverage",
@@ -64822,6 +65086,16 @@
                                 "displayName"
                               ],
                               "additionalProperties": false
+                            },
+                            "policyVersion": {
+                              "type": "integer",
+                              "nullable": true,
+                              "minimum": 1
+                            },
+                            "workspacePolicyVersion": {
+                              "type": "integer",
+                              "nullable": true,
+                              "minimum": 1
                             }
                           },
                           "required": [
@@ -64831,7 +65105,62 @@
                             "justification",
                             "expiresAt",
                             "requestedBy",
-                            "approvedBy"
+                            "approvedBy",
+                            "policyVersion",
+                            "workspacePolicyVersion"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "effectiveLimits": {
+                          "type": "object",
+                          "properties": {
+                            "exceptionMaxDays": {
+                              "type": "object",
+                              "properties": {
+                                "acceptRisk": {
+                                  "type": "integer",
+                                  "minimum": 1
+                                },
+                                "suppress": {
+                                  "type": "integer",
+                                  "minimum": 1
+                                }
+                              },
+                              "required": [
+                                "acceptRisk",
+                                "suppress"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "minRationaleChars": {
+                              "type": "integer",
+                              "minimum": 1
+                            },
+                            "minJustificationChars": {
+                              "type": "integer",
+                              "minimum": 1
+                            },
+                            "requireApproveComment": {
+                              "type": "boolean"
+                            },
+                            "policyVersion": {
+                              "type": "integer",
+                              "nullable": true,
+                              "minimum": 1
+                            },
+                            "workspacePolicyVersion": {
+                              "type": "integer",
+                              "nullable": true,
+                              "minimum": 1
+                            }
+                          },
+                          "required": [
+                            "exceptionMaxDays",
+                            "minRationaleChars",
+                            "minJustificationChars",
+                            "requireApproveComment",
+                            "policyVersion",
+                            "workspacePolicyVersion"
                           ],
                           "additionalProperties": false
                         },
@@ -65061,6 +65390,7 @@
                         "advisory",
                         "review",
                         "exception",
+                        "effectiveLimits",
                         "remediation",
                         "lifecycle",
                         "coverage",
@@ -65932,7 +66262,8 @@
                             "nullable": true,
                             "enum": [
                               "separation_of_duties",
-                              "missing_permission"
+                              "missing_permission",
+                              "policy_tightened"
                             ]
                           }
                         },
@@ -67079,6 +67410,16 @@
                                 "displayName"
                               ],
                               "additionalProperties": false
+                            },
+                            "policyVersion": {
+                              "type": "integer",
+                              "nullable": true,
+                              "minimum": 1
+                            },
+                            "workspacePolicyVersion": {
+                              "type": "integer",
+                              "nullable": true,
+                              "minimum": 1
                             }
                           },
                           "required": [
@@ -67088,7 +67429,62 @@
                             "justification",
                             "expiresAt",
                             "requestedBy",
-                            "approvedBy"
+                            "approvedBy",
+                            "policyVersion",
+                            "workspacePolicyVersion"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "effectiveLimits": {
+                          "type": "object",
+                          "properties": {
+                            "exceptionMaxDays": {
+                              "type": "object",
+                              "properties": {
+                                "acceptRisk": {
+                                  "type": "integer",
+                                  "minimum": 1
+                                },
+                                "suppress": {
+                                  "type": "integer",
+                                  "minimum": 1
+                                }
+                              },
+                              "required": [
+                                "acceptRisk",
+                                "suppress"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "minRationaleChars": {
+                              "type": "integer",
+                              "minimum": 1
+                            },
+                            "minJustificationChars": {
+                              "type": "integer",
+                              "minimum": 1
+                            },
+                            "requireApproveComment": {
+                              "type": "boolean"
+                            },
+                            "policyVersion": {
+                              "type": "integer",
+                              "nullable": true,
+                              "minimum": 1
+                            },
+                            "workspacePolicyVersion": {
+                              "type": "integer",
+                              "nullable": true,
+                              "minimum": 1
+                            }
+                          },
+                          "required": [
+                            "exceptionMaxDays",
+                            "minRationaleChars",
+                            "minJustificationChars",
+                            "requireApproveComment",
+                            "policyVersion",
+                            "workspacePolicyVersion"
                           ],
                           "additionalProperties": false
                         },
@@ -67318,6 +67714,7 @@
                         "advisory",
                         "review",
                         "exception",
+                        "effectiveLimits",
                         "remediation",
                         "lifecycle",
                         "coverage",
@@ -68473,6 +68870,16 @@
                                 "displayName"
                               ],
                               "additionalProperties": false
+                            },
+                            "policyVersion": {
+                              "type": "integer",
+                              "nullable": true,
+                              "minimum": 1
+                            },
+                            "workspacePolicyVersion": {
+                              "type": "integer",
+                              "nullable": true,
+                              "minimum": 1
                             }
                           },
                           "required": [
@@ -68482,7 +68889,62 @@
                             "justification",
                             "expiresAt",
                             "requestedBy",
-                            "approvedBy"
+                            "approvedBy",
+                            "policyVersion",
+                            "workspacePolicyVersion"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "effectiveLimits": {
+                          "type": "object",
+                          "properties": {
+                            "exceptionMaxDays": {
+                              "type": "object",
+                              "properties": {
+                                "acceptRisk": {
+                                  "type": "integer",
+                                  "minimum": 1
+                                },
+                                "suppress": {
+                                  "type": "integer",
+                                  "minimum": 1
+                                }
+                              },
+                              "required": [
+                                "acceptRisk",
+                                "suppress"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "minRationaleChars": {
+                              "type": "integer",
+                              "minimum": 1
+                            },
+                            "minJustificationChars": {
+                              "type": "integer",
+                              "minimum": 1
+                            },
+                            "requireApproveComment": {
+                              "type": "boolean"
+                            },
+                            "policyVersion": {
+                              "type": "integer",
+                              "nullable": true,
+                              "minimum": 1
+                            },
+                            "workspacePolicyVersion": {
+                              "type": "integer",
+                              "nullable": true,
+                              "minimum": 1
+                            }
+                          },
+                          "required": [
+                            "exceptionMaxDays",
+                            "minRationaleChars",
+                            "minJustificationChars",
+                            "requireApproveComment",
+                            "policyVersion",
+                            "workspacePolicyVersion"
                           ],
                           "additionalProperties": false
                         },
@@ -68712,6 +69174,7 @@
                         "advisory",
                         "review",
                         "exception",
+                        "effectiveLimits",
                         "remediation",
                         "lifecycle",
                         "coverage",
@@ -69879,6 +70342,16 @@
                                 "displayName"
                               ],
                               "additionalProperties": false
+                            },
+                            "policyVersion": {
+                              "type": "integer",
+                              "nullable": true,
+                              "minimum": 1
+                            },
+                            "workspacePolicyVersion": {
+                              "type": "integer",
+                              "nullable": true,
+                              "minimum": 1
                             }
                           },
                           "required": [
@@ -69888,7 +70361,62 @@
                             "justification",
                             "expiresAt",
                             "requestedBy",
-                            "approvedBy"
+                            "approvedBy",
+                            "policyVersion",
+                            "workspacePolicyVersion"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "effectiveLimits": {
+                          "type": "object",
+                          "properties": {
+                            "exceptionMaxDays": {
+                              "type": "object",
+                              "properties": {
+                                "acceptRisk": {
+                                  "type": "integer",
+                                  "minimum": 1
+                                },
+                                "suppress": {
+                                  "type": "integer",
+                                  "minimum": 1
+                                }
+                              },
+                              "required": [
+                                "acceptRisk",
+                                "suppress"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "minRationaleChars": {
+                              "type": "integer",
+                              "minimum": 1
+                            },
+                            "minJustificationChars": {
+                              "type": "integer",
+                              "minimum": 1
+                            },
+                            "requireApproveComment": {
+                              "type": "boolean"
+                            },
+                            "policyVersion": {
+                              "type": "integer",
+                              "nullable": true,
+                              "minimum": 1
+                            },
+                            "workspacePolicyVersion": {
+                              "type": "integer",
+                              "nullable": true,
+                              "minimum": 1
+                            }
+                          },
+                          "required": [
+                            "exceptionMaxDays",
+                            "minRationaleChars",
+                            "minJustificationChars",
+                            "requireApproveComment",
+                            "policyVersion",
+                            "workspacePolicyVersion"
                           ],
                           "additionalProperties": false
                         },
@@ -70118,6 +70646,7 @@
                         "advisory",
                         "review",
                         "exception",
+                        "effectiveLimits",
                         "remediation",
                         "lifecycle",
                         "coverage",
@@ -71259,6 +71788,16 @@
                                 "displayName"
                               ],
                               "additionalProperties": false
+                            },
+                            "policyVersion": {
+                              "type": "integer",
+                              "nullable": true,
+                              "minimum": 1
+                            },
+                            "workspacePolicyVersion": {
+                              "type": "integer",
+                              "nullable": true,
+                              "minimum": 1
                             }
                           },
                           "required": [
@@ -71268,7 +71807,62 @@
                             "justification",
                             "expiresAt",
                             "requestedBy",
-                            "approvedBy"
+                            "approvedBy",
+                            "policyVersion",
+                            "workspacePolicyVersion"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "effectiveLimits": {
+                          "type": "object",
+                          "properties": {
+                            "exceptionMaxDays": {
+                              "type": "object",
+                              "properties": {
+                                "acceptRisk": {
+                                  "type": "integer",
+                                  "minimum": 1
+                                },
+                                "suppress": {
+                                  "type": "integer",
+                                  "minimum": 1
+                                }
+                              },
+                              "required": [
+                                "acceptRisk",
+                                "suppress"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "minRationaleChars": {
+                              "type": "integer",
+                              "minimum": 1
+                            },
+                            "minJustificationChars": {
+                              "type": "integer",
+                              "minimum": 1
+                            },
+                            "requireApproveComment": {
+                              "type": "boolean"
+                            },
+                            "policyVersion": {
+                              "type": "integer",
+                              "nullable": true,
+                              "minimum": 1
+                            },
+                            "workspacePolicyVersion": {
+                              "type": "integer",
+                              "nullable": true,
+                              "minimum": 1
+                            }
+                          },
+                          "required": [
+                            "exceptionMaxDays",
+                            "minRationaleChars",
+                            "minJustificationChars",
+                            "requireApproveComment",
+                            "policyVersion",
+                            "workspacePolicyVersion"
                           ],
                           "additionalProperties": false
                         },
@@ -71498,6 +72092,7 @@
                         "advisory",
                         "review",
                         "exception",
+                        "effectiveLimits",
                         "remediation",
                         "lifecycle",
                         "coverage",
@@ -72652,6 +73247,16 @@
                                 "displayName"
                               ],
                               "additionalProperties": false
+                            },
+                            "policyVersion": {
+                              "type": "integer",
+                              "nullable": true,
+                              "minimum": 1
+                            },
+                            "workspacePolicyVersion": {
+                              "type": "integer",
+                              "nullable": true,
+                              "minimum": 1
                             }
                           },
                           "required": [
@@ -72661,7 +73266,62 @@
                             "justification",
                             "expiresAt",
                             "requestedBy",
-                            "approvedBy"
+                            "approvedBy",
+                            "policyVersion",
+                            "workspacePolicyVersion"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "effectiveLimits": {
+                          "type": "object",
+                          "properties": {
+                            "exceptionMaxDays": {
+                              "type": "object",
+                              "properties": {
+                                "acceptRisk": {
+                                  "type": "integer",
+                                  "minimum": 1
+                                },
+                                "suppress": {
+                                  "type": "integer",
+                                  "minimum": 1
+                                }
+                              },
+                              "required": [
+                                "acceptRisk",
+                                "suppress"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "minRationaleChars": {
+                              "type": "integer",
+                              "minimum": 1
+                            },
+                            "minJustificationChars": {
+                              "type": "integer",
+                              "minimum": 1
+                            },
+                            "requireApproveComment": {
+                              "type": "boolean"
+                            },
+                            "policyVersion": {
+                              "type": "integer",
+                              "nullable": true,
+                              "minimum": 1
+                            },
+                            "workspacePolicyVersion": {
+                              "type": "integer",
+                              "nullable": true,
+                              "minimum": 1
+                            }
+                          },
+                          "required": [
+                            "exceptionMaxDays",
+                            "minRationaleChars",
+                            "minJustificationChars",
+                            "requireApproveComment",
+                            "policyVersion",
+                            "workspacePolicyVersion"
                           ],
                           "additionalProperties": false
                         },
@@ -72891,6 +73551,7 @@
                         "advisory",
                         "review",
                         "exception",
+                        "effectiveLimits",
                         "remediation",
                         "lifecycle",
                         "coverage",
@@ -74046,6 +74707,16 @@
                                 "displayName"
                               ],
                               "additionalProperties": false
+                            },
+                            "policyVersion": {
+                              "type": "integer",
+                              "nullable": true,
+                              "minimum": 1
+                            },
+                            "workspacePolicyVersion": {
+                              "type": "integer",
+                              "nullable": true,
+                              "minimum": 1
                             }
                           },
                           "required": [
@@ -74055,7 +74726,62 @@
                             "justification",
                             "expiresAt",
                             "requestedBy",
-                            "approvedBy"
+                            "approvedBy",
+                            "policyVersion",
+                            "workspacePolicyVersion"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "effectiveLimits": {
+                          "type": "object",
+                          "properties": {
+                            "exceptionMaxDays": {
+                              "type": "object",
+                              "properties": {
+                                "acceptRisk": {
+                                  "type": "integer",
+                                  "minimum": 1
+                                },
+                                "suppress": {
+                                  "type": "integer",
+                                  "minimum": 1
+                                }
+                              },
+                              "required": [
+                                "acceptRisk",
+                                "suppress"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "minRationaleChars": {
+                              "type": "integer",
+                              "minimum": 1
+                            },
+                            "minJustificationChars": {
+                              "type": "integer",
+                              "minimum": 1
+                            },
+                            "requireApproveComment": {
+                              "type": "boolean"
+                            },
+                            "policyVersion": {
+                              "type": "integer",
+                              "nullable": true,
+                              "minimum": 1
+                            },
+                            "workspacePolicyVersion": {
+                              "type": "integer",
+                              "nullable": true,
+                              "minimum": 1
+                            }
+                          },
+                          "required": [
+                            "exceptionMaxDays",
+                            "minRationaleChars",
+                            "minJustificationChars",
+                            "requireApproveComment",
+                            "policyVersion",
+                            "workspacePolicyVersion"
                           ],
                           "additionalProperties": false
                         },
@@ -74285,6 +75011,7 @@
                         "advisory",
                         "review",
                         "exception",
+                        "effectiveLimits",
                         "remediation",
                         "lifecycle",
                         "coverage",
@@ -75440,6 +76167,16 @@
                                 "displayName"
                               ],
                               "additionalProperties": false
+                            },
+                            "policyVersion": {
+                              "type": "integer",
+                              "nullable": true,
+                              "minimum": 1
+                            },
+                            "workspacePolicyVersion": {
+                              "type": "integer",
+                              "nullable": true,
+                              "minimum": 1
                             }
                           },
                           "required": [
@@ -75449,7 +76186,62 @@
                             "justification",
                             "expiresAt",
                             "requestedBy",
-                            "approvedBy"
+                            "approvedBy",
+                            "policyVersion",
+                            "workspacePolicyVersion"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "effectiveLimits": {
+                          "type": "object",
+                          "properties": {
+                            "exceptionMaxDays": {
+                              "type": "object",
+                              "properties": {
+                                "acceptRisk": {
+                                  "type": "integer",
+                                  "minimum": 1
+                                },
+                                "suppress": {
+                                  "type": "integer",
+                                  "minimum": 1
+                                }
+                              },
+                              "required": [
+                                "acceptRisk",
+                                "suppress"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "minRationaleChars": {
+                              "type": "integer",
+                              "minimum": 1
+                            },
+                            "minJustificationChars": {
+                              "type": "integer",
+                              "minimum": 1
+                            },
+                            "requireApproveComment": {
+                              "type": "boolean"
+                            },
+                            "policyVersion": {
+                              "type": "integer",
+                              "nullable": true,
+                              "minimum": 1
+                            },
+                            "workspacePolicyVersion": {
+                              "type": "integer",
+                              "nullable": true,
+                              "minimum": 1
+                            }
+                          },
+                          "required": [
+                            "exceptionMaxDays",
+                            "minRationaleChars",
+                            "minJustificationChars",
+                            "requireApproveComment",
+                            "policyVersion",
+                            "workspacePolicyVersion"
                           ],
                           "additionalProperties": false
                         },
@@ -75679,6 +76471,7 @@
                         "advisory",
                         "review",
                         "exception",
+                        "effectiveLimits",
                         "remediation",
                         "lifecycle",
                         "coverage",
@@ -80375,6 +81168,16 @@
                                 "displayName"
                               ],
                               "additionalProperties": false
+                            },
+                            "policyVersion": {
+                              "type": "integer",
+                              "nullable": true,
+                              "minimum": 1
+                            },
+                            "workspacePolicyVersion": {
+                              "type": "integer",
+                              "nullable": true,
+                              "minimum": 1
                             }
                           },
                           "required": [
@@ -80384,7 +81187,62 @@
                             "justification",
                             "expiresAt",
                             "requestedBy",
-                            "approvedBy"
+                            "approvedBy",
+                            "policyVersion",
+                            "workspacePolicyVersion"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "effectiveLimits": {
+                          "type": "object",
+                          "properties": {
+                            "exceptionMaxDays": {
+                              "type": "object",
+                              "properties": {
+                                "acceptRisk": {
+                                  "type": "integer",
+                                  "minimum": 1
+                                },
+                                "suppress": {
+                                  "type": "integer",
+                                  "minimum": 1
+                                }
+                              },
+                              "required": [
+                                "acceptRisk",
+                                "suppress"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "minRationaleChars": {
+                              "type": "integer",
+                              "minimum": 1
+                            },
+                            "minJustificationChars": {
+                              "type": "integer",
+                              "minimum": 1
+                            },
+                            "requireApproveComment": {
+                              "type": "boolean"
+                            },
+                            "policyVersion": {
+                              "type": "integer",
+                              "nullable": true,
+                              "minimum": 1
+                            },
+                            "workspacePolicyVersion": {
+                              "type": "integer",
+                              "nullable": true,
+                              "minimum": 1
+                            }
+                          },
+                          "required": [
+                            "exceptionMaxDays",
+                            "minRationaleChars",
+                            "minJustificationChars",
+                            "requireApproveComment",
+                            "policyVersion",
+                            "workspacePolicyVersion"
                           ],
                           "additionalProperties": false
                         },
@@ -80614,6 +81472,7 @@
                         "advisory",
                         "review",
                         "exception",
+                        "effectiveLimits",
                         "remediation",
                         "lifecycle",
                         "coverage",
@@ -81759,6 +82618,16 @@
                                 "displayName"
                               ],
                               "additionalProperties": false
+                            },
+                            "policyVersion": {
+                              "type": "integer",
+                              "nullable": true,
+                              "minimum": 1
+                            },
+                            "workspacePolicyVersion": {
+                              "type": "integer",
+                              "nullable": true,
+                              "minimum": 1
                             }
                           },
                           "required": [
@@ -81768,7 +82637,62 @@
                             "justification",
                             "expiresAt",
                             "requestedBy",
-                            "approvedBy"
+                            "approvedBy",
+                            "policyVersion",
+                            "workspacePolicyVersion"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "effectiveLimits": {
+                          "type": "object",
+                          "properties": {
+                            "exceptionMaxDays": {
+                              "type": "object",
+                              "properties": {
+                                "acceptRisk": {
+                                  "type": "integer",
+                                  "minimum": 1
+                                },
+                                "suppress": {
+                                  "type": "integer",
+                                  "minimum": 1
+                                }
+                              },
+                              "required": [
+                                "acceptRisk",
+                                "suppress"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "minRationaleChars": {
+                              "type": "integer",
+                              "minimum": 1
+                            },
+                            "minJustificationChars": {
+                              "type": "integer",
+                              "minimum": 1
+                            },
+                            "requireApproveComment": {
+                              "type": "boolean"
+                            },
+                            "policyVersion": {
+                              "type": "integer",
+                              "nullable": true,
+                              "minimum": 1
+                            },
+                            "workspacePolicyVersion": {
+                              "type": "integer",
+                              "nullable": true,
+                              "minimum": 1
+                            }
+                          },
+                          "required": [
+                            "exceptionMaxDays",
+                            "minRationaleChars",
+                            "minJustificationChars",
+                            "requireApproveComment",
+                            "policyVersion",
+                            "workspacePolicyVersion"
                           ],
                           "additionalProperties": false
                         },
@@ -81998,6 +82922,7 @@
                         "advisory",
                         "review",
                         "exception",
+                        "effectiveLimits",
                         "remediation",
                         "lifecycle",
                         "coverage",
@@ -83138,6 +84063,16 @@
                                 "displayName"
                               ],
                               "additionalProperties": false
+                            },
+                            "policyVersion": {
+                              "type": "integer",
+                              "nullable": true,
+                              "minimum": 1
+                            },
+                            "workspacePolicyVersion": {
+                              "type": "integer",
+                              "nullable": true,
+                              "minimum": 1
                             }
                           },
                           "required": [
@@ -83147,7 +84082,62 @@
                             "justification",
                             "expiresAt",
                             "requestedBy",
-                            "approvedBy"
+                            "approvedBy",
+                            "policyVersion",
+                            "workspacePolicyVersion"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "effectiveLimits": {
+                          "type": "object",
+                          "properties": {
+                            "exceptionMaxDays": {
+                              "type": "object",
+                              "properties": {
+                                "acceptRisk": {
+                                  "type": "integer",
+                                  "minimum": 1
+                                },
+                                "suppress": {
+                                  "type": "integer",
+                                  "minimum": 1
+                                }
+                              },
+                              "required": [
+                                "acceptRisk",
+                                "suppress"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "minRationaleChars": {
+                              "type": "integer",
+                              "minimum": 1
+                            },
+                            "minJustificationChars": {
+                              "type": "integer",
+                              "minimum": 1
+                            },
+                            "requireApproveComment": {
+                              "type": "boolean"
+                            },
+                            "policyVersion": {
+                              "type": "integer",
+                              "nullable": true,
+                              "minimum": 1
+                            },
+                            "workspacePolicyVersion": {
+                              "type": "integer",
+                              "nullable": true,
+                              "minimum": 1
+                            }
+                          },
+                          "required": [
+                            "exceptionMaxDays",
+                            "minRationaleChars",
+                            "minJustificationChars",
+                            "requireApproveComment",
+                            "policyVersion",
+                            "workspacePolicyVersion"
                           ],
                           "additionalProperties": false
                         },
@@ -83377,6 +84367,7 @@
                         "advisory",
                         "review",
                         "exception",
+                        "effectiveLimits",
                         "remediation",
                         "lifecycle",
                         "coverage",
@@ -84530,6 +85521,16 @@
                                 "displayName"
                               ],
                               "additionalProperties": false
+                            },
+                            "policyVersion": {
+                              "type": "integer",
+                              "nullable": true,
+                              "minimum": 1
+                            },
+                            "workspacePolicyVersion": {
+                              "type": "integer",
+                              "nullable": true,
+                              "minimum": 1
                             }
                           },
                           "required": [
@@ -84539,7 +85540,62 @@
                             "justification",
                             "expiresAt",
                             "requestedBy",
-                            "approvedBy"
+                            "approvedBy",
+                            "policyVersion",
+                            "workspacePolicyVersion"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "effectiveLimits": {
+                          "type": "object",
+                          "properties": {
+                            "exceptionMaxDays": {
+                              "type": "object",
+                              "properties": {
+                                "acceptRisk": {
+                                  "type": "integer",
+                                  "minimum": 1
+                                },
+                                "suppress": {
+                                  "type": "integer",
+                                  "minimum": 1
+                                }
+                              },
+                              "required": [
+                                "acceptRisk",
+                                "suppress"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "minRationaleChars": {
+                              "type": "integer",
+                              "minimum": 1
+                            },
+                            "minJustificationChars": {
+                              "type": "integer",
+                              "minimum": 1
+                            },
+                            "requireApproveComment": {
+                              "type": "boolean"
+                            },
+                            "policyVersion": {
+                              "type": "integer",
+                              "nullable": true,
+                              "minimum": 1
+                            },
+                            "workspacePolicyVersion": {
+                              "type": "integer",
+                              "nullable": true,
+                              "minimum": 1
+                            }
+                          },
+                          "required": [
+                            "exceptionMaxDays",
+                            "minRationaleChars",
+                            "minJustificationChars",
+                            "requireApproveComment",
+                            "policyVersion",
+                            "workspacePolicyVersion"
                           ],
                           "additionalProperties": false
                         },
@@ -84769,6 +85825,7 @@
                         "advisory",
                         "review",
                         "exception",
+                        "effectiveLimits",
                         "remediation",
                         "lifecycle",
                         "coverage",

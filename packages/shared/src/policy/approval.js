@@ -74,7 +74,7 @@ export const APPROVAL_FIELDS = Object.freeze([
     ACCEPT_RISK_MAX_DAYS_FLOOR,
     1,
     [1, 10_000],
-    { workspaceOverride: true, enforcedAt: ["database"] },
+    { workspaceOverride: true, enforcedAt: ["service", "database", "dto"] },
   ),
   define(
     "A2",
@@ -83,7 +83,7 @@ export const APPROVAL_FIELDS = Object.freeze([
     SUPPRESS_MAX_DAYS_FLOOR,
     1,
     [1, 10_000],
-    { workspaceOverride: true, enforcedAt: ["database"] },
+    { workspaceOverride: true, enforcedAt: ["service", "database", "dto"] },
   ),
   define(
     "A3",
@@ -92,7 +92,7 @@ export const APPROVAL_FIELDS = Object.freeze([
     MIN_RATIONALE_CHARS_FLOOR,
     MAX_RATIONALE_CHARS,
     [1, MAX_RATIONALE_CHARS],
-    { workspaceOverride: true, enforcedAt: ["database"] },
+    { workspaceOverride: true, enforcedAt: ["service", "database", "dto"] },
   ),
   define(
     "A4",
@@ -101,17 +101,17 @@ export const APPROVAL_FIELDS = Object.freeze([
     MIN_JUSTIFICATION_CHARS_FLOOR,
     MAX_JUSTIFICATION_CHARS,
     [1, MAX_JUSTIFICATION_CHARS],
-    { workspaceOverride: true, enforcedAt: ["database"] },
+    { workspaceOverride: true, enforcedAt: ["service", "database", "dto"] },
   ),
   define("A5", ["requireApproveComment"], "mustBool", false, true, [0, 1], {
     workspaceOverride: true,
-    enforcedAt: ["database"],
+    enforcedAt: ["service", "database", "dto"],
   }),
   define("A6", ["forbidReviewApproveRoleCombination"], "mustBool", false, true, [0, 1], {
     workspaceOverride: false,
-    // Stored and explained in wave 1; the role service reads it in wave 2 (then: enforcedAt ["service"]). `enforced` is honest until then.
-    enforcedAt: [],
-    note: "Governs role editing (custom roles); tenant-wide, so a workspace cannot override it. Stored now; the role service enforces it from the next release.",
+    // Wave 1 stored and explained it (`enforced: false`); wave 2 (Phase 3b) enforces it in the role service (create, clone, edit of a CUSTOM role).
+    enforcedAt: ["service"],
+    note: "Governs role editing (custom roles); tenant-wide, so a workspace cannot override it. Refuses a custom role that would hold finding.review together with approval.approve or approval.reject; existing roles and the built-in roles are not edited.",
   }),
   define(
     "A7",
@@ -150,6 +150,26 @@ export const approvalFieldByName = (field) => APPROVAL_FIELDS.find((f) => f.fiel
 /** Whether `field` can be honoured at the given value today (`supported` of the explainer): false for a second approval. @param {Readonly<PolicyFieldDefinition>} def */
 export const isFieldSupported = (def) =>
   def.supportedMax === null || def.supportedMax > def.floorDefault;
+
+/** A6: the permission that reviews a finding, and the permissions that decide a review (the combination the policy may forbid). */
+export const ROLE_COMBINATION_REVIEW_KEY = "finding.review";
+export const ROLE_COMBINATION_DECISION_KEYS = Object.freeze([
+  "approval.approve",
+  "approval.reject",
+]);
+
+/**
+ * The keys of a role that make the forbidden review-and-approve combination (A6, SPEC IAA-049): `finding.review` together with
+ * `approval.approve` or `approval.reject`. Returns the conflicting keys (sorted) or an empty array: ONE definition for the role service and the checks.
+ * @param {Iterable<string>} keys
+ * @returns {string[]}
+ */
+export function reviewApproveCombination(keys) {
+  const set = new Set(keys);
+  if (!set.has(ROLE_COMBINATION_REVIEW_KEY)) return [];
+  const decisions = ROLE_COMBINATION_DECISION_KEYS.filter((key) => set.has(key));
+  return decisions.length > 0 ? [ROLE_COMBINATION_REVIEW_KEY, ...decisions].sort() : [];
+}
 
 /** @param {unknown} value */
 const isPlainObject = (value) =>

@@ -1,6 +1,16 @@
 import { FINDINGS_LIMITS, can } from "@qmentisai/shared";
 import { NotFoundError } from "../../../errors/app-error.js";
+import { policyTightened, policyViolation } from "../../policies/lib/db-errors.js";
 import { isSodBlocked } from "../policies/lifecycle.js";
+import {
+  TEXT_FLOORS,
+  ceilingDaysOf,
+  commentMissing,
+  createLimitsSource,
+  exceedsExpiryCeiling,
+  requestedDaysOf,
+  tooShort,
+} from "../policies/limits.js";
 import {
   auditApprovalRefusal,
   forbidden,
@@ -27,13 +37,16 @@ const KEY_BY_KIND = Object.freeze({
  *   repository: ReturnType<typeof import("../repositories/lifecycle.js").createFindingsLifecycleRepository>,
  *   reads: ReturnType<typeof import("./read.js").createFindingsReadService>,
  *   resolvePermissions: (subject: any, workspaceId: string) => Promise<any>,
+ *   limits?: ReturnType<typeof createLimitsSource>,
  *   clock?: () => Date,
- * }} deps `resolvePermissions` is the central authorization engine (`authz.service.resolveFor`)
+ * }} deps `resolvePermissions` is the central authorization engine (`authz.service.resolveFor`); `limits` reads the effective Approval policy
+ *   (the floor defaults when absent: exactly the behaviour before the policy existed)
  */
 export function createFindingsExceptionsService({
   repository,
   reads,
   resolvePermissions,
+  limits: limitsSource = createLimitsSource(null),
   clock = () => new Date(),
 }) {
   const deps = { repository, clock };
@@ -72,6 +85,36 @@ export function createFindingsExceptionsService({
       throw invalid("approver_not_eligible", "requestedApproverUserId");
   }
 
+  /**
+   * The policy rules of a DECISION (design note 6: "a decision is made under the policy in force at the moment of the decision"), read through
+   * the write's transaction: an APPROVAL of a pending exception whose expiry now exceeds the effective ceiling is refused `409 POLICY_TIGHTENED`
+   * (nothing changes; a rejection and a withdrawal stay allowed; no silent clamping); a comment is required when the policy says so. The content
+   * rules (minimum lengths) are NOT re-checked: they bind at submission. Then `write` runs.
+   */
+  async function decideUnderPolicy(tx, actor, ref, exception, decision, body, write) {
+    const limits = await limitsSource.forWorkspace({
+      tenantId: actor.tenantId,
+      workspaceId: ref.workspaceId,
+      client: tx,
+    });
+    if (
+      decision === "approve" &&
+      exceedsExpiryCeiling({
+        kind: exception.kind,
+        createdAt: exception.createdAt,
+        expiresAt: exception.expiresAt,
+        limits,
+      })
+    )
+      throw policyTightened({
+        limit: ceilingDaysOf(limits, exception.kind),
+        requestedDays: requestedDaysOf(exception.createdAt, exception.expiresAt),
+      });
+    if (commentMissing(body.comment, limits))
+      throw policyViolation({ reason: "policy_comment_required", limit: true, field: "comment" });
+    return write();
+  }
+
   /** @param {any} actor @param {{ id: string, workspaceId: string }} ref @param {string} exceptionId @param {any} body @param {"approve" | "reject"} decision */
   async function decide(actor, ref, exceptionId, body, decision) {
     refuseSecretText({ comment: body.comment });
@@ -85,22 +128,24 @@ export function createFindingsExceptionsService({
           const blocked = await repository.reviews.sodBlockedIds(scope, finding.id, tx);
           if (isSodBlocked(blocked, actor.userId)) throw forbidden("separation_of_duties");
         },
-        apply: (tx, finding, scope) => {
+        apply: async (tx, finding, scope) => {
           const e = /** @type {any} */ (exception);
           if (e.state !== "pending" || finding.pendingExceptionId !== exceptionId)
             throw stateConflict("already_decided");
           // a request whose expiry has already passed can only be rejected: approving it would accept a risk that is already over
           if (decision === "approve" && e.expiresAt && e.expiresAt.getTime() <= clock().getTime())
             throw stateConflict("transition_not_allowed");
-          return repository.exceptions.decide(tx, {
-            scope,
-            finding,
-            exception: e,
-            approverUserId: actor.userId,
-            decision,
-            comment: body.comment,
-            expectedRev: finding.rev,
-          });
+          return decideUnderPolicy(tx, actor, ref, e, decision, body, () =>
+            repository.exceptions.decide(tx, {
+              scope,
+              finding,
+              exception: e,
+              approverUserId: actor.userId,
+              decision,
+              comment: body.comment,
+              expectedRev: finding.rev,
+            }),
+          );
         },
       });
     } catch (error) {
@@ -132,8 +177,27 @@ export function createFindingsExceptionsService({
         await checkApproverHint(actor, ref.workspaceId, body.requestedApproverUserId);
       await runFindingWrite(deps, actor, ref, {
         expectedRev: body.expectedRev,
-        apply: (tx, finding, scope) =>
-          repository.exceptions.request(tx, {
+        apply: async (tx, finding, scope) => {
+          // the effective Approval policy of the finding's workspace, read through THIS transaction (one snapshot with the write); the
+          // database trigger is the backstop and agrees on every boundary (equality allowed, one more refused)
+          const limits = await limitsSource.forWorkspace({
+            tenantId: actor.tenantId,
+            workspaceId: ref.workspaceId,
+            client: tx,
+          });
+          if (exceedsExpiryCeiling({ kind: body.kind, createdAt: now, expiresAt, limits }))
+            throw policyViolation({
+              reason: "policy_expiry_too_long",
+              limit: ceilingDaysOf(limits, body.kind),
+              field: "expiresAt",
+            });
+          if (tooShort(body.justification, limits.minJustificationChars, TEXT_FLOORS.justification))
+            throw policyViolation({
+              reason: "policy_text_too_short",
+              limit: limits.minJustificationChars,
+              field: "justification",
+            });
+          return repository.exceptions.request(tx, {
             scope,
             finding,
             kind: body.kind,
@@ -143,7 +207,8 @@ export function createFindingsExceptionsService({
             expiresAt,
             requestedApproverUserId: body.requestedApproverUserId ?? null,
             now,
-          }),
+          });
+        },
       });
       return reads.get(actor, ref);
     },

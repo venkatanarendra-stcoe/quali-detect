@@ -7,6 +7,8 @@
 **Template:** the brief names `docs/MODULE_SPECIFICATION_TEMPLATE.md`; that file does not exist. The real template is `docs/technical/MODULE_SPECIFICATION_TEMPLATE.md` and this document follows it (sections 1 to 14), then adds sections 0, 15 (open questions), 16 (parallel build parts) and 17 (verified facts) like the other module specs.
 **Screens:** `docs/modules/findings/SCREENS.md` (T-31 to T-36 and `AiAdvisoryCard`).
 
+> **Approval policy (Phase 3 wave 2, 2026-11-27):** Findings now reads the effective Approval and segregation-of-duties policy (`modules/identity-access-admin/AS_BUILT_P3B.md`): exception ceilings, minimum text lengths and the approval comment are enforced in the review, exception and approval services (`409 POLICY_VIOLATION`), a pending exception over a tightened ceiling cannot be approved (`409 POLICY_TIGHTENED`), an approved exception is grandfathered, and the detail DTO carries `effectiveLimits`. The static floors and SOD-1 to SOD-5 are unchanged.
+
 ## 0. Decisions, contradictions and how to read this document
 
 ### 0.1 Decisions of the brief (Confirmed, owner, 2026-11-23)

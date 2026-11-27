@@ -1,5 +1,6 @@
 import { createIaaKit } from "../../authz/iaa-kit.js";
 import { createGateFromApp } from "../admin-changes/services/gate.js";
+import { createPoliciesFromApp } from "../policies/index.js";
 import { API_PREFIX, MODULE_NAME } from "./constants/index.js";
 import { createRoleController } from "./controllers/index.js";
 import { createRoleRepository } from "./repositories/index.js";
@@ -17,6 +18,8 @@ async function rolesPlugin(app) {
     ...createIaaKit(app),
     gate: createGateFromApp(app),
     rolesEnabled,
+    // A6 (Phase 3 wave 2): the effective tenant policy decides whether a custom role may combine review and approve
+    policies: createPoliciesFromApp(app).reader,
   });
   await app.register(
     roleRoutes(createRoleController({ service, rolesEnabled }), app.authz, app.config),

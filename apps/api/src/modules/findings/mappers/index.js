@@ -6,6 +6,7 @@ import {
 } from "@qmentisai/shared";
 import { isAdvisoryStale, toAdvisoryDto } from "./advisory.js";
 import { computeAllowedActions } from "../policies/lifecycle.js";
+import { FLOOR_LIMITS, exceedsExpiryCeiling } from "../policies/limits.js";
 
 /**
  * DTO mappers of the findings read routes (docs/modules/findings/SPEC.md 8.3). NEVER a Prisma model: every field is named here, so a
@@ -186,10 +187,15 @@ export { computeAllowedActions };
 /**
  * `GET /findings/{id}`: the `findingDetailSchema` shape.
  * @param {any} detail the repository's `getDetail` record
- * @param {{ now?: Date, can: (key: string) => boolean, workspaceId?: string, callerUserId: string }} context `callerUserId` is the authenticated user (the per-caller `lifecycle.allowedActions`); `workspaceId` is the caller's authorized workspace
- *   (owner decision 2026-11-24: the DETAIL DTO, and no other, carries it so the `/findings/:findingId` alias can resolve its workspace)
+ * @param {{ now?: Date, can: (key: string) => boolean, workspaceId?: string, callerUserId: string, effectiveLimits?: import("../policies/limits.js").EffectiveLimits }} context `callerUserId` is the authenticated user (the per-caller `lifecycle.allowedActions`); `workspaceId` is the caller's authorized workspace
+ *   (owner decision 2026-11-24: the DETAIL DTO, and no other, carries it so the `/findings/:findingId` alias can resolve its workspace);
+ *   `effectiveLimits` are the effective Approval-policy limits of the finding's workspace (the floor defaults when absent): the forms read them, the
+ *   server enforces them (APPROVAL_SOD_DESIGN.md 4)
  */
-export function toDetailDto(detail, { now = new Date(), can, workspaceId, callerUserId }) {
+export function toDetailDto(
+  detail,
+  { now = new Date(), can, workspaceId, callerUserId, effectiveLimits = FLOOR_LIMITS },
+) {
   const f = detail.finding;
   const item = toListItemDto(
     {
@@ -259,8 +265,21 @@ export function toDetailDto(detail, { now = new Date(), can, workspaceId, caller
           expiresAt: iso(exception.expiresAt),
           requestedBy: exception.requestedBy,
           approvedBy: exception.approvedBy ?? null,
+          policyVersion: exception.policyVersion ?? null,
+          workspacePolicyVersion: exception.workspacePolicyVersion ?? null,
         }
       : null,
+    effectiveLimits: {
+      exceptionMaxDays: {
+        acceptRisk: effectiveLimits.exceptionMaxDays.acceptRisk,
+        suppress: effectiveLimits.exceptionMaxDays.suppress,
+      },
+      minRationaleChars: effectiveLimits.minRationaleChars,
+      minJustificationChars: effectiveLimits.minJustificationChars,
+      requireApproveComment: effectiveLimits.requireApproveComment,
+      policyVersion: effectiveLimits.policyVersion,
+      workspacePolicyVersion: effectiveLimits.workspacePolicyVersion,
+    },
     remediation: {
       assignment: a
         ? {
@@ -295,7 +314,18 @@ export function toDetailDto(detail, { now = new Date(), can, workspaceId, caller
             ? { reviewerUserId: f.pendingReview.reviewerUserId }
             : null,
           pendingException: f.pendingException
-            ? { requestedByUserId: f.pendingException.requestedByUserId }
+            ? {
+                requestedByUserId: f.pendingException.requestedByUserId,
+                // the same pure comparison as the decision service: a pending request over the (now tighter) ceiling cannot be approved
+                policyTightened: exceedsExpiryCeiling({
+                  kind: f.pendingException.kind,
+                  createdAt: new Date(f.pendingException.createdAt),
+                  expiresAt: f.pendingException.expiresAt
+                    ? new Date(f.pendingException.expiresAt)
+                    : null,
+                  limits: effectiveLimits,
+                }),
+              }
             : null,
           sodUserIds: detail.sodUserIds ?? [],
           advisoryStatus: advisory.status,

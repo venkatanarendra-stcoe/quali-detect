@@ -1735,7 +1735,7 @@ const IAAP_19 = {
     );
     same(
       p,
-      "A6 and A7 are supported, A7 is enforced, A6 is not enforced yet (wave 2)",
+      "A6 and A7 are supported and enforced (A6 since Phase 3 wave 2, part IAAF)",
       [
         d.fields.forbidReviewApproveRoleCombination.supported,
         d.fields.forbidReviewApproveRoleCombination.enforced,
@@ -1743,7 +1743,7 @@ const IAAP_19 = {
         d.fields.adminChangeTtlHours.enforced,
         d.fields.adminChangeTtlHours.floor,
       ],
-      [true, false, true, true, 72],
+      [true, true, true, true, 72],
     );
     same(
       p,

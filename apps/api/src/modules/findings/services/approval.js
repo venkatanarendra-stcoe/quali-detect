@@ -1,8 +1,10 @@
 import { FINDINGS_LIMITS, can } from "@qmentisai/shared";
 import { NotFoundError, ValidationError } from "../../../errors/app-error.js";
 import { cursorContext, microDate } from "../../../lib/keyset.js";
+import { policyViolation } from "../../policies/lib/db-errors.js";
 import { toApprovalItemDto } from "../mappers/lifecycle.js";
 import { isSodBlocked } from "../policies/lifecycle.js";
+import { commentMissing, createLimitsSource, exceedsExpiryCeiling } from "../policies/limits.js";
 import {
   auditApprovalRefusal,
   forbidden,
@@ -25,10 +27,16 @@ const CURSOR_KIND = "findings.approvals";
  * @param {{
  *   repository: ReturnType<typeof import("../repositories/lifecycle.js").createFindingsLifecycleRepository>,
  *   reads: ReturnType<typeof import("./read.js").createFindingsReadService>,
+ *   limits?: ReturnType<typeof createLimitsSource>,
  *   clock?: () => Date,
- * }} deps
+ * }} deps `limits` reads the effective Approval policy (the floor defaults when absent)
  */
-export function createFindingsApprovalService({ repository, reads, clock = () => new Date() }) {
+export function createFindingsApprovalService({
+  repository,
+  reads,
+  limits: limitsSource = createLimitsSource(null),
+  clock = () => new Date(),
+}) {
   const deps = { repository, clock };
 
   /** @param {any} actor @param {{ id: string, workspaceId: string }} ref @param {string} reviewId @param {any} body @param {"approve" | "reject"} decision */
@@ -44,7 +52,7 @@ export function createFindingsApprovalService({ repository, reads, clock = () =>
           const blocked = await repository.reviews.sodBlockedIds(scope, finding.id, tx);
           if (isSodBlocked(blocked, actor.userId)) throw forbidden("separation_of_duties");
         },
-        apply: (tx, finding, scope) => {
+        apply: async (tx, finding, scope) => {
           const r = /** @type {any} */ (review);
           if (
             finding.status !== "awaiting_approval" ||
@@ -52,6 +60,18 @@ export function createFindingsApprovalService({ repository, reads, clock = () =>
             r.state !== "pending"
           )
             throw stateConflict("already_decided");
+          // a decision is made under the policy in force at the moment of the decision (design note 6): a comment when the policy requires one
+          const limits = await limitsSource.forWorkspace({
+            tenantId: actor.tenantId,
+            workspaceId: ref.workspaceId,
+            client: tx,
+          });
+          if (commentMissing(body.comment, limits))
+            throw policyViolation({
+              reason: "policy_comment_required",
+              limit: true,
+              field: "comment",
+            });
           return repository.reviews.decide(tx, {
             scope,
             finding,
@@ -134,6 +154,11 @@ export function createFindingsApprovalService({ repository, reads, clock = () =>
         result.items.map((i) => i.entry.finding.id),
       );
       const now = clock();
+      // ONE reader call for the page (the queue is one workspace): the same pure comparison as the exception decision service
+      const limits = await limitsSource.forWorkspace({
+        tenantId: actor.tenantId,
+        workspaceId: query.workspaceId,
+      });
       const next = cursor.next({
         hasMore: result.hasMore,
         nextKey: result.nextKey ? [microDate(result.nextKey[0]), result.nextKey[1]] : null,
@@ -146,6 +171,14 @@ export function createFindingsApprovalService({ repository, reads, clock = () =>
             canApprove,
             canReject,
             sodUserIds: sod.get(row.entry.finding.id) ?? [],
+            policyTightened:
+              row.kind === "exception" &&
+              exceedsExpiryCeiling({
+                kind: row.exceptionKind,
+                createdAt: new Date(row.submittedAt),
+                expiresAt: row.expiresAt ? new Date(row.expiresAt) : null,
+                limits,
+              }),
           }),
         ),
         pagination: {

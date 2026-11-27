@@ -1,5 +1,7 @@
 import { AppError, NotFoundError } from "../../../errors/app-error.js";
+import { policyViolation } from "../../policies/lib/db-errors.js";
 import { toWrittenCommentDto } from "../mappers/lifecycle.js";
+import { TEXT_FLOORS, createLimitsSource, tooShort } from "../policies/limits.js";
 import {
   forbidden,
   mapFindingError,
@@ -18,10 +20,16 @@ import {
  * @param {{
  *   repository: ReturnType<typeof import("../repositories/lifecycle.js").createFindingsLifecycleRepository>,
  *   reads: ReturnType<typeof import("./read.js").createFindingsReadService>,
+ *   limits?: ReturnType<typeof createLimitsSource>,
  *   clock?: () => Date,
- * }} deps
+ * }} deps `limits` reads the effective Approval policy (the floor defaults when absent)
  */
-export function createFindingsReviewService({ repository, reads, clock = () => new Date() }) {
+export function createFindingsReviewService({
+  repository,
+  reads,
+  limits: limitsSource = createLimitsSource(null),
+  clock = () => new Date(),
+}) {
   const deps = { repository, clock };
   const detail = (actor, ref) => reads.get(actor, ref);
 
@@ -52,7 +60,19 @@ export function createFindingsReviewService({ repository, reads, clock = () => n
       refuseSecretText({ rationale: body.rationale });
       await runFindingWrite(deps, actor, ref, {
         expectedRev: body.expectedRev,
-        apply: (tx, finding, scope) => {
+        apply: async (tx, finding, scope) => {
+          // the policy's minimum rationale binds at SUBMISSION (design note 6), read through this transaction
+          const limits = await limitsSource.forWorkspace({
+            tenantId: actor.tenantId,
+            workspaceId: ref.workspaceId,
+            client: tx,
+          });
+          if (tooShort(body.rationale, limits.minRationaleChars, TEXT_FLOORS.rationale))
+            throw policyViolation({
+              reason: "policy_text_too_short",
+              limit: limits.minRationaleChars,
+              field: "rationale",
+            });
           if (finding.status !== "new" && finding.status !== "in_review")
             throw stateConflict("transition_not_allowed");
           // a review on a finding with a pending exception is refused (SPEC 6.1)

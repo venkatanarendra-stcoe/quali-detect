@@ -9,6 +9,7 @@ import {
   summaryQuerySchema,
 } from "../schemas/index.js";
 import { readResponses } from "../schemas/read.js";
+import { createLimitsSource } from "../policies/limits.js";
 import { createFindingsReadService } from "../services/read.js";
 
 /**
@@ -26,6 +27,7 @@ export const findingsReadRoutes = (deps) =>
     const { authz } = deps;
     const reads = createFindingsReadService({
       repository: createFindingsReadRepository({ db: deps.db }),
+      limits: createLimitsSource(deps.policies),
     });
     const controller = createFindingsReadController({ reads });
     const tags = [OPENAPI_TAGS.findings];

@@ -19,6 +19,10 @@
  *    IAA-S09): keys and bundles, floors, the effective-policy function and its properties, THE EQUIVALENCE CHECK between the SQL function and the
  *    JS function, the database triggers and guards, the API (permission matrix, isolation, validation, versions, tightening, relaxation requests,
  *    the single-administrator waiver, workspace overrides, clamping, the explainer, flags, events).
+ *  - IAAF (Phase 3 wave 2, Findings enforcement of the Approval policy and the role-combination rule A6, `iaa-f-checks.js`): `IAAF-01..16` (IAA-S08 and
+ *    IAA-S09 completion): the ceilings per kind and per workspace, the minimum lengths, the comment rule, POLICY_TIGHTENED at decision, content rules
+ *    not re-checked, the grandfathered approved exception, the SQL/JS boundary agreement and the trigger backstop, `effectiveLimits`, the
+ *    `policy_tightened` reason, the stamps, tenant isolation and A6 (create, clone, PATCH, existing and built-in roles, flag, explainer).
  * Other parts add add THEIR OWN line here and their own file; a part that is not built counts 0.
  * @type {Readonly<Record<string, number>>}
  */
@@ -30,10 +34,20 @@ export const EXPECTED_IAA_CHECKS = Object.freeze({
   IAA4: 22,
   IAAD: 13,
   IAAP: 22,
+  IAAF: 16,
 });
 
 /** The part names in registration order. */
-export const IAA_PARTS = Object.freeze(["IAA1", "IAA2", "IAA3", "IAAC", "IAA4", "IAAD", "IAAP"]);
+export const IAA_PARTS = Object.freeze([
+  "IAA1",
+  "IAA2",
+  "IAA3",
+  "IAAC",
+  "IAA4",
+  "IAAD",
+  "IAAP",
+  "IAAF",
+]);
 
 /** Sum of the expected counts, added to the base count of the suite. */
 export const IAA_CHECKS_TOTAL = Object.values(EXPECTED_IAA_CHECKS).reduce((a, b) => a + b, 0);

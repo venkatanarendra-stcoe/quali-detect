@@ -16,6 +16,7 @@ import {
 } from "../schemas/index.js";
 import { lifecycleResponses } from "../schemas/lifecycle.js";
 import { readResponses } from "../schemas/read.js";
+import { createLimitsSource } from "../policies/limits.js";
 import { createFindingsReadService } from "../services/read.js";
 import { createFindingsReviewService } from "../services/review.js";
 
@@ -33,8 +34,9 @@ export const findingsReviewRoutes = (deps) =>
   async function register(app) {
     const { authz } = deps;
     const repository = createFindingsLifecycleRepository({ db: deps.db });
-    const reads = createFindingsReadService({ repository: repository.reads });
-    const service = createFindingsReviewService({ repository, reads });
+    const limits = createLimitsSource(deps.policies);
+    const reads = createFindingsReadService({ repository: repository.reads, limits });
+    const service = createFindingsReviewService({ repository, reads, limits });
     const controller = createFindingsReviewController({ service });
     const tags = [OPENAPI_TAGS.reviews];
     const config = { audience: "tenant" };

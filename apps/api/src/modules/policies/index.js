@@ -10,7 +10,12 @@ export { MODULE_NAME };
 export { createPolicyReader } from "./services/reader.js";
 export { createPolicyService } from "./services/index.js";
 export { createPolicyRepository } from "./repositories/index.js";
-export { policyReasonOf, toPolicyViolation } from "./lib/db-errors.js";
+export {
+  policyReasonOf,
+  policyTightened,
+  policyViolation,
+  toPolicyViolation,
+} from "./lib/db-errors.js";
 
 /**
  * Builds the policy service and reader from the application context (`app`): the INTERNAL surface other modules call without HTTP. The

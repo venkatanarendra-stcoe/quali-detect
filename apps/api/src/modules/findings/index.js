@@ -1,3 +1,4 @@
+import { createPoliciesFromApp } from "../policies/index.js";
 import { API_PREFIX, MODULE_NAME } from "./constants/index.js";
 import { findingsRoutes } from "./routes/index.js";
 
@@ -14,6 +15,8 @@ async function findingsPlugin(app) {
       entitlements: app.entitlements,
       config: app.config,
       log: app.log,
+      // the effective Approval policy (Phase 3 wave 2): read through the policies module's internal surface, never over HTTP
+      policies: createPoliciesFromApp(app).reader,
     }),
   );
 }

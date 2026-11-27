@@ -36,6 +36,15 @@ const HISTORY = {
 const FAILURES = {
   revalidation_failed:
     "When it was approved, a safety rule no longer allowed the change, so nothing was changed.",
+  requester_inactive: "The person who asked is no longer an active member, so nothing was changed.",
+  requester_lacks_permission:
+    "The person who asked no longer holds the permission this needs, so nothing was changed.",
+  target_not_found: "The person, group or role it names no longer exists, so nothing was changed.",
+  invalid_operation: "The request is no longer valid, so nothing was changed.",
+  guard_refused:
+    "A safety rule (for example keeping at least one administrator) refused it when it was approved, so nothing was changed.",
+  conflict: "Something it depends on changed in the meantime, so nothing was changed.",
+  operation_tampered: "The request no longer matches what was approved, so nothing was changed.",
 };
 
 function Row({ label, children }) {

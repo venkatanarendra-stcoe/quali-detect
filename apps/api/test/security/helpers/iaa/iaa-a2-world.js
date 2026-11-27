@@ -39,7 +39,10 @@ export const ok = (p, cond, label) => {
 
 const principals = new Map();
 
-export async function startApi(db, iaa) {
+/** The modules of the A2 world; a part with more modules (IAAP: the policies module) passes its own list. */
+const A2_MODULES = [roleAssignmentsModule, groupsModule, rolesModule, adminChangesModule];
+
+export async function startApi(db, iaa, modules = A2_MODULES) {
   configureCursorSigning(["iaa-a2-suite-cursor-secret-1", "iaa-a2-suite-cursor-secret-2"]);
   const pass = (_req, _res, next) => next();
   const authenticate = (req, res, next) => {
@@ -68,8 +71,7 @@ export async function startApi(db, iaa) {
     entitlements: null,
     register: async (routes, { prefix = "/api/v1" } = {}) => routes(kit.registrar(prefix)),
   };
-  for (const module of [roleAssignmentsModule, groupsModule, rolesModule, adminChangesModule])
-    await module.plugin(ctx);
+  for (const module of modules) await module.plugin(ctx);
   const app = express();
   app.set("query parser", "simple");
   app.use(correlation());

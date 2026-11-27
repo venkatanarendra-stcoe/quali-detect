@@ -1104,24 +1104,28 @@ const IAA3_11 = {
 
 const IAA3_12 = {
   id: "IAA3-12",
-  name: "reserved workspace policy keys (SPEC R2, item 5): policy.view and policy.manage stay in the catalogue at workspace scope (the keys of the Phase 3 overrides, still held by the built-in roles) and their descriptions say Reserved and not enforced; no route, service or policy of the API source requires either key (nothing enforces them today)",
+  name: "workspace policy keys (SPEC R2, item 5; changed deliberately by the owner ruling of Phase 3 wave 1): policy.view and policy.manage stay in the catalogue at workspace scope; policy.view is now enforced (the workspace policy read and the explainer, only inside the policies module) and held by every built-in role; policy.manage stays Reserved and required by NO route (workspace overrides are written with the tenant key approval_policy.manage), is held by Admin ONLY (removed from Manager) and its description says who holds it",
   async run() {
     const p = [];
     for (const key of ["policy.view", "policy.manage"]) {
       const entry = PERMISSION_CATALOG.find((x) => x.key === key);
       ok(p, entry?.scope === "workspace", `${key}: missing or not workspace scope`);
-      ok(
-        p,
-        /^Reserved:/.test(entry?.description ?? "") &&
-          /not enforced/.test(entry?.description ?? ""),
-        `${key}: description does not say Reserved and not enforced (${entry?.description})`,
-      );
     }
+    const manageEntry = PERMISSION_CATALOG.find((x) => x.key === "policy.manage");
     ok(
       p,
-      BUILT_IN_ROLES.find((x) => x.key === "admin").permissions.includes("policy.manage") &&
-        BUILT_IN_ROLES.find((x) => x.key === "viewer").permissions.includes("policy.view"),
-      "the built-in role bundles lost a policy key (no behaviour change allowed)",
+      /^Reserved/.test(manageEntry?.description ?? "") &&
+        /Admin role only/.test(manageEntry?.description ?? "") &&
+        /approval_policy\.manage/.test(manageEntry?.description ?? ""),
+      `policy.manage: description does not say Reserved, Admin only and approval_policy.manage (${manageEntry?.description})`,
+    );
+    const holders = (key) =>
+      BUILT_IN_ROLES.filter((x) => x.permissions.includes(key)).map((x) => x.key);
+    same(p, "holders of policy.manage", holders("policy.manage"), ["admin"]);
+    ok(
+      p,
+      BUILT_IN_ROLES.every((x) => x.permissions.includes("policy.view")),
+      "a built-in role lost policy.view",
     );
     const root = join(fileURLToPath(new URL("../../../../src", import.meta.url)));
     const offenders = [];
@@ -1129,15 +1133,25 @@ const IAA3_12 = {
       for (const name of readdirSync(dir)) {
         const path = join(dir, name);
         if (statSync(path).isDirectory()) walk(path);
-        else if (
-          name.endsWith(".js") &&
-          /["'`]policy\.(view|manage)["'`]/.test(readFileSync(path, "utf8"))
-        )
-          offenders.push(path.slice(root.length));
+        else if (name.endsWith(".js")) {
+          const source = readFileSync(path, "utf8");
+          // policy.manage is required by NO route; policy.view only inside the policies module (the explainer and the workspace reads)
+          if (/["'`]policy\.manage["'`]/.test(source)) offenders.push(path.slice(root.length));
+          else if (
+            /["'`]policy\.view["'`]/.test(source) &&
+            !path.slice(root.length).startsWith("/modules/policies/")
+          )
+            offenders.push(path.slice(root.length));
+        }
       }
     };
     walk(root);
-    same(p, "API source files that name a workspace policy key", offenders, []);
+    same(
+      p,
+      "API source files that name policy.manage, or policy.view outside the policies module",
+      offenders,
+      [],
+    );
     return p;
   },
 };

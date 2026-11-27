@@ -10,8 +10,9 @@
 --     packages/shared/src/policy/floors.js; the security suite (IAAP equivalence check) compares both on randomised inputs.
 --   * BEFORE INSERT triggers on finding_exceptions, finding_reviews and finding_approvals refuse a row that breaks the EFFECTIVE limits, with
 --     a stable message prefix (`policy_expiry_too_long:`, `policy_text_too_short:`, `policy_comment_required:`) that the service maps. The
---     static CHECKs of the Findings migration stay as the floors. With no policy rows the function returns the floor defaults, the triggers
---     change nothing and the stamped versions are NULL.
+--     static CHECKs of the Findings migration stay as the floors: a trigger raises ONLY when the effective limit is stricter than the floor,
+--     so a tenant with no policy (or a policy that tightens nothing) gets exactly the errors it always got (the CHECK names). With no policy
+--     rows the function returns the floor defaults, the triggers change nothing and the stamped versions are NULL.
 -- The permission keys `tenant_policy.view` and `approval_policy.manage` need no migration: the catalogue is mirrored by the seed.
 
 -- ---- columns of the Findings tables (additive, nullable) ----------------------------------------------------------------------------
@@ -237,14 +238,14 @@ BEGIN
   SELECT * INTO lim FROM qm_effective_approval_limits(NEW."tenant_id", NEW."workspace_id");
   IF NEW."kind" = 'accept_risk' THEN max_days := lim.accept_risk_max_days; floor_days := 180;
   ELSE max_days := lim.suppress_max_days; floor_days := 365; END IF;
-  IF NEW."expires_at" IS NULL THEN
-    IF max_days < floor_days THEN
+  IF max_days < floor_days THEN
+    IF NEW."expires_at" IS NULL THEN
       RAISE EXCEPTION 'policy_expiry_too_long: an expiry within % days is required', max_days USING ERRCODE = 'restrict_violation';
+    ELSIF NEW."expires_at" > NEW."created_at" + make_interval(days => max_days) THEN
+      RAISE EXCEPTION 'policy_expiry_too_long: the expiry may be at most % days away', max_days USING ERRCODE = 'restrict_violation';
     END IF;
-  ELSIF NEW."expires_at" > NEW."created_at" + make_interval(days => max_days) THEN
-    RAISE EXCEPTION 'policy_expiry_too_long: the expiry may be at most % days away', max_days USING ERRCODE = 'restrict_violation';
   END IF;
-  IF char_length(NEW."justification") < lim.min_justification_chars THEN
+  IF lim.min_justification_chars > 20 AND char_length(NEW."justification") < lim.min_justification_chars THEN
     RAISE EXCEPTION 'policy_text_too_short: the justification needs at least % characters', lim.min_justification_chars USING ERRCODE = 'restrict_violation';
   END IF;
   NEW."policy_version" := lim.tenant_policy_version;
@@ -261,7 +262,7 @@ DECLARE
   lim record;
 BEGIN
   SELECT * INTO lim FROM qm_effective_approval_limits(NEW."tenant_id", NEW."workspace_id");
-  IF char_length(NEW."rationale") < lim.min_rationale_chars THEN
+  IF lim.min_rationale_chars > 10 AND char_length(NEW."rationale") < lim.min_rationale_chars THEN
     RAISE EXCEPTION 'policy_text_too_short: the rationale needs at least % characters', lim.min_rationale_chars USING ERRCODE = 'restrict_violation';
   END IF;
   RETURN NEW;

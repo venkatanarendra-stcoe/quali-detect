@@ -43,12 +43,12 @@ const approve = async (api, s, who, id) => {
 
 const IAA2_01 = {
   id: "IAA2-01",
-  name: "The catalogue grew by exactly one key, admin_change.approve (86 keys: 17 tenant, 40 workspace, 29 platform): it is tenant scope, only the Admin bundle (now 55 keys) holds it, the other six bundles are unchanged (33, 25, 14, 21, 11, 7), the closed exemption list is exactly approval.approve and approval.reject, and every privileged key exists in the catalogue",
+  name: "The catalogue grew by exactly one key, admin_change.approve (86 keys then; 88 keys since the Approval policy of Phase 3 wave 1 added tenant_policy.view and approval_policy.manage: 19 tenant, 40 workspace, 29 platform): it is tenant scope, only the Admin bundle (now 57 keys) holds it, the other six bundles are unchanged in size (33, 25, 14, 21, 11, 7: Manager swapped policy.manage for tenant_policy.view), the closed exemption list is exactly approval.approve and approval.reject, and every privileged key exists in the catalogue",
   async run() {
     const p = [];
-    same(p, "catalogue size", PERMISSION_CATALOG.length, 86);
+    same(p, "catalogue size", PERMISSION_CATALOG.length, 88);
     const count = (scope) => PERMISSION_CATALOG.filter((k) => k.scope === scope).length;
-    same(p, "scopes", [count("tenant"), count("workspace"), count("platform")], [17, 40, 29]);
+    same(p, "scopes", [count("tenant"), count("workspace"), count("platform")], [19, 40, 29]);
     same(
       p,
       "the new key's scope",
@@ -57,7 +57,7 @@ const IAA2_01 = {
     );
     const sizes = Object.fromEntries(BUILT_IN_ROLES.map((r) => [r.key, r.permissions.length]));
     same(p, "bundle sizes", sizes, {
-      admin: 55,
+      admin: 57,
       manager: 33,
       lead: 25,
       security_analyst: 14,

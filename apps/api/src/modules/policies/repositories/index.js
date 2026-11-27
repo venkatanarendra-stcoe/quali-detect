@@ -177,9 +177,8 @@ export function createPolicyRepository({ db }) {
       return Boolean(row);
     },
     /** Serializes the once-per-version clamp audit of one scope inside a transaction. */
-    async lockClampAudit({ tenantId, key }, client) {
-      await client.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${`policy-clamp:${tenantId}:${key}`}))`;
-    },
+    lockClampAudit: ({ tenantId, key }, client) =>
+      client.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`policy-clamp:${tenantId}:${key}`}))`,
     transaction: (fn) => db.$transaction(fn),
   });
 }

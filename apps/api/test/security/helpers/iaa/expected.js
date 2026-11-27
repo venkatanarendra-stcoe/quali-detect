@@ -15,6 +15,10 @@
  *    versions, immutable revisions, name rules, built-in immutability, delete in use, reassign-and-delete, impact preview, audit, DTOs, events, flag.
  *  - IAAD (Phase 3 fixes, `iaa-d-checks.js`): `IAAD-01..13`, the users DTO access summary (`tenantRoles`, `groupCount`, `holdsPrivilegedAccess`) and the
  *    read-only reassign-and-delete preview `POST /roles/{id}/reassign-preview`.
+ *  - IAAP (Phase 3 wave 1, the Approval and segregation-of-duties policy, `iaa-p-checks.js` and `iaa-p-api-checks.js`): `IAAP-01..NN` (IAA-S08 and
+ *    IAA-S09): keys and bundles, floors, the effective-policy function and its properties, THE EQUIVALENCE CHECK between the SQL function and the
+ *    JS function, the database triggers and guards, the API (permission matrix, isolation, validation, versions, tightening, relaxation requests,
+ *    the single-administrator waiver, workspace overrides, clamping, the explainer, flags, events).
  * Other parts add add THEIR OWN line here and their own file; a part that is not built counts 0.
  * @type {Readonly<Record<string, number>>}
  */
@@ -25,10 +29,11 @@ export const EXPECTED_IAA_CHECKS = Object.freeze({
   IAAC: 10,
   IAA4: 22,
   IAAD: 13,
+  IAAP: 22,
 });
 
 /** The part names in registration order. */
-export const IAA_PARTS = Object.freeze(["IAA1", "IAA2", "IAA3", "IAAC", "IAA4", "IAAD"]);
+export const IAA_PARTS = Object.freeze(["IAA1", "IAA2", "IAA3", "IAAC", "IAA4", "IAAD", "IAAP"]);
 
 /** Sum of the expected counts, added to the base count of the suite. */
 export const IAA_CHECKS_TOTAL = Object.values(EXPECTED_IAA_CHECKS).reduce((a, b) => a + b, 0);

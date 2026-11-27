@@ -36,7 +36,7 @@ const queryWorkspaceScope = Object.freeze({
  * Approval policy routes (SPEC 9.3, Phase 3 wave 1). Tenant audience, the tenant from the session only. While `IAA_POLICY_APPROVAL_ENABLED`
  * (with `IAA_ENABLED`) is off every route answers the identical 404 of an unknown route, before any permission is looked at; the workspace
  * override routes also need `IAA_WORKSPACE_OVERRIDES_ENABLED`. Keys: reads `tenant_policy.view` (tenant) or the workspace `policy.view`;
- * writes and the dry run `approval_policy.manage` (tenant key, also for a workspace override: the workspace key `policy.manage` is not
+ * writes and the dry run `approval_policy.manage` (tenant key, also for a workspace override: the workspace key policy.manage is not
  * used by any route).
  * @param {{ controller: ReturnType<typeof import("../controllers/index.js").createPolicyController>, authz: any, config: any }} deps
  * @returns {import("../../../lib/route-kit.js").RouteRegistrarFn}

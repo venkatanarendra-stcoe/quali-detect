@@ -39,7 +39,7 @@
       }
     }
   },
-  "operationCount": 181,
+  "operationCount": 182,
   "operations": [
     {
       "method": "GET",
@@ -9644,7 +9644,7 @@
       },
       "response": {
         "envelope": "paginated",
-        "dataShape": "[{ userId, email, name, status, joinedAt, invitedAt, lastLoginAt, passwordState }]",
+        "dataShape": "[{ userId, email, name, status, joinedAt, invitedAt, lastLoginAt, passwordState, invitation }]",
         "metaKeys": [
           "correlationId",
           "pagination"
@@ -9725,7 +9725,7 @@
       },
       "response": {
         "envelope": "success",
-        "dataShape": "{ userId, email, name, status, joinedAt, invitedAt, lastLoginAt, passwordState }",
+        "dataShape": "{ userId, email, name, status, joinedAt, invitedAt, lastLoginAt, passwordState, invitation }",
         "metaKeys": [
           "correlationId"
         ]
@@ -9868,7 +9868,7 @@
       },
       "response": {
         "envelope": "success",
-        "dataShape": "{ userId, email, name, status, joinedAt, invitedAt, lastLoginAt, passwordState }",
+        "dataShape": "{ userId, email, name, status, joinedAt, invitedAt, lastLoginAt, passwordState, invitation }",
         "metaKeys": [
           "correlationId"
         ]
@@ -9948,7 +9948,7 @@
       },
       "response": {
         "envelope": "success",
-        "dataShape": "{ userId, email, name, status, joinedAt, invitedAt, lastLoginAt, passwordState }",
+        "dataShape": "{ userId, email, name, status, joinedAt, invitedAt, lastLoginAt, passwordState, invitation }",
         "metaKeys": [
           "correlationId"
         ]
@@ -10107,6 +10107,88 @@
         ]
       },
       "summary": "End the pending setup link of a member (the membership is unchanged)"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/users/{userId}/sessions/revoke",
+      "module": "users",
+      "audience": "tenant",
+      "permission": null,
+      "permissionScope": null,
+      "successStatus": 200,
+      "documentedErrorStatuses": [
+        400,
+        401,
+        403,
+        404,
+        409,
+        429
+      ],
+      "errorCodes": {
+        "transport": [
+          {
+            "code": "INTERNAL_ERROR",
+            "status": 500
+          },
+          {
+            "code": "RESOURCE_NOT_FOUND",
+            "status": 404
+          },
+          {
+            "code": "TENANT_CONTEXT_REQUIRED",
+            "status": 403
+          },
+          {
+            "code": "TENANT_SUSPENDED",
+            "status": 403
+          },
+          {
+            "code": "UNAUTHENTICATED",
+            "status": 401
+          },
+          {
+            "code": "VALIDATION_FAILED",
+            "status": 400
+          }
+        ],
+        "domain": [
+          {
+            "code": "CONFLICT",
+            "status": 409
+          },
+          {
+            "code": "ENTITLEMENT_REQUIRED",
+            "status": 403
+          },
+          {
+            "code": "FORBIDDEN",
+            "status": 403
+          },
+          {
+            "code": "LAST_TENANT_ADMIN",
+            "status": 409
+          },
+          {
+            "code": "QUOTA_EXCEEDED",
+            "status": 403
+          }
+        ]
+      },
+      "request": {
+        "params": [
+          "userId"
+        ],
+        "query": [],
+        "body": "{  }"
+      },
+      "response": {
+        "envelope": "success",
+        "dataShape": "{ revoked }",
+        "metaKeys": [
+          "correlationId"
+        ]
+      },
+      "summary": "End the member's sessions and sockets in THIS organization only (never their sessions elsewhere); idempotent, returns the count"
     },
     {
       "method": "POST",

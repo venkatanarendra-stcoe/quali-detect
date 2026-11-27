@@ -1144,6 +1144,7 @@ const IAA3_12 = {
 
 const DTO_KEYS = [
   "email",
+  "invitation", // Phase 1 part C (AS_BUILT_P1C.md): this tenant's setup-link state `{ status, expiresAt }`, never the token
   "invitedAt",
   "joinedAt",
   "lastLoginAt",
@@ -1336,3 +1337,20 @@ export const IAA3_CHECKS = [
   IAA3_14,
   IAA3_15,
 ];
+
+/** Fixtures shared with the Phase 1 part C checks (iaa-c-checks.js), which build on the same in-process style. */
+export const IAA3_SHARED = {
+  config,
+  openSocket,
+  until,
+  issue,
+  live,
+  member,
+  actorOf,
+  sfx,
+  silent,
+  sleep,
+  ok,
+  same,
+  j,
+};

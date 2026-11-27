@@ -18,10 +18,11 @@ export const EXPECTED_IAA_CHECKS = Object.freeze({
   IAA1: 30,
   IAA2: 18,
   IAA3: 15,
+  IAAC: 10,
 });
 
 /** The part names in registration order. */
-export const IAA_PARTS = Object.freeze(["IAA1", "IAA2", "IAA3"]);
+export const IAA_PARTS = Object.freeze(["IAA1", "IAA2", "IAA3", "IAAC"]);
 
 /** Sum of the expected counts, added to the base count of the suite. */
 export const IAA_CHECKS_TOTAL = Object.values(EXPECTED_IAA_CHECKS).reduce((a, b) => a + b, 0);

@@ -31,6 +31,31 @@ class InvalidLink extends Error {}
 const invalidLink = () => new AppError(ERROR_CODES.INVITATION_INVALID, INVITATION_INVALID_MESSAGE);
 
 /**
+ * The hook that ends every PENDING setup link (invitation or set-password) of one member IN ONE TENANT inside the caller's transaction:
+ * `status = revoked`, `revoked_at` set, and an `identity.credential_setup.revoked` event (reason `membership_ended`) when any row changed.
+ * A token of another tenant for the same person is never touched (`WHERE tenant_id AND user_id`). Used by the credential service and by
+ * the users module (suspend and remove), so there is exactly one implementation.
+ * @param {{ repository: { revokePending: Function }, outbox: any, clock?: () => Date }} deps
+ */
+export function createMembershipEndRevoker({ repository, outbox, clock = () => new Date() }) {
+  return async function revokeForMembershipEnd(tx, { tenantId, userId, actorUserId, requestId }) {
+    const count = await repository.revokePending({ tenantId, userId, at: clock() }, tx);
+    if (count > 0)
+      await enqueueCredentialEvent({
+        outbox,
+        tx,
+        type: CREDENTIAL_EVENT_TYPES.REVOKED,
+        tenantId,
+        actorUserId,
+        userId,
+        correlationId: requestId,
+        payload: { reason: "membership_ended" },
+      });
+    return count;
+  };
+}
+
+/**
  * Credential setup (docs/modules/identity-access-admin/SPEC.md 7.1, D6): issuing (resend), revoking and redeeming the one-time link
  * with which an invited person sets their first password. HTTP-free.
  *
@@ -92,6 +117,8 @@ export function createCredentialSetupService({
         },
       );
   }
+
+  const revokeForMembershipEnd = createMembershipEndRevoker({ repository, outbox, clock });
 
   return Object.freeze({
     /**
@@ -245,24 +272,10 @@ export function createCredentialSetupService({
 
     /**
      * Revokes the pending links of a member whose membership ends or is suspended, INSIDE the caller's transaction (the hook the users
-     * service calls from `remove` and `setStatus`).
+     * service calls from `remove` and `setStatus`; the same function, see `createMembershipEndRevoker`).
      * @param {any} tx @param {{ tenantId: string, userId: string, actorUserId: string, requestId?: string }} input
      */
-    async revokeForMembershipEnd(tx, { tenantId, userId, actorUserId, requestId }) {
-      const count = await repository.revokePending({ tenantId, userId, at: clock() }, tx);
-      if (count > 0)
-        await enqueueCredentialEvent({
-          outbox,
-          tx,
-          type: CREDENTIAL_EVENT_TYPES.REVOKED,
-          tenantId,
-          actorUserId,
-          userId,
-          correlationId: requestId,
-          payload: { reason: "membership_ended" },
-        });
-      return count;
-    },
+    revokeForMembershipEnd,
 
     /**
      * Public: redeems a link and sets the first password. UNAUTHENTICATED by session, authorised by the token alone.

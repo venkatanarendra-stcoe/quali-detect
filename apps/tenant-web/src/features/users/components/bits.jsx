@@ -43,6 +43,18 @@ export function PrivilegedMark() {
   );
 }
 
+/**
+ * "Invite pending" / "Invite expired" from the real DTO field `invitation.status` (this organization's setup link of an invited member).
+ * Nothing is drawn for any other state.
+ * @param {{ user: { invitation?: { status?: string } } }} props
+ */
+export function InviteBadge({ user }) {
+  const status = user.invitation?.status;
+  if (status === "pending") return <Badge variant="neutral">Invite pending</Badge>;
+  if (status === "expired") return <Badge variant="warning">Invite expired</Badge>;
+  return null;
+}
+
 const PASSWORD = {
   set: "Set",
   pending: "Pending link",

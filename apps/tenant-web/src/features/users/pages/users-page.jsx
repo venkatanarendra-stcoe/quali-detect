@@ -18,7 +18,14 @@ import { useGroupsList } from "@/features/groups/hooks/use-groups.js";
 import { useDebouncedValue } from "@/hooks/use-debounced-value.js";
 import { useListParams, usePageList } from "@/hooks/use-page-list.js";
 import { AccessSummaryStrip } from "../components/access-summary-strip.jsx";
-import { PasswordState, PersonCell, PrivilegedMark, RoleChips, When } from "../components/bits.jsx";
+import {
+  InviteBadge,
+  PasswordState,
+  PersonCell,
+  PrivilegedMark,
+  RoleChips,
+  When,
+} from "../components/bits.jsx";
 import { InviteUserDialog } from "../components/invite-user-dialog.jsx";
 import { UserActions } from "../components/user-actions.jsx";
 import { UsersGroupsTabs } from "../components/users-groups-tabs.jsx";
@@ -103,7 +110,12 @@ export function UsersPage() {
         id: "status",
         header: "Status",
         sortDescFirst: false,
-        cell: ({ row: { original: u } }) => <StatusChip status={u.status} />,
+        cell: ({ row: { original: u } }) => (
+          <span className="flex flex-wrap items-center gap-1.5">
+            <StatusChip status={u.status} />
+            <InviteBadge user={u} />
+          </span>
+        ),
       },
       {
         id: "roles",

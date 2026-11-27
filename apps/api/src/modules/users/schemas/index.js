@@ -34,11 +34,23 @@ const userDto = z.object({
   joinedAt: z.string().nullable(),
   invitedAt: z.string(),
   lastLoginAt: z.string().nullable(),
-  /** Credential state of the account in this tenant's view: `none` (no password; for an invited member always `none` until the setup-token state of the credential tables is wired), `pending` (a setup link is outstanding), `set`. */
+  /** Credential state in this tenant's view: `pending` (an unexpired setup link of THIS tenant is outstanding), `set` (the account has a password; never reported for an invited member), `none`. */
   passwordState: z.enum(["none", "pending", "set"]),
+  /** Setup link of an invited member, from this tenant's token row only (never the token, hash or link): `none` for every other status. */
+  invitation: z
+    .object({
+      status: z.enum(["pending", "expired", "revoked", "none"]),
+      expiresAt: z.string().nullable(),
+    })
+    .strict(),
 });
 export const userResponseSchema = createSuccessSchema(userDto);
 export const userListResponseSchema = createPaginatedSchema(userDto);
+/** No body is expected; one that names a tenant (or anything else) is refused, the tenant comes from the session only. */
+export const emptyBodySchema = z.object({}).strict().optional();
+export const sessionsRevokedResponseSchema = createSuccessSchema(
+  z.object({ revoked: z.number().int().min(0) }),
+);
 export const removedResponseSchema = createSuccessSchema(z.object({ removed: z.literal(true) }));
 export const effectivePermissionsResponseSchema = createSuccessSchema(
   z.object({

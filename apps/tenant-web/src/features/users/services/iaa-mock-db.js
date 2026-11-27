@@ -309,8 +309,18 @@ export function toUserDto(u) {
     joinedAt: u.joinedAt,
     invitedAt: u.invitedAt,
     lastLoginAt: u.lastLoginAt,
-    passwordState: u.password,
-    invitation: u.invitation,
+    // the real DTO (AS_BUILT_P1C.md): this tenant's setup-link state of an invited member only, never the token; an invited member
+    // reads `pending` or `none` from the link alone
+    passwordState:
+      u.status === "invited"
+        ? u.invitation?.status === "pending"
+          ? "pending"
+          : "none"
+        : u.password,
+    invitation:
+      u.status === "invited" && u.invitation
+        ? { status: u.invitation.status, expiresAt: u.invitation.expiresAt }
+        : { status: "none", expiresAt: null },
     tenantRoles: unique.map((r) => ({ id: r.id, name: r.name })),
     groupCount: groupsOf(u.userId).length,
     holdsPrivilegedAccess: holdsPrivileged(u.userId),
@@ -399,12 +409,19 @@ export function setStatus(userId, status) {
   if (!u) fail(404, "RESOURCE_NOT_FOUND", "Not found.");
   if (status === "suspended") guardUserChange(userId);
   u.status = status;
+  if (status === "suspended") endAccess(userId);
   return toUserDto(u);
+}
+/** Suspend and remove end the person's sessions of THIS organization at once (the real API does it in the same transaction). */
+function endAccess(userId) {
+  sessionCounts.set(userId, 0);
+  for (const [token, id] of tokens) if (id === userId) tokens.delete(token);
 }
 export function removeUser(userId) {
   const u = users.get(userId);
   if (!u) fail(404, "RESOURCE_NOT_FOUND", "Not found.");
   guardUserChange(userId);
+  endAccess(userId);
   users.delete(userId);
   assignments = assignments.filter((a) => !(a.subjectType === "user" && a.subjectId === userId));
   for (const g of groups) g.memberIds = g.memberIds.filter((id) => id !== userId);
@@ -860,6 +877,6 @@ export function redeem({ token, password }) {
   u.status = "active";
   u.joinedAt = iso(0);
   u.name = u.name ?? u.email.split("@")[0];
-  u.invitation = { status: "accepted", expiresAt: u.invitation?.expiresAt ?? null };
+  u.invitation = null;
   return { ok: true };
 }

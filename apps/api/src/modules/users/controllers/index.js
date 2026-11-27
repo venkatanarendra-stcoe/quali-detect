@@ -17,6 +17,8 @@ export function createUserController({ service }) {
       ),
     remove: async (request, reply) =>
       reply.success(await service.remove(actorFrom(request), request.params.userId)),
+    revokeSessions: async (request, reply) =>
+      reply.success(await service.revokeSessions(actorFrom(request), request.params.userId)),
     effectivePermissions: async (request, reply) =>
       reply.success(
         await service.explainPermissions(

@@ -13,8 +13,10 @@ import { userPolicy } from "../policies/index.js";
  * before any access exists, which also keeps invitations from revealing whether an email already has an account.
  * Suspending or removing a member ends THAT PERSON'S sessions whose active tenant is this tenant (never their sessions elsewhere) and
  * their sockets joined to this tenant; `sessions` is the tenant session service (optional in tests).
+ * ONE function ends a person's access in this tenant (`revokeTenantAccess`): their sessions of THIS tenant and, on suspend/remove, every
+ * pending credential setup link of this tenant, inside the caller's transaction; the on-demand route `revokeSessions` uses it too.
  * `events` writes the identity.* outbox rows and `refusals` audits last-administrator refusals (both gated by IAA_ENABLED).
- * @param {{ repository: ReturnType<typeof import("../repositories/index.js").createUserRepository>, authz: any, audit: any, entitlements: any, sessions?: any, events?: ReturnType<typeof import("../../../authz/identity-events.js").createIdentityEvents>, refusals?: ReturnType<typeof import("../../../authz/refusal-audit.js").createRefusalAudit> }} deps
+ * @param {{ repository: ReturnType<typeof import("../repositories/index.js").createUserRepository>, authz: any, audit: any, entitlements: any, sessions?: any, credentialTokens?: (tx: any, input: { tenantId: string, userId: string, actorUserId: string, requestId?: string }) => Promise<number>, events?: ReturnType<typeof import("../../../authz/identity-events.js").createIdentityEvents>, refusals?: ReturnType<typeof import("../../../authz/refusal-audit.js").createRefusalAudit> }} deps
  */
 export function createUserService({
   repository,
@@ -22,6 +24,7 @@ export function createUserService({
   audit,
   entitlements,
   sessions,
+  credentialTokens,
   events = noIdentityEvents,
   refusals = noRefusalAudit,
 }) {
@@ -35,6 +38,32 @@ export function createUserService({
     ipAddress: actor.ip,
     ...extra,
   });
+  /**
+   * THE tenant-scoped revocation (SPEC IAA-008): ends the person's sessions whose active tenant is `actor.tenantId` (never the sessions
+   * of another tenant) inside `tx` and, for a suspension or removal, every pending setup link of this tenant, then audits
+   * `user.sessions_revoked` (count and reason only). The socket signal is sent by the caller AFTER the commit (`signalTenantRevoked`).
+   * @param {any} tx @param {any} actor @param {string} userId @param {"admin_action" | "suspended" | "removed"} reason
+   * @returns {Promise<number>} sessions ended
+   */
+  async function revokeTenantAccess(tx, actor, userId, reason) {
+    const result = await sessions?.revokeByUserAndTenant(userId, actor.tenantId, { client: tx });
+    const revoked = result?.count ?? 0;
+    let links = 0;
+    if (reason !== "admin_action" && credentialTokens)
+      links = await credentialTokens(tx, {
+        tenantId: actor.tenantId,
+        userId,
+        actorUserId: actor.userId,
+        requestId: actor.requestId,
+      });
+    await audit.tenant.record(
+      entry(actor, AUDIT_ACTIONS.USER_SESSIONS_REVOKED, userId, {
+        metadata: { count: revoked, reason, ...(reason === "admin_action" ? {} : { links }) },
+      }),
+      { tx },
+    );
+    return revoked;
+  }
   async function requireMembership(actor, userId, client) {
     const membership = await repository.findMembership(
       { tenantId: actor.tenantId, userId },
@@ -114,8 +143,7 @@ export function createUserService({
             ),
             { tx },
           );
-          if (status === "suspended")
-            await sessions?.revokeByUserAndTenant(userId, actor.tenantId, { client: tx });
+          if (status === "suspended") await revokeTenantAccess(tx, actor, userId, "suspended");
           await events.emit(tx, actor, {
             type:
               status === "suspended"
@@ -137,8 +165,8 @@ export function createUserService({
       const result = await refusals.guard(actor, base, () =>
         authz.transactionKeepingAdministrator(actor.tenantId, async (tx) => {
           const current = await requireMembership(actor, userId, tx);
-          // End the sessions of THIS tenant first (the repository detaches whatever is left), then everything the membership granted.
-          await sessions?.revokeByUserAndTenant(userId, actor.tenantId, { client: tx });
+          // End the sessions and pending setup links of THIS tenant first (the repository detaches whatever is left), then everything the membership granted.
+          await revokeTenantAccess(tx, actor, userId, "removed");
           await repository.removeMembership({ tenantId: actor.tenantId, userId }, tx);
           await audit.tenant.record(
             entry(actor, AUDIT_ACTIONS.USER_REMOVED, userId, {
@@ -156,6 +184,20 @@ export function createUserService({
       );
       sessions?.signalTenantRevoked(userId, actor.tenantId);
       return result;
+    },
+    /**
+     * On-demand administrator action: ends the person's sessions whose active tenant is THIS tenant (404 for a non-member, also one of
+     * another tenant). Allowed on oneself (tenant-scoped; the caller's own session of this tenant ends with the rest and the count says so).
+     * Idempotent: a second call ends nothing. Pending setup links are NOT touched (this is not a membership change).
+     * @param {any} actor @param {string} userId @returns {Promise<{ revoked: number }>}
+     */
+    async revokeSessions(actor, userId) {
+      const revoked = await authz.transaction(async (tx) => {
+        await requireMembership(actor, userId, tx);
+        return revokeTenantAccess(tx, actor, userId, "admin_action");
+      });
+      sessions?.signalTenantRevoked(userId, actor.tenantId);
+      return { revoked };
     },
     /** Explainable resolution (docs/AUTHORIZATION.md §8): effective permissions and the assignments behind them. */
     async explainPermissions(actor, tenant, userId, workspaceId) {

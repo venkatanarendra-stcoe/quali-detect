@@ -120,6 +120,9 @@ export const useRevokeInvitation = () =>
 export const useSetUserStatus = () =>
   useUserMutation(({ userId, status }) => usersService.setStatus(userId, status));
 export const useRemoveUser = () => useUserMutation((userId) => usersService.remove(userId));
+/** `POST /users/{id}/sessions/revoke`: the result is `{ revoked }`, the number of sessions ended in this organization. */
+export const useRevokeUserSessions = () =>
+  useUserMutation((userId) => usersService.revokeSessions(userId));
 export const useCreateAssignment = () =>
   useUserMutation((body) => usersService.createAssignment(body));
 export const useRevokeAssignment = () =>

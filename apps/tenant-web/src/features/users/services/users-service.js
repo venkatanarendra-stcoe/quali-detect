@@ -45,6 +45,8 @@ export const usersApi = {
   /** @param {string} userId @param {"active" | "suspended"} status */
   setStatus: (userId, status) => api.patch(`/users/${userId}`, { status }),
   remove: (userId) => api.delete(`/users/${userId}`),
+  /** Ends the person's sessions and sockets in THIS organization only (`user.manage`). @returns {Promise<{ revoked: number }>} */
+  revokeSessions: (userId) => api.post(`/users/${userId}/sessions/revoke`),
   effectivePermissions: (userId, { signal } = {}) =>
     api.get(`/users/${userId}/effective-permissions`, { signal }),
   summary: async ({ signal } = {}) => toAccessSummary(await api.get("/access/summary", { signal })),
@@ -68,6 +70,7 @@ const mockApi = {
   revokeInvitation: async (id) => (await db.gate(), db.revokeInvitation(id)),
   setStatus: async (id, status) => (await db.gate(), db.setStatus(id, status)),
   remove: async (id) => (await db.gate(), db.removeUser(id)),
+  revokeSessions: async (id) => (await db.gate(), db.revokeSessions(id)),
   effectivePermissions: async (id) => (await db.gate(), db.effectivePermissions(id)),
   summary: async () => (await db.gate({ newEndpoint: true }), db.accessSummary()),
   roles: async () => (await db.gate(), db.page(db.listRoles(), { pageSize: 100 })),

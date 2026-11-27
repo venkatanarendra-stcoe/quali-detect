@@ -100,11 +100,11 @@ export function UserActions({ user, onRemoved, label }) {
           {invited ? (
             <>
               <Item reason={base} onSelect={doResend}>
-                Resend invitation
+                Resend link
               </Item>
-              {user.invitation?.status === "pending" ? (
+              {user.invitation?.status === "pending" || user.invitation?.status === "expired" ? (
                 <Item reason={base} onSelect={() => setDialog("revoke-invite")}>
-                  Revoke invitation
+                  Revoke link
                 </Item>
               ) : null}
               <DropdownMenuSeparator />
@@ -130,7 +130,7 @@ export function UserActions({ user, onRemoved, label }) {
         open={dialog === "suspend"}
         onOpenChange={(open) => !open && closeDialog()}
         title={`Suspend ${name}?`}
-        description="They cannot use this organization until they are reactivated. Their access is checked on their next request. Their sessions in other organizations are not affected."
+        description="They cannot use this organization until they are reactivated. Their sessions in this organization end now and any pending setup link stops working; reactivating does not bring a link back. Their sessions in other organizations are not affected."
         confirmLabel="Suspend"
         destructive
         pending={setStatus.isPending}
@@ -154,7 +154,7 @@ export function UserActions({ user, onRemoved, label }) {
         open={dialog === "remove"}
         onOpenChange={(open) => !open && closeDialog()}
         title={`Remove ${name}?`}
-        description="They lose all access to this organization and any pending invitation link stops working. Their account in other organizations is not affected."
+        description="They lose all access to this organization, their sessions in it end now and any pending setup link stops working. Their account in other organizations is not affected."
         confirmLabel="Remove"
         confirmText={user.email}
         destructive
@@ -174,9 +174,9 @@ export function UserActions({ user, onRemoved, label }) {
       <ConfirmDialog
         open={dialog === "revoke-invite"}
         onOpenChange={(open) => !open && closeDialog()}
-        title="Revoke this invitation?"
-        description={`The link sent to ${user.email} stops working. You can invite them again later.`}
-        confirmLabel="Revoke invitation"
+        title="Revoke this link?"
+        description={`The setup link of ${user.email} stops working. The invitation stays; use Resend link to issue a new one.`}
+        confirmLabel="Revoke link"
         destructive
         pending={revokeInvite.isPending}
         errorText={revokeInvite.error ? describeRefusal(revokeInvite.error) : undefined}
@@ -184,7 +184,7 @@ export function UserActions({ user, onRemoved, label }) {
         onConfirm={() =>
           revokeInvite.mutate(user.userId, {
             onSuccess: () => {
-              toast.success("Invitation revoked");
+              toast.success("Link revoked");
               closeDialog();
             },
           })

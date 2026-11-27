@@ -1,4 +1,5 @@
 import { toPrismaPaging } from "../../../lib/query.js";
+import { loadInvitationStates, withInvitation } from "./credential-state.js";
 
 const SORT = {
   name: (d) => ({ user: { name: d } }),
@@ -77,12 +78,24 @@ export function createUserRepository({ db }) {
         }),
         db.tenantMembership.count({ where }),
       ]);
-      return { items: items.map(withCredentialState), totalItems };
+      // ONE extra query for the whole page (no N+1): the setup-link state of every listed member of THIS tenant
+      const states = await loadInvitationStates(
+        db,
+        tenantId,
+        items.map((m) => m.userId),
+      );
+      return { items: withInvitation(items.map(withCredentialState), states), totalItems };
     },
-    findMembership: async ({ tenantId, userId }, client = db) =>
-      withCredentialState(
+    findMembership: async ({ tenantId, userId }, client = db) => {
+      const membership = withCredentialState(
         await client.tenantMembership.findFirst({ where: { tenantId, userId }, include }),
-      ),
+      );
+      if (!membership) return membership;
+      return withInvitation(
+        [membership],
+        await loadInvitationStates(client, tenantId, [userId]),
+      )[0];
+    },
     /** Memberships that occupy a seat: invited, active and suspended. */
     countSeats: ({ tenantId }, client = db) =>
       client.tenantMembership.count({
@@ -98,7 +111,7 @@ export function createUserRepository({ db }) {
         update: {},
       }),
     async invite({ tenantId, userId, invitedByUserId }, client = db) {
-      return withCredentialState(
+      const membership = withCredentialState(
         await client.tenantMembership.upsert({
           where: { tenantId_userId: { tenantId, userId } },
           create: { tenantId, userId, status: "invited", invitedByUserId },
@@ -106,6 +119,10 @@ export function createUserRepository({ db }) {
           include,
         }),
       );
+      return withInvitation(
+        [membership],
+        await loadInvitationStates(client, tenantId, [userId]),
+      )[0];
     },
     /** Moves a membership between statuses only from the allowed current ones. @returns {Promise<number>} rows changed */
     async transition({ tenantId, userId, from, to }, client = db) {

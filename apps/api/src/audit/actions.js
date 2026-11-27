@@ -47,6 +47,8 @@ export const AUDIT_ACTIONS = Object.freeze({
   USER_INVITATION_RESENT: "user.invitation_resent",
   USER_INVITATION_REVOKED: "user.invitation_revoked",
   USER_PASSWORD_SET: "user.password_set",
+  // Phase 1 part C: one person's sessions of THIS tenant ended (admin action, suspension, removal). Metadata: count and reason only.
+  USER_SESSIONS_REVOKED: "user.sessions_revoked",
   // A refused acceptance of an invitation (the account is bound to another tenant's credential setup, or the email changed).
   USER_INVITATION_ACCEPT_DENIED: "user.invitation_accept_denied",
   GROUP_CREATED: "group.created",

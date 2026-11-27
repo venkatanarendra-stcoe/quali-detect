@@ -8,7 +8,7 @@ import { LoadingState } from "@/components/states/loading-state.jsx";
 import { Button } from "@/components/ui/button.jsx";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs.jsx";
 import { useCan } from "@/features/authorization/hooks/use-permissions.js";
-import { PrivilegedMark } from "../components/bits.jsx";
+import { InviteBadge, PrivilegedMark } from "../components/bits.jsx";
 import {
   AccessTab,
   EffectiveTab,
@@ -45,6 +45,7 @@ export function UserDetailPage() {
         <span className="flex flex-wrap items-center gap-2">
           <span className="min-w-0 break-words">{name}</span>
           <StatusChip status={user.status} />
+          <InviteBadge user={user} />
           {user.holdsPrivilegedAccess ? <PrivilegedMark /> : null}
         </span>
       }

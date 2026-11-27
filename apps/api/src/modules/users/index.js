@@ -1,4 +1,6 @@
 import { createIaaKit } from "../../authz/iaa-kit.js";
+import { createIdentityAdminRepository } from "../identity-admin/repositories/index.js";
+import { createMembershipEndRevoker } from "../identity-admin/services/credential-setup.js";
 import { API_PREFIX, MODULE_NAME } from "./constants/index.js";
 import { createUserController } from "./controllers/index.js";
 import { createUserRepository } from "./repositories/index.js";
@@ -14,16 +16,25 @@ async function usersPlugin(app) {
     audit: app.audit,
     entitlements: app.entitlements,
     sessions: app.auth.sessions.tenant,
+    // suspend and remove end the pending setup links of the member in THIS tenant (the credential service's own hook)
+    credentialTokens: createMembershipEndRevoker({
+      repository: createIdentityAdminRepository({ db: app.infra.db }),
+      outbox: app.outbox,
+    }),
     ...createIaaKit(app),
   });
-  await app.register(userRoutes(createUserController({ service }), app.authz));
+  await app.register(
+    userRoutes(createUserController({ service }), app.authz, {
+      iaaEnabled: app.config?.iaa?.enabled === true,
+    }),
+  );
 }
 
 /** @type {import("../../runtime/modules.js").ApiModule} */
 export const usersModule = {
   name: MODULE_NAME,
   description:
-    "Tenant members: invite, suspend, reactivate, remove and explain effective permissions.",
+    "Tenant members: invite, suspend, reactivate, remove, end sessions and explain effective permissions.",
   prefix: API_PREFIX,
   plugin: usersPlugin,
 };

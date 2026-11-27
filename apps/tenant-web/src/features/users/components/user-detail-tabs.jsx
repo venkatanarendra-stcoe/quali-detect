@@ -15,6 +15,7 @@ import {
   useEffectivePermissions,
   useIaaRoles,
   useRevokeAssignment,
+  useRevokeUserSessions,
   useUserAssignments,
 } from "../hooks/use-users.js";
 import { PasswordState, When } from "./bits.jsx";
@@ -38,16 +39,14 @@ export function OverviewTab({ user }) {
           <PasswordState state={user.passwordState} />
         </Field>
         <Field label="Invitation">
-          {user.invitation ? (
+          {user.invitation && user.invitation.status !== "none" ? (
             <span>
               {user.invitation.status === "pending"
                 ? "Pending, expires "
                 : user.invitation.status === "expired"
                   ? "Expired "
-                  : user.invitation.status === "revoked"
-                    ? "Revoked "
-                    : "Accepted "}
-              {user.invitation.status === "accepted" ? null : (
+                  : "Revoked "}
+              {user.invitation.status === "revoked" ? null : (
                 <When value={user.invitation.expiresAt} />
               )}
             </span>
@@ -282,21 +281,64 @@ export function EffectiveTab({ user }) {
 }
 
 /**
- * T-10 Sessions tab. There is no on-demand "end sessions" route (the owner ruling ends a person's sessions of THIS organization when the
- * membership is suspended or removed, and only those: SPEC IAA-008, AS_BUILT_P1A3.md); the tab says so instead of offering a button that
- * would answer 404.
+ * T-10 Sessions tab. One action, "End sessions in this organization": `POST /users/{id}/sessions/revoke` ends the person's sessions
+ * whose active organization is THIS one and drops their live connections to it, nothing elsewhere (SPEC IAA-008, AS_BUILT_P1C.md). The
+ * same mechanism runs automatically on suspend and remove (verified end to end by IAAC-01 and IAAC-02). The API enforces `user.manage`.
  */
 export function SessionsTab({ user }) {
+  const can = useCan();
+  const { me } = useSession();
+  const [open, setOpen] = useState(false);
+  const revoke = useRevokeUserSessions();
   const name = user.name ?? user.email;
+  const self = me?.user?.id === user.userId;
+  const reason = can("user.manage") ? null : "You do not have permission to manage users.";
+  const close = () => {
+    setOpen(false);
+    revoke.reset();
+  };
   return (
-    <div className="max-w-xl space-y-2 text-sm">
+    <div className="max-w-xl space-y-3 text-sm">
       <p>
         Sessions of {name} that use this organization end automatically when you suspend or remove
         them. Their sessions in other organizations are never affected.
       </p>
       <p className="text-muted-foreground">
-        To end them now, suspend the user. You can reactivate the user afterwards.
+        To end them now without changing their access, use the button below.
       </p>
+      <DisabledWithReason reason={reason}>
+        <Button variant="outline" onClick={() => setOpen(true)}>
+          End sessions in this organization
+        </Button>
+      </DisabledWithReason>
+      <ConfirmDialog
+        open={open}
+        onOpenChange={(next) => !next && close()}
+        title={`End ${name}'s sessions in this organization?`}
+        description={`${
+          self
+            ? "This includes your own session here: you will be signed out of this organization. "
+            : ""
+        }Their sessions that use this organization end and their live connections to it close. Their sessions in other organizations are not affected, and their access is unchanged: they can sign in again.`}
+        confirmLabel="End sessions"
+        destructive
+        pending={revoke.isPending}
+        error={revoke.error}
+        errorText={revoke.error ? describeRefusal(revoke.error, { context: "user" }) : undefined}
+        onConfirm={() =>
+          revoke.mutate(user.userId, {
+            onSuccess: (result) => {
+              const n = result?.revoked ?? 0;
+              toast.success(
+                n === 0
+                  ? "No sessions were active in this organization"
+                  : `Ended ${n} ${n === 1 ? "session" : "sessions"} in this organization`,
+              );
+              close();
+            },
+          })
+        }
+      />
     </div>
   );
 }

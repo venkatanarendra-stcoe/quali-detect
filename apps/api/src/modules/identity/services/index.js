@@ -1,7 +1,7 @@
 import { ERROR_CODES } from "@qmentisai/contracts";
 import { USABLE_TENANT_STATUSES } from "../../../auth/context.js";
 import { AppError, NotFoundError } from "../../../errors/app-error.js";
-import { PROVIDER_ID } from "../constants/index.js";
+import { LOGIN_PROVIDER_IDS } from "../constants/index.js";
 import { toMembershipDto, toSessionDto, toTenantDto, toUserDto } from "../mappers/index.js";
 import { identityPolicy } from "../policies/index.js";
 
@@ -14,6 +14,7 @@ const INVALID_CREDENTIALS = "The email or password is incorrect.";
  *   auth: any,
  *   authz: ReturnType<typeof import("../../../authz/service.js").createAuthzService>,
  *   audit: ReturnType<typeof import("../../../audit/audit-service.js").createAuditService>,
+ *   config?: { iaa?: { requireVerifiedEmail?: boolean } },
  *   clock?: () => Date,
  * }} deps
  */
@@ -22,6 +23,7 @@ export function createIdentityService({
   auth,
   authz,
   audit,
+  config,
   clock = () => new Date(),
 }) {
   const usable = (tenant) => USABLE_TENANT_STATUSES.includes(tenant.status);
@@ -33,11 +35,19 @@ export function createIdentityService({
      * @param {{ email: string, password: string, ip: string, userAgent?: string, requestId: string, previousSessionId?: string }} input
      */
     async login({ email, password, ip, userAgent, requestId, previousSessionId }) {
-      identityPolicy.assertProviderAvailable(auth.providers, PROVIDER_ID);
+      const providers = identityPolicy.loginProviders(auth.providers, LOGIN_PROVIDER_IDS);
       await auth.throttles.tenant.check({ ip, identifier: email });
-      const result = await auth.providers
-        .get(PROVIDER_ID)
-        .authenticate({ audience: "tenant", identifier: email, secret: password });
+      // Providers are tried in order; the first success wins. Whatever provider answered, the session below is minted the same way and
+      // the authorization engine never learns which one it was.
+      let result = null;
+      for (const provider of providers) {
+        result = await provider.authenticate({
+          audience: "tenant",
+          identifier: email,
+          secret: password,
+        });
+        if (result) break;
+      }
       if (!result) {
         await auth.throttles.tenant.recordFailure({ ip, identifier: email });
         throw new AppError(ERROR_CODES.UNAUTHENTICATED, INVALID_CREDENTIALS);
@@ -136,22 +146,62 @@ export function createIdentityService({
           details: { reason: tenant.status },
         });
       }
-      await repository.transaction(async (tx) => {
-        if ((await repository.acceptInvitation({ userId, tenantId, at: clock() }, tx)) === 0)
-          throw new NotFoundError();
-        await audit.tenant.record(
-          {
-            tenantId,
-            actorUserId: userId,
-            action: "user.invitation_accepted",
-            targetType: "user",
-            targetId: userId,
-            correlationId: requestId,
-            ipAddress: ip,
-          },
-          { tx },
-        );
-      });
+      let refusal = null;
+      try {
+        await repository.transaction(async (tx) => {
+          // BINDING (Identity and Access Administration, owner must-fix 2; UNCONDITIONAL, not behind any flag): an invitation of tenant
+          // T attaches THIS account only when the membership belongs to (T, this user), the email still equals the one the setup token
+          // was bound to, and the account was not credentialed by ANOTHER tenant's setup link while its email is unverified. Otherwise
+          // an administrator of tenant A could create the account of a victim's address, set its password through their own link and
+          // later accept tenant B's invitation as that account. Every refusal is the same 404 as "no such invitation".
+          const binding = await repository.loadAcceptanceBinding({ userId, tenantId }, tx);
+          const email = binding.user?.email?.trim().toLowerCase();
+          const verified = Boolean(binding.user?.emailVerifiedAt);
+          const own = binding.credentialedTenantIds.includes(tenantId);
+          if (!binding.user || binding.liveTokenEmails.some((bound) => bound !== email))
+            refusal = { reason: "email_changed" };
+          else if (!verified && binding.credentialedTenantIds.length > 0 && !own)
+            refusal = { reason: "credential_bound_to_other_tenant" };
+          // SEAM (default OFF, a PRE-GA GATE, docs/modules/identity-access-admin/AS_BUILT_P1A1.md): while the flag is true an account whose
+          // email is not verified accepts no invitation except of the tenant whose setup link credentialed it.
+          else if (config?.iaa?.requireVerifiedEmail === true && !verified && !own)
+            refusal = { reason: "email_not_verified" };
+          if (refusal) throw new NotFoundError();
+          if ((await repository.acceptInvitation({ userId, tenantId, at: clock() }, tx)) === 0)
+            throw new NotFoundError();
+          await audit.tenant.record(
+            {
+              tenantId,
+              actorUserId: userId,
+              action: "user.invitation_accepted",
+              targetType: "user",
+              targetId: userId,
+              correlationId: requestId,
+              ipAddress: ip,
+            },
+            { tx },
+          );
+        });
+      } catch (error) {
+        if (!refusal) throw error;
+        // the refusal row is written OUTSIDE the rolled-back transaction; it carries a reason code only (never another tenant's id)
+        await audit.tenant.recordSafe({
+          tenantId,
+          actorUserId: userId,
+          action: "user.invitation_accept_denied",
+          targetType: "user",
+          targetId: userId,
+          metadata: { reason: refusal.reason },
+          correlationId: requestId,
+          ipAddress: ip,
+        });
+        if (refusal.reason === "email_not_verified")
+          throw new AppError(
+            ERROR_CODES.EMAIL_NOT_VERIFIED,
+            "Verify your email address before accepting this invitation.",
+          );
+        throw error;
+      }
       return { tenant: toTenantDto(tenant) };
     },
 

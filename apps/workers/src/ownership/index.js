@@ -15,6 +15,14 @@ const repositoryInTenant = async (db, message) =>
     }),
   );
 
+const adminChangeInTenant = async (db, message) =>
+  Boolean(
+    await db.adminChangeRequest.findFirst({
+      where: { id: message.payload.requestId, tenantId: message.tenantId },
+      select: { id: true },
+    }),
+  );
+
 const linkInTenant = async (db, message) =>
   Boolean(
     await db.scmInstallationLink.findFirst({
@@ -139,6 +147,9 @@ const RESOURCE_CHECKS = {
         ),
     ]),
   ),
+  // An admin change event: the request, its requester and its subject must belong to the message's tenant (ids only; ADR-003).
+  "identity.admin_change.requested": async (db, message) => adminChangeInTenant(db, message),
+  "identity.admin_change.decided": async (db, message) => adminChangeInTenant(db, message),
   "organization.workspace.created": async (db, message) =>
     Boolean(
       await db.workspace.findFirst({

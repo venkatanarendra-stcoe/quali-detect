@@ -31,6 +31,9 @@ export const ERROR_CODES = Object.freeze({
   LAST_TENANT_ADMIN: "LAST_TENANT_ADMIN",
   ROLE_IN_USE: "ROLE_IN_USE",
   ROLE_ESCALATION: "ROLE_ESCALATION",
+  // Second-administrator approval (docs/modules/identity-access-admin/SPEC.md 9.5): a request that is no longer pending (409) or that expired (410).
+  ADMIN_CHANGE_NOT_PENDING: "ADMIN_CHANGE_NOT_PENDING",
+  ADMIN_CHANGE_EXPIRED: "ADMIN_CHANGE_EXPIRED",
   // Subscription gates (separate from authorization; they never grant permissions).
   ENTITLEMENT_REQUIRED: "ENTITLEMENT_REQUIRED",
   QUOTA_EXCEEDED: "QUOTA_EXCEEDED",
@@ -49,4 +52,8 @@ export const ERROR_CODES = Object.freeze({
   REPORT_NOT_READY: "REPORT_NOT_READY",
   REPORT_EXPIRED: "REPORT_EXPIRED",
   REPORT_TEMPLATE_UNKNOWN: "REPORT_TEMPLATE_UNKNOWN",
+  // Identity and Access Administration (docs/modules/identity-access-admin/SPEC.md 9.5): the ONE generic failure of the credential setup
+  // redeem (unknown, malformed, expired, used, revoked or mismatched token: indistinguishable), and the unverified-email guard (a seam).
+  INVITATION_INVALID: "INVITATION_INVALID",
+  EMAIL_NOT_VERIFIED: "EMAIL_NOT_VERIFIED",
 });

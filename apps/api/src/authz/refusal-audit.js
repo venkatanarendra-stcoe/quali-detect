@@ -18,10 +18,10 @@ import { assertCanGrant } from "./escalation.js";
  * @param {{ audit: any, enabled?: boolean }} deps
  */
 export function createRefusalAudit({ audit, enabled = false }) {
-  const refusedKeys = (actor, attempt, reason) => {
+  const refusedKeys = (attempt, reason) => {
     if (!attempt) return [];
     const { tenantKeys, workspaceKeys } = partitionPermissionKeys(attempt.keys);
-    return findUngrantableKeys(actor.permissions, { tenantKeys, workspaceKeys }, attempt.target, {
+    return findUngrantableKeys(attempt.permissions, { tenantKeys, workspaceKeys }, attempt.target, {
       self: reason === "self_escalation" || attempt.options?.self === true,
     });
   };
@@ -49,14 +49,16 @@ export function createRefusalAudit({ audit, enabled = false }) {
      * @template T
      * @param {any} actor the acting principal (`tenantId`, `userId`, `permissions`, `requestId`, `ip`)
      * @param {{ operation: string, targetType: string, targetId?: string, workspaceId?: string, metadata?: Record<string, unknown> }} base what was attempted (ids only)
-     * @param {(helpers: { grant: (keys: readonly string[], target: any, options?: { self?: boolean }) => void }) => Promise<T>} fn
+     * @param {(helpers: { grant: (permissions: any, keys: readonly string[], target: any, options?: { self?: boolean }) => string[] }) => Promise<T>} fn
      * @returns {Promise<T>}
      */
     async guard(actor, base, fn) {
       const attempts = [];
-      const grant = (keys, target, options) => {
-        attempts.push({ keys, target, options });
-        assertCanGrant(actor.permissions, keys, target, options);
+      // Same signature and result as `assertCanGrant`; the permissions are the ones the caller judged with (inside `grantTransaction`: the
+      // re-read ones), so the refused key names are computed against what the refusal was based on.
+      const grant = (permissions, keys, target, options) => {
+        attempts.push({ permissions, keys, target, options });
+        return assertCanGrant(permissions, keys, target, options);
       };
       try {
         return await fn({ grant });
@@ -80,7 +82,7 @@ export function createRefusalAudit({ audit, enabled = false }) {
               reason: kind.reason,
               ...(escalation
                 ? {
-                    refusedKeys: refusedKeys(actor, last, kind.reason),
+                    refusedKeys: refusedKeys(last, kind.reason),
                     scope: last?.target?.scope ?? null,
                   }
                 : {}),

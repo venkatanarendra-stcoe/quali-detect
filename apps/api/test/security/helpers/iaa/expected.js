@@ -1,20 +1,27 @@
 /**
- * The Identity and Access Administration checks of the security suite (ADR-008 area 21, docs/modules/identity-access-admin/SPEC.md 15.2), split
- * by building part so the parts register their checks in their OWN files and never edit each other's (the manner of
- * `helpers/reporting/expected.js`). `security.test.js` expects `base + IAA_CHECKS_TOTAL` checks and the registration block fails with the
- * NAME OF THE PART whose count differs.
+ * The Identity and Access Administration checks of the security suite (ADR-008 area 21, proposed: docs/modules/identity-access-admin/SPEC.md 15.2),
+ * split by building part so the parts register their checks in their OWN files and never edit each other's, the manner of
+ * `helpers/reporting/expected.js`. `security.test.js` expects `base + sum` checks and the registration block fails with the NAME OF THE PART whose
+ * count differs.
  *
- * `EXPECTED_IAA_CHECKS` is what is BUILT: a part that is not built yet counts 0 and its file exports an empty array. A part sets ITS OWN LINE.
- *  - IAA3 (Phase 1, part A3: tenant advisory lock, step-down ruling, refusal audit, tenant-scoped session and socket revocation, identity.*
- *    outbox events, reserved policy keys, users DTO and list filters): `IAA3-01` to `IAA3-15`, file `iaa-a3-checks.js`.
+ * Ids (the owner of each prefix registers it):
+ *  - IAA1 (part A1, identity core: the identity-provider seam, credential setup tokens, set-password redeem, the cross-tenant acceptance fix):
+ *    `IAA1-NN`, each tagged with the SPEC 15.2 family it proves (`IAA-S01` isolation, `S02` matrix, `S06` tokens and credentials, `S12` audit,
+ *    `S13` DTO, `S14` provider seam).
+ *  - IAA2 (part A2, `iaa-a2-checks.js`): `IAA2-01..18`, the second-administrator approval mechanism and the grant rule.
+ *  - IAA3 (part A3, `iaa-a3-checks.js`): `IAA3-01..15`, tenant advisory lock, step-down ruling, refusal audit, tenant-scoped session and socket
+ *    revocation, identity.* outbox events, reserved policy keys, users DTO and list filters.
+ * Other parts add add THEIR OWN line here and their own file; a part that is not built counts 0.
  * @type {Readonly<Record<string, number>>}
  */
 export const EXPECTED_IAA_CHECKS = Object.freeze({
+  IAA1: 30,
+  IAA2: 18,
   IAA3: 15,
 });
 
 /** The part names in registration order. */
-export const IAA_PARTS = Object.freeze(["IAA3"]);
+export const IAA_PARTS = Object.freeze(["IAA1", "IAA2", "IAA3"]);
 
 /** Sum of the expected counts, added to the base count of the suite. */
 export const IAA_CHECKS_TOTAL = Object.values(EXPECTED_IAA_CHECKS).reduce((a, b) => a + b, 0);

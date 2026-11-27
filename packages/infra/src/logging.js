@@ -48,6 +48,24 @@ export const REDACT_PATHS = Object.freeze([
   "*.webhookSecret",
   "*.installationToken",
   "*.userToken",
+  // Identity and Access Administration (credential setup links, passwords and their hashes): never in a log line, at any depth we list.
+  "setupLink",
+  "newPassword",
+  "currentPassword",
+  "passwordHash",
+  "password_hash",
+  "tokenHash",
+  "token_hash",
+  "*.setupLink",
+  "*.newPassword",
+  "*.currentPassword",
+  "*.passwordHash",
+  "*.password_hash",
+  "*.tokenHash",
+  "*.token_hash",
+  "*.body.token",
+  "*.body.password",
+  "*.invitation.setupLink",
 ]);
 
 /** Minimal logger contract used by this package (a Pino logger satisfies it). */

@@ -68,12 +68,12 @@ import {
   FINDINGS_CHECKS,
   FINDINGS_CHECKS_TOTAL,
 } from "./helpers/findings/index.js";
+import { buildIaaWorld, IAA_CHECKS, IAA_CHECKS_TOTAL } from "./helpers/iaa/index.js";
 import {
   buildReportingWorld,
   REPORTING_CHECKS,
   REPORTING_CHECKS_TOTAL,
 } from "./helpers/reporting/index.js";
-import { buildIaaWorld, IAA_CHECKS, IAA_CHECKS_TOTAL } from "./helpers/iaa/index.js";
 import {
   DAY_FIRES,
   NEXT_FIRES,
@@ -10549,7 +10549,7 @@ const schWorld = () =>
 // ---------------------------------------------------------------------------------------------------------------------
 {
   const add = group(
-    "Identity and Access Administration: grant lock, refusal audit, session and socket scope, events",
+    "Identity and Access Administration: credentials, admin changes, grant rule, grant lock, refusal audit, session and socket scope, events",
   );
   const iaaWorld = () => once("iaa", () => buildIaaWorld(suiteDb()));
   for (const { id, name, run } of IAA_CHECKS)

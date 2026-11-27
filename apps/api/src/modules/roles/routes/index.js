@@ -1,3 +1,4 @@
+import { pendingApprovalResponseSchema } from "../../admin-changes/schemas/index.js";
 import { OPENAPI_TAG } from "../constants/index.js";
 import {
   createRoleBodySchema,
@@ -86,10 +87,11 @@ export const roleRoutes = (controller, authz) =>
         preHandler: manage,
         schema: {
           tags: tag,
-          summary: "Update a custom role (applies to all holders immediately)",
+          summary:
+            "Update a custom role (applies to all holders immediately; 202 with a request, nothing changed, when it adds a privileged key to a role in use and a second administrator must approve)",
           params: roleParamsSchema,
           body: updateRoleBodySchema,
-          response: { 200: roleResponseSchema },
+          response: { 200: roleResponseSchema, 202: pendingApprovalResponseSchema },
         },
       },
       controller.update,

@@ -1,3 +1,4 @@
+import { pendingApprovalResponseSchema } from "../../admin-changes/schemas/index.js";
 import { OPENAPI_TAG } from "../constants/index.js";
 import {
   createGroupBodySchema,
@@ -121,9 +122,10 @@ export const groupRoutes = (controller, authz) =>
         preHandler: manage,
         schema: {
           tags: tag,
-          summary: "Add a tenant member to a group (idempotent; escalation-checked)",
+          summary:
+            "Add a tenant member to a group (idempotent; escalation-checked; 202 with a request when the group confers a privileged key and a second administrator must approve)",
           params: memberParamsSchema,
-          response: { 200: memberResponseSchema },
+          response: { 200: memberResponseSchema, 202: pendingApprovalResponseSchema },
         },
       },
       controller.addMember,

@@ -25,12 +25,30 @@ export const AUDIT_ACTIONS = Object.freeze({
   // Metadata: operation, reason code, the refused key NAMES (escalation), scope and ids; never a secret.
   USER_ESCALATION_REFUSED: "user.escalation_refused",
   TENANT_LAST_ADMIN_REFUSED: "tenant.last_admin_refused",
+  // Grant rule and second-administrator approval (docs/modules/identity-access-admin/SPEC.md 7.2, 12.4; AS_BUILT_P1A2.md). Metadata: ids,
+  // enums, key lists, counts and reason codes; never a justification of someone else's, never a secret.
+  AUTHZ_GRANT_EXEMPTION_USED: "authz.grant_exemption_used",
+  ADMIN_CHANGE_REQUESTED: "admin_change.requested",
+  ADMIN_CHANGE_APPROVED: "admin_change.approved",
+  ADMIN_CHANGE_REJECTED: "admin_change.rejected",
+  ADMIN_CHANGE_WITHDRAWN: "admin_change.withdrawn",
+  ADMIN_CHANGE_EXPIRED: "admin_change.expired",
+  ADMIN_CHANGE_FAILED: "admin_change.failed",
+  ADMIN_CHANGE_APPROVAL_DENIED: "admin_change.approval_denied",
+  ADMIN_CHANGE_SINGLE_ADMIN_WAIVER: "admin_change.single_admin_waiver",
   // Directory
   USER_INVITED: "user.invited",
   USER_ACTIVATED: "user.activated",
   USER_SUSPENDED: "user.suspended",
   USER_REMOVED: "user.removed",
   INVITATION_ACCEPTED: "user.invitation_accepted",
+  // Identity and Access Administration, credential setup (docs/modules/identity-access-admin/AS_BUILT_P1A1.md). Metadata: ids, enums and the
+  // expiry only; NEVER a token, a link, a hash or a password.
+  USER_INVITATION_RESENT: "user.invitation_resent",
+  USER_INVITATION_REVOKED: "user.invitation_revoked",
+  USER_PASSWORD_SET: "user.password_set",
+  // A refused acceptance of an invitation (the account is bound to another tenant's credential setup, or the email changed).
+  USER_INVITATION_ACCEPT_DENIED: "user.invitation_accept_denied",
   GROUP_CREATED: "group.created",
   GROUP_UPDATED: "group.updated",
   GROUP_DELETED: "group.deleted",

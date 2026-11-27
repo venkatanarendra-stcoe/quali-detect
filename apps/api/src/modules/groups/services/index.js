@@ -1,22 +1,27 @@
 import { ConflictError, NotFoundError } from "../../../errors/app-error.js";
 import { AUDIT_ACTIONS } from "../../../audit/actions.js";
-import { targetOfAssignment } from "../../../authz/escalation.js";
+import { privilegedKeysIn } from "@qmentisai/shared";
+import { recordGrantExemption, targetOfAssignment } from "../../../authz/escalation.js";
 import { noIdentityEvents } from "../../../authz/identity-events.js";
 import { noRefusalAudit } from "../../../authz/refusal-audit.js";
 import { IDENTITY_EVENT_TYPES } from "../../identity/events/index.js";
+import { toPendingApprovalDto } from "../../admin-changes/mappers/index.js";
+import { PENDING_APPROVAL } from "../../admin-changes/services/gate.js";
 import { isUniqueViolation, toPage } from "../../../lib/http.js";
 import { toGroupDto, toGroupMemberDto } from "../mappers/index.js";
 
 /**
  * Group use cases. Groups are flat and grant nothing by themselves; adding a member hands them the group's role
- * assignments, so it is subject to the escalation guard.
- * `events` writes the identity.* outbox rows in the mutation's transaction and `refusals` audits refusals (both gated by IAA_ENABLED).
- * @param {{ repository: ReturnType<typeof import("../repositories/index.js").createGroupRepository>, authz: any, audit: any, clock?: () => Date, events?: ReturnType<typeof import("../../../authz/identity-events.js").createIdentityEvents>, refusals?: ReturnType<typeof import("../../../authz/refusal-audit.js").createRefusalAudit> }} deps
+ * assignments, so it is subject to the escalation guard, runs under the tenant grant lock with the actor's permissions re-read inside it,
+ * and, when the group's live tenant-scope assignments confer a PRIVILEGED key, goes through the second-administrator gate (`gate`).
+ * `events` writes the identity.* outbox rows in the mutation's transaction and `refusals` audits refusals after the rollback (both gated by IAA_ENABLED).
+ * @param {{ repository: ReturnType<typeof import("../repositories/index.js").createGroupRepository>, authz: any, audit: any, gate?: ReturnType<typeof import("../../admin-changes/services/gate.js").createAdminChangeGate>, clock?: () => Date, events?: ReturnType<typeof import("../../../authz/identity-events.js").createIdentityEvents>, refusals?: ReturnType<typeof import("../../../authz/refusal-audit.js").createRefusalAudit> }} deps
  */
 export function createGroupService({
   repository,
   authz,
   audit,
+  gate,
   clock = () => new Date(),
   events = noIdentityEvents,
   refusals = noRefusalAudit,
@@ -119,43 +124,85 @@ export function createGroupService({
         query,
       );
     },
-    /** Idempotent. The user must have an active tenant membership; the actor must be able to grant the group's roles. */
-    async addMember(actor, groupId, userId) {
+    /**
+     * Idempotent. The user must have an active tenant membership; the actor must be able to grant the group's roles.
+     * @param {any} actorIn @param {string} groupId @param {string} userId
+     * @param {{ tx?: any, skipApproval?: boolean, reason?: string, approval?: { requestId: string | null, approvedByUserId: string | null } }} [options] `tx` + `skipApproval`: executed by the admin-change service inside its own transaction
+     */
+    async addMember(actorIn, groupId, userId, options = {}) {
+      const run = options.tx
+        ? (fn) => fn(options.tx, actorIn)
+        : (fn) => authz.grantTransaction(actorIn, fn);
       const base = {
         operation: "group.add_member",
         targetType: "group",
         targetId: groupId,
         metadata: { userId },
       };
-      return toGroupMemberDto(
-        await refusals.guard(actor, base, ({ grant }) =>
-          // The tenant grant lock (IAA-023): the checks below and the write cannot interleave with another grant change of the tenant.
-          authz.transactionLockingGrants(actor.tenantId, async (tx) => {
-            await requireGroup(actor, groupId, tx);
-            if (!(await repository.findActiveMembership({ tenantId: actor.tenantId, userId }, tx)))
-              throw new NotFoundError();
-            const assignments = await repository.listLiveAssignments(
-              { tenantId: actor.tenantId, groupId, now: clock() },
+      const result = await refusals.guard(actorIn, base, ({ grant }) =>
+        run(async (tx, actor) => {
+          await requireGroup(actor, groupId, tx);
+          if (!(await repository.findActiveMembership({ tenantId: actor.tenantId, userId }, tx)))
+            throw new NotFoundError();
+          const assignments = await repository.listLiveAssignments(
+            { tenantId: actor.tenantId, groupId, now: clock() },
+            tx,
+          );
+          const exempted = new Set();
+          for (const a of assignments)
+            for (const key of grant(actor.permissions, a.permissionKeys, targetOfAssignment(a), {
+              self: userId === actor.userId,
+            }))
+              exempted.add(key);
+          // Second administrator (SPEC 7.2): joining a group whose tenant-scope assignments confer a privileged key is filed, not executed.
+          const privileged = privilegedKeysIn(
+            assignments.filter((a) => a.scopeType === "tenant").flatMap((a) => a.permissionKeys),
+          );
+          if (gate && !options.skipApproval && privileged.length > 0) {
+            const screened = await gate.screen({
               tx,
-            );
-            for (const a of assignments)
-              grant(a.permissionKeys, targetOfAssignment(a), { self: userId === actor.userId });
-            const member = await repository.upsertMember(
-              { tenantId: actor.tenantId, groupId, userId, addedByUserId: actor.userId },
-              tx,
-            );
-            await audit.tenant.record(
-              entry(actor, AUDIT_ACTIONS.GROUP_MEMBER_ADDED, groupId, { metadata: { userId } }),
-              { tx },
-            );
-            await emit(tx, actor, IDENTITY_EVENT_TYPES.GROUP_MEMBER_ADDED, groupId, {
-              groupId,
-              userId,
+              actor,
+              privilegedKeys: privileged,
+              reason: options.reason,
+              operation: { type: "group_member_add", groupId, userId },
             });
-            return member;
-          }),
-        ),
+            if (screened.mode === "pending")
+              return { [PENDING_APPROVAL]: toPendingApprovalDto(screened.request) };
+          }
+          const member = await repository.upsertMember(
+            { tenantId: actor.tenantId, groupId, userId, addedByUserId: actor.userId },
+            tx,
+          );
+          await audit.tenant.record(
+            entry(actor, AUDIT_ACTIONS.GROUP_MEMBER_ADDED, groupId, {
+              metadata: {
+                userId,
+                ...(options.approval?.requestId
+                  ? {
+                      adminChangeRequestId: options.approval.requestId,
+                      approvedByUserId: options.approval.approvedByUserId,
+                    }
+                  : {}),
+              },
+            }),
+            { tx },
+          );
+          await recordGrantExemption({
+            audit,
+            tx,
+            actor,
+            exempted: [...exempted].sort(),
+            via: "group_member",
+            subject: { type: "group", id: groupId },
+          });
+          await emit(tx, actor, IDENTITY_EVENT_TYPES.GROUP_MEMBER_ADDED, groupId, {
+            groupId,
+            userId,
+          });
+          return member;
+        }),
       );
+      return result[PENDING_APPROVAL] ? result : toGroupMemberDto(result);
     },
     async removeMember(actor, groupId, userId) {
       const base = {

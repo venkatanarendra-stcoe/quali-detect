@@ -1,4 +1,5 @@
 import { createIaaKit } from "../../authz/iaa-kit.js";
+import { createGateFromApp } from "../admin-changes/services/gate.js";
 import { API_PREFIX, MODULE_NAME } from "./constants/index.js";
 import { createRoleController } from "./controllers/index.js";
 import { createRoleRepository } from "./repositories/index.js";
@@ -13,6 +14,7 @@ async function rolesPlugin(app) {
     authz: app.authz.service,
     audit: app.audit,
     ...createIaaKit(app),
+    gate: createGateFromApp(app),
   });
   await app.register(roleRoutes(createRoleController({ service }), app.authz));
 }

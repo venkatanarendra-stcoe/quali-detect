@@ -96,6 +96,19 @@ export function createNotificationHandler({ db }) {
           `Notification: ${message.type}`,
         );
         return;
+      case "identity.admin_change.requested":
+      case "identity.admin_change.decided":
+        // Events only (there is no delivery channel yet): ids and enums, never the operation.
+        log.info(
+          {
+            attempt,
+            requestId: message.payload.requestId,
+            kind: message.payload.kind,
+            status: message.payload.status,
+          },
+          `Notification: ${message.type}`,
+        );
+        return;
       default:
         throw new NonRetryableError(`The notification worker does not handle "${message.type}".`, {
           reason: "unsupported-message-type",

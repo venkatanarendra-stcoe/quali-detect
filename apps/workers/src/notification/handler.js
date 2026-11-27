@@ -96,6 +96,18 @@ export function createNotificationHandler({ db }) {
           `Notification: ${message.type}`,
         );
         return;
+      case "policy.updated":
+        // Events only (no listener yet beyond the optional policy cache epoch of SPEC 6.3): the domain, the scope key and the version.
+        log.info(
+          {
+            attempt,
+            domain: message.payload.domain,
+            scopeKey: message.payload.scopeKey,
+            version: message.payload.version,
+          },
+          "Notification: policy.updated",
+        );
+        return;
       case "identity.admin_change.requested":
       case "identity.admin_change.decided":
         // Events only (there is no delivery channel yet): ids and enums, never the operation.

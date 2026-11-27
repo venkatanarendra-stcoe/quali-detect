@@ -16,3 +16,4 @@ export * from "./reporting/index.js";
 export * from "./secret-redaction.js";
 export * from "./admin-change/index.js";
 export * from "./role-admin/index.js";
+export * from "./policy/index.js";

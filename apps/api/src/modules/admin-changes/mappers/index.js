@@ -61,6 +61,21 @@ export const toOperationSummary = (operation, names) => {
         roleName: names.roleName ?? null,
         privilegedKeys: privilegedKeysIn(operation.addedKeys),
       };
+    case "policy_relaxation":
+      return {
+        ...operation,
+        workspaceName: names.policyChange?.workspaceName ?? null,
+        change: names.policyChange
+          ? {
+              currentVersion: names.policyChange.currentVersion,
+              stale: names.policyChange.stale,
+              relaxed: names.policyChange.relaxed,
+              tightened: names.policyChange.tightened,
+              changes: names.policyChange.changes,
+            }
+          : null,
+        privilegedKeys: [],
+      };
     case "role_reassign_delete":
       return {
         ...operation,

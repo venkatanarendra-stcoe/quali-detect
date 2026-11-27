@@ -38,6 +38,25 @@ export const privilegedGrantOperationSchema = z.discriminatedUnion("type", [
     .strict(),
 ]);
 
+/**
+ * The validated, immutable operation of a `policy_relaxation` (Phase 3): the domain, the scope (the tenant, or one workspace override),
+ * the version of the row the change was computed against (`baseVersion`, 0 when no row existed) and the proposed stored values. The
+ * approval re-validates against the then-current version and the floors (`nextValues` are parsed again by the policy module).
+ */
+export const policyRelaxationOperationSchema = z
+  .object({
+    type: z.literal("policy_relaxation"),
+    domain: z.enum(["approval"]),
+    scopeType: z.enum(["tenant", "workspace"]),
+    workspaceId: uuid.nullable(),
+    baseVersion: z.number().int().min(0),
+    nextValues: z.record(z.string(), z.unknown()),
+  })
+  .strict()
+  .refine((op) => (op.scopeType === "workspace") === (op.workspaceId !== null), {
+    message: "workspaceId is required for the workspace scope and forbidden for the tenant scope",
+  });
+
 /** The reason a person gives for a request (5 to 500 characters). */
 export const adminChangeReasonSchema = z.string().trim().min(5).max(500);
 

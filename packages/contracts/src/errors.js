@@ -62,4 +62,15 @@ export const ERROR_CODES = Object.freeze({
   ROLE_NAME_TAKEN: "ROLE_NAME_TAKEN",
   ROLE_NAME_RESERVED: "ROLE_NAME_RESERVED",
   PREVIEW_TOO_LARGE: "PREVIEW_TOO_LARGE",
+  // Policies (SPEC 9.5, Phase 3): a value weaker than the floor (422), a value the platform cannot honour yet (422), a workspace override weaker than
+  // the tenant (422), a stale `expectedVersion` (409), a relaxation whose base version moved before its approval (409), a policy no one could satisfy
+  // (409) and a Findings write refused by the effective limits (409; wave 2 maps the database trigger messages and the pre-checks to it).
+  POLICY_BELOW_FLOOR: "POLICY_BELOW_FLOOR",
+  POLICY_VALUE_NOT_SUPPORTED: "POLICY_VALUE_NOT_SUPPORTED",
+  WORKSPACE_WEAKER_THAN_TENANT: "WORKSPACE_WEAKER_THAN_TENANT",
+  POLICY_VERSION_CONFLICT: "POLICY_VERSION_CONFLICT",
+  POLICY_VERSION_CHANGED: "POLICY_VERSION_CHANGED",
+  POLICY_UNSATISFIABLE: "POLICY_UNSATISFIABLE",
+  POLICY_VIOLATION: "POLICY_VIOLATION",
+  POLICY_TIGHTENED: "POLICY_TIGHTENED",
 });

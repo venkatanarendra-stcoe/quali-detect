@@ -9,6 +9,8 @@ import {
 import { AUDIT_ACTIONS } from "../../../audit/actions.js";
 import { ForbiddenError } from "../../../errors/app-error.js";
 import { EVENT_TYPES } from "../constants/index.js";
+import { createPolicyRepository } from "../../policies/repositories/index.js";
+import { createPolicyReader } from "../../policies/services/reader.js";
 import { createAdminChangeRepository } from "../repositories/index.js";
 
 /**
@@ -27,7 +29,10 @@ export const hashOperation = (operation) =>
  * service. It never executes a grant: it decides `direct` (not privileged, or the approval flag is off), `waiver` (privileged but the
  * tenant has no other eligible approver: recorded, then the caller proceeds) or `pending` (a request was filed in the caller's
  * transaction: the caller must return `{ [PENDING_APPROVAL]: request }` and commit).
- * @param {{ repository: ReturnType<typeof import("../repositories/index.js").createAdminChangeRepository>, authz: any, audit: any, outbox: any, config: any, clock?: () => Date }} deps
+ * `ttlHours(tenantId, tx)` (optional) is the lifetime of a new request in hours: the effective `adminChangeTtlHours` (A7) of the Approval policy;
+ * absent, the platform default of 72 applies.
+ * @param {{ repository: ReturnType<typeof import("../repositories/index.js").createAdminChangeRepository>, authz: any, audit: any, outbox: any, config: any, clock?: () => Date,
+ *   ttlHours?: (tenantId: string, tx?: any) => Promise<number> }} deps
  */
 export function createAdminChangeGate({
   repository,
@@ -36,6 +41,7 @@ export function createAdminChangeGate({
   outbox,
   config,
   clock = () => new Date(),
+  ttlHours,
 }) {
   const enabled = () => config?.iaa?.adminChangeApprovalEnabled === true;
 
@@ -92,6 +98,7 @@ export function createAdminChangeGate({
   async function createRequest({ tx, actor, kind, operation, reason }) {
     const now = clock();
     const operationHash = hashOperation(operation);
+    const ttl = (await ttlHours?.(actor.tenantId, tx)) ?? ADMIN_CHANGE_DEFAULT_TTL_HOURS;
     const row = await repository.create(
       {
         tenantId: actor.tenantId,
@@ -103,7 +110,7 @@ export function createAdminChangeGate({
           operationHash,
           reason,
           createdAt: now,
-          expiresAt: new Date(now.getTime() + ADMIN_CHANGE_DEFAULT_TTL_HOURS * 3600 * 1000),
+          expiresAt: new Date(now.getTime() + ttl * 3600 * 1000),
         },
       },
       tx,
@@ -124,6 +131,14 @@ export function createAdminChangeGate({
           subjectUserId: row.subjectUserId,
           privilegedKeys:
             operation.type === "role_keys_add" ? privilegedKeysIn(operation.addedKeys) : undefined,
+          ...(operation.type === "policy_relaxation"
+            ? {
+                policyDomain: operation.domain,
+                scopeType: operation.scopeType,
+                workspaceId: operation.workspaceId,
+                baseVersion: operation.baseVersion,
+              }
+            : {}),
         },
       },
       { tx },
@@ -161,8 +176,54 @@ export function createAdminChangeGate({
     return { mode: affected.has(actor.userId) ? "self_refused" : "waiver" };
   }
 
+  /**
+   * The gate of a policy RELAXATION (SPEC 6.4 point 4 and 5, 7.2): the one-administrator tenant (no approver other than the requester) applies
+   * the change at once and records `admin_change.single_admin_waiver`; otherwise a `policy_relaxation` request is filed (an identical open
+   * one of the same requester is returned instead of a duplicate). Call it inside the policy write's transaction, after validation.
+   * @param {{ tx: any, actor: { tenantId: string, userId: string, requestId?: string, ip?: string }, operation: any, reason: string }} input
+   * @returns {Promise<{ mode: "waiver" } | { mode: "pending", request: any }>}
+   */
+  async function screenPolicyRelaxation({ tx, actor, operation, reason }) {
+    const approvers = await authz.findApproverIds(actor.tenantId, tx);
+    const eligible = [...approvers].filter((id) => id !== actor.userId);
+    if (eligible.length === 0) {
+      await audit.tenant.record(
+        {
+          tenantId: actor.tenantId,
+          actorUserId: actor.userId,
+          action: AUDIT_ACTIONS.ADMIN_CHANGE_SINGLE_ADMIN_WAIVER,
+          targetType: "admin_change_request",
+          correlationId: actor.requestId,
+          ipAddress: actor.ip,
+          metadata: {
+            reason: ADMIN_CHANGE_REASONS.NO_ELIGIBLE_APPROVER,
+            operationType: operation.type,
+            operationHash: hashOperation(operation),
+            privilegedKeys: [],
+            policyDomain: operation.domain,
+            scopeType: operation.scopeType,
+          },
+        },
+        { tx },
+      );
+      return { mode: "waiver" };
+    }
+    const existing = await repository.findPendingByHash(
+      {
+        tenantId: actor.tenantId,
+        requestedByUserId: actor.userId,
+        operationHash: hashOperation(operation),
+      },
+      tx,
+    );
+    const request =
+      existing ?? (await createRequest({ tx, actor, kind: "policy_relaxation", operation, reason }));
+    return { mode: "pending", request };
+  }
+
   return Object.freeze({
     enabled,
+    screenPolicyRelaxation,
     decide,
     affectedUserIds,
     subjectUserOf,
@@ -230,11 +291,21 @@ export function createAdminChangeGate({
  * authorization service, the audit writer, the outbox and the configuration. With the approval flag off the gate always answers `direct`.
  * @param {{ infra: { db: any }, authz: { service: any }, audit: any, outbox: any, config: any }} app
  */
-export const createGateFromApp = (app) =>
-  createAdminChangeGate({
+export const createGateFromApp = (app) => {
+  const reader = createPolicyReader({
+    repository: createPolicyRepository({ db: app.infra.db }),
+    audit: app.audit,
+    config: app.config,
+    logger: app.log,
+  });
+  return createAdminChangeGate({
     repository: createAdminChangeRepository({ db: app.infra.db }),
     authz: app.authz.service,
     audit: app.audit,
     outbox: app.outbox,
     config: app.config,
+    ttlHours: async (tenantId, tx) =>
+      (await reader.getEffectiveApprovalPolicy({ tenantId, client: tx })).values
+        .adminChangeTtlHours,
   });
+};

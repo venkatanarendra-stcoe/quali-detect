@@ -42,6 +42,8 @@ const GROUP_BY_RESOURCE = Object.freeze({
   approval: "review_approval",
   remediation: "remediation",
   policy: "policy",
+  tenant_policy: "policy",
+  approval_policy: "policy",
   report: "report",
   integration: "integration",
   workspace_integration: "integration",

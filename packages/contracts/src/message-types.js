@@ -856,6 +856,20 @@ export const MESSAGE_TYPES = Object.freeze({
       })
       .strict(),
   }),
+  // A policy changed (docs/modules/identity-access-admin/SPEC.md 10, Phase 3): ids, the domain and the new version ONLY (never a value).
+  // `scopeKey` is "tenant" or the workspace id. Published in the transaction of the write while IAA_POLICY_APPROVAL_ENABLED is on.
+  "policy.updated": Object.freeze({
+    kind: "event",
+    scope: "tenant",
+    schemaVersion: 1,
+    payload: z
+      .object({
+        domain: z.enum(["approval", "access", "scan", "data"]),
+        scopeKey: z.union([z.literal("tenant"), uuid]),
+        version: z.number().int().min(1),
+      })
+      .strict(),
+  }),
   "identity.admin_change.decided": Object.freeze({
     kind: "event",
     scope: "tenant",

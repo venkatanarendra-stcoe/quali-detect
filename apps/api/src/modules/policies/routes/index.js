@@ -1,0 +1,202 @@
+import { NotFoundError } from "../../../errors/app-error.js";
+import { pendingApprovalResponseSchema } from "../../admin-changes/schemas/index.js";
+import { OPENAPI_TAG } from "../constants/index.js";
+import {
+  effectiveQuerySchema,
+  explainerResponseSchema,
+  noQuerySchema,
+  policyResponseSchema,
+  putPolicyBodySchema,
+  validatePolicyBodySchema,
+  validateResponseSchema,
+  versionListResponseSchema,
+  versionsQuerySchema,
+  workspaceParamsSchema,
+  writeResponseSchema,
+} from "../schemas/index.js";
+
+/**
+ * The workspace of `GET /policies/effective?workspaceId=`: loaded by id AND the session's tenant (another tenant's workspace and a missing one
+ * are the same 404), then checked against the caller's `policy.view` in that workspace like any workspace-scoped route.
+ */
+const queryWorkspaceScope = Object.freeze({
+  scopeType: "workspace",
+  async resolve(request, { tenantId, db }) {
+    const workspace = await db.workspace.findFirst({
+      where: { tenantId, id: request.query.workspaceId },
+      select: { id: true },
+    });
+    return workspace
+      ? { scope: { type: "workspace", workspaceId: workspace.id }, resource: workspace }
+      : null;
+  },
+});
+
+/**
+ * Approval policy routes (SPEC 9.3, Phase 3 wave 1). Tenant audience, the tenant from the session only. While `IAA_POLICY_APPROVAL_ENABLED`
+ * (with `IAA_ENABLED`) is off every route answers the identical 404 of an unknown route, before any permission is looked at; the workspace
+ * override routes also need `IAA_WORKSPACE_OVERRIDES_ENABLED`. Keys: reads `tenant_policy.view` (tenant) or the workspace `policy.view`;
+ * writes and the dry run `approval_policy.manage` (tenant key, also for a workspace override: the workspace key `policy.manage` is not
+ * used by any route).
+ * @param {{ controller: ReturnType<typeof import("../controllers/index.js").createPolicyController>, authz: any, config: any }} deps
+ * @returns {import("../../../lib/route-kit.js").RouteRegistrarFn}
+ */
+export const policyRoutes = ({ controller, authz, config }) =>
+  async function policies(app) {
+    const tags = [OPENAPI_TAG];
+    const routeConfig = { audience: "tenant" };
+    const flag = (name, enabled) =>
+      Object.assign(
+        async function policyFlag(_req, _res, next) {
+          if (!enabled()) throw new NotFoundError();
+          next();
+        },
+        { permission: null, flagName: name },
+      );
+    const policyOn = flag("policy", () => config?.iaa?.policyApprovalEnabled === true);
+    const overridesOn = flag("overrides", () => config?.iaa?.workspaceOverridesEnabled === true);
+    const view = authz.authorize("tenant_policy.view");
+    const manage = authz.authorize("approval_policy.manage");
+    const workspaceView = authz.authorize("policy.view", authz.scopes.workspace());
+    const effectiveWorkspaceView = authz.authorize("policy.view", queryWorkspaceScope);
+    /** The explainer: the workspace `policy.view` when a workspace is named, else `tenant_policy.view`. */
+    const effectiveAccess = Object.assign(
+      async function effectiveAccessAuthorize(req, res, next) {
+        return req.query?.workspaceId
+          ? effectiveWorkspaceView(req, res, next)
+          : view(req, res, next);
+      },
+      { permission: "tenant_policy.view" },
+    );
+
+    app.get(
+      "/policies/approval",
+      {
+        config: routeConfig,
+        rateLimit: "read",
+        preHandler: [policyOn, view],
+        schema: {
+          tags,
+          summary:
+            "The Approval and segregation-of-duties policy of the organization: stored values, effective policy, field definitions, floors and the version summary",
+          querystring: noQuerySchema,
+          response: { 200: policyResponseSchema },
+        },
+      },
+      controller.get,
+    );
+    app.put(
+      "/policies/approval",
+      {
+        config: routeConfig,
+        rateLimit: "write",
+        idempotent: true,
+        preHandler: [policyOn, manage],
+        schema: {
+          tags,
+          summary:
+            "Write the Approval policy (expectedVersion required). A tightening applies at once (200); a relaxation, or a change that mixes both, files a second-administrator request and changes nothing (202); 422 for a value below the floor or not available yet",
+          body: putPolicyBodySchema,
+          response: { 200: writeResponseSchema, 202: pendingApprovalResponseSchema },
+        },
+      },
+      controller.put,
+    );
+    app.post(
+      "/policies/approval/validate",
+      {
+        config: routeConfig,
+        rateLimit: "read",
+        preHandler: [policyOn, manage],
+        schema: {
+          tags,
+          summary:
+            "Dry run of a policy write: valid or the refusal code, relaxation yes or no, the response a write would give; writes nothing",
+          body: validatePolicyBodySchema,
+          response: { 200: validateResponseSchema },
+        },
+      },
+      controller.validate,
+    );
+    app.get(
+      "/policies/approval/versions",
+      {
+        config: routeConfig,
+        rateLimit: "read",
+        preHandler: [policyOn, view],
+        schema: {
+          tags,
+          summary: "Version history of the organization's Approval policy, newest first",
+          querystring: versionsQuerySchema,
+          response: { 200: versionListResponseSchema },
+        },
+      },
+      controller.versions,
+    );
+    app.get(
+      "/policies/effective",
+      {
+        config: routeConfig,
+        rateLimit: "read",
+        preHandler: [policyOn, effectiveAccess],
+        schema: {
+          tags,
+          summary:
+            "The effective-policy explainer: per field the effective value, its source (floor, tenant or workspace), the floor, the tenant and workspace values, clamped, enforced and supported",
+          querystring: effectiveQuerySchema,
+          response: { 200: explainerResponseSchema },
+        },
+      },
+      controller.effective,
+    );
+    app.get(
+      "/workspaces/:workspaceId/policies/approval",
+      {
+        config: routeConfig,
+        rateLimit: "read",
+        preHandler: [policyOn, overridesOn, workspaceView],
+        schema: {
+          tags,
+          summary: "The Approval policy override of one workspace and its effective policy",
+          params: workspaceParamsSchema,
+          querystring: noQuerySchema,
+          response: { 200: policyResponseSchema },
+        },
+      },
+      controller.getWorkspace,
+    );
+    app.put(
+      "/workspaces/:workspaceId/policies/approval",
+      {
+        config: routeConfig,
+        rateLimit: "write",
+        idempotent: true,
+        preHandler: [policyOn, overridesOn, manage],
+        schema: {
+          tags,
+          summary:
+            "Write the Approval policy override of a workspace of this organization (only the fields a workspace may override, only stricter than the organization's; a looser change is a relaxation)",
+          params: workspaceParamsSchema,
+          body: putPolicyBodySchema,
+          response: { 200: writeResponseSchema, 202: pendingApprovalResponseSchema },
+        },
+      },
+      controller.putWorkspace,
+    );
+    app.get(
+      "/workspaces/:workspaceId/policies/approval/versions",
+      {
+        config: routeConfig,
+        rateLimit: "read",
+        preHandler: [policyOn, overridesOn, workspaceView],
+        schema: {
+          tags,
+          summary: "Version history of a workspace's Approval policy override, newest first",
+          params: workspaceParamsSchema,
+          querystring: versionsQuerySchema,
+          response: { 200: versionListResponseSchema },
+        },
+      },
+      controller.workspaceVersions,
+    );
+  };

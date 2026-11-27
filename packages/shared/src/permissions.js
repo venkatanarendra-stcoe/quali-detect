@@ -36,6 +36,14 @@ export const PERMISSION_CATALOG = Object.freeze(
         "admin_change.approve",
         "Approve or reject a privileged change requested by another administrator",
       ],
+      [
+        "tenant_policy.view",
+        "Read the tenant policies, their version history and the effective-policy explainer",
+      ],
+      [
+        "approval_policy.manage",
+        "Change the Approval and segregation-of-duties policy of the organization and of its workspaces (a relaxation needs a second administrator)",
+      ],
     ]),
     ...define("workspace", [
       ["workspace.view", "See the workspace (gate for seeing anything inside it)"],
@@ -46,11 +54,11 @@ export const PERMISSION_CATALOG = Object.freeze(
       ["workspace.view_activity", "See workspace activity"],
       [
         "policy.view",
-        "Reserved: see workspace policy overrides (not enforced until the policy phases)",
+        "See the workspace policy override and the effective policy of the workspace (held by every built-in role)",
       ],
       [
         "policy.manage",
-        "Reserved: change workspace policy overrides (not enforced until the policy phases)",
+        "Reserved, required by no route: held by the Admin role only. Workspace policy overrides are written with the tenant key approval_policy.manage",
       ],
       ["repository.view", "See repositories"],
       ["repository.connect", "Connect repositories from a provider"],

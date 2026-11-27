@@ -1,6 +1,7 @@
 import { createGroupRepository } from "../groups/repositories/index.js";
 import { createGroupService } from "../groups/services/index.js";
 import { createRoleAssignmentRepository } from "../role-assignments/repositories/index.js";
+import { createPoliciesFromApp } from "../policies/index.js";
 import { createRoleAssignmentService } from "../role-assignments/services/index.js";
 import { createRoleRepository } from "../roles/repositories/index.js";
 import { createRoleService } from "../roles/services/index.js";
@@ -9,7 +10,7 @@ import { createAdminChangeController } from "./controllers/index.js";
 import { createAdminChangeRepository } from "./repositories/index.js";
 import { adminChangeRoutes } from "./routes/index.js";
 import { createOperationExecutors } from "./services/executors.js";
-import { createAdminChangeGate } from "./services/gate.js";
+import { createGateFromApp } from "./services/gate.js";
 import { createAdminChangeService } from "./services/index.js";
 
 export { MODULE_NAME };
@@ -18,13 +19,8 @@ export { MODULE_NAME };
 async function adminChangesPlugin(app) {
   const db = app.infra.db;
   const repository = createAdminChangeRepository({ db });
-  const gate = createAdminChangeGate({
-    repository,
-    authz: app.authz.service,
-    audit: app.audit,
-    outbox: app.outbox,
-    config: app.config,
-  });
+  const gate = createGateFromApp(app);
+  const { service: policies } = createPoliciesFromApp(app);
   // the real grant paths, used to EXECUTE an approved request (their own approval gate is skipped per call)
   const roleRepository = createRoleRepository({ db });
   const common = { authz: app.authz.service, audit: app.audit };
@@ -40,6 +36,7 @@ async function adminChangesPlugin(app) {
       rolesEnabled: app.config?.iaa?.rolesEnabled === true,
     }),
     roleRepository,
+    policies,
   });
   const service = createAdminChangeService({
     repository,
@@ -47,6 +44,7 @@ async function adminChangesPlugin(app) {
     authz: app.authz.service,
     audit: app.audit,
     executors,
+    policies,
   });
   await app.register(
     adminChangeRoutes({

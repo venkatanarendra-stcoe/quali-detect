@@ -27,6 +27,7 @@ model Workspace {
   pipelines         Pipeline[]
   userAssignments   UserRoleAssignment[]
   groupAssignments  GroupRoleAssignment[]
+  policyOverrides   WorkspacePolicyOverride[]
 
   @@unique([tenantId, name])
   @@unique([tenantId, id])

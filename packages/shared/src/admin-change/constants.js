@@ -17,9 +17,9 @@ export const ADMIN_GRANTABLE_WITHOUT_HOLDING = Object.freeze([
 
 /**
  * Privileged keys (SPEC 3.3): conferring any of them is a privileged grant that needs a second administrator while
- * `IAA_ADMIN_CHANGE_APPROVAL_ENABLED` is on. Phase 1 lists the tenant keys that exist; the policy-domain keys of later phases
- * (`approval_policy.manage`, `access_policy.manage`, `scan_policy.manage`, `data_policy.manage`) join the list in the phase that
- * adds them to the catalogue. `policy.manage` (workspace scope) is deliberately NOT privileged: it can only tighten.
+ * `IAA_ADMIN_CHANGE_APPROVAL_ENABLED` is on. Phase 1 lists the tenant keys that exist; `approval_policy.manage` joined in Phase 3
+ * (wave 1); the policy-domain keys of later phases (`access_policy.manage`, `scan_policy.manage`, `data_policy.manage`) join the list
+ * in the phase that adds them to the catalogue. `policy.manage` (workspace scope) is deliberately NOT privileged: it can only tighten.
  * @type {ReadonlyArray<string>}
  */
 export const PRIVILEGED_PERMISSION_KEYS = Object.freeze([
@@ -28,6 +28,7 @@ export const PRIVILEGED_PERMISSION_KEYS = Object.freeze([
   "user.manage",
   "group.manage",
   "admin_change.approve",
+  "approval_policy.manage",
 ]);
 
 const PRIVILEGED = new Set(PRIVILEGED_PERMISSION_KEYS);
@@ -46,8 +47,13 @@ export const ADMIN_CHANGE_KINDS = Object.freeze([
   "policy_relaxation",
   "retention_shortening",
 ]);
-/** The kinds whose operations exist in this release. */
+/** The kinds a person can file EXPLICITLY through `POST /admin-change-requests` (a policy relaxation is filed only by the policy write path). */
 export const ADMIN_CHANGE_AVAILABLE_KINDS = Object.freeze(["privileged_grant"]);
+/** The kinds whose operations an approval can execute (`policy_relaxation`: Phase 3, filed by `PUT /policies/...`). */
+export const ADMIN_CHANGE_EXECUTABLE_KINDS = Object.freeze([
+  "privileged_grant",
+  "policy_relaxation",
+]);
 
 /** Statuses of an admin change request; only `pending` can change (database trigger). */
 export const ADMIN_CHANGE_STATUSES = Object.freeze([
@@ -83,6 +89,10 @@ export const ADMIN_CHANGE_FAILURE_CODES = Object.freeze([
   "invalid_operation",
   "operation_tampered",
   "conflict",
+  // Phase 3: the policy version moved since the request was filed (a later tightening or another write must be re-reviewed)
+  "policy_version_changed",
+  // Phase 3: the stored values or the floors no longer allow the proposed values
+  "policy_invalid",
 ]);
 
 /** Reasons carried in `details.reason` of refusals of this module. */

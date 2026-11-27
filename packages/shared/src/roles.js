@@ -62,7 +62,7 @@ export const BUILT_IN_ROLES = Object.freeze([
       "workspace.manage_members",
       "workspace.view_roles",
       "workspace.view_activity",
-      "policy.manage",
+      "tenant_policy.view",
       "repository.connect",
       "repository.sync",
       "repository.toggle",

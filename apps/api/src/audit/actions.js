@@ -40,6 +40,14 @@ export const AUDIT_ACTIONS = Object.freeze({
   ADMIN_CHANGE_FAILED: "admin_change.failed",
   ADMIN_CHANGE_APPROVAL_DENIED: "admin_change.approval_denied",
   ADMIN_CHANGE_SINGLE_ADMIN_WAIVER: "admin_change.single_admin_waiver",
+  // Approval and segregation-of-duties policy (IAA_POLICY_APPROVAL_ENABLED, docs/modules/identity-access-admin/AS_BUILT_P3A.md). Metadata: domain,
+  // scope, versions, field names, the before and after VALUES (numbers and booleans: a policy holds no secret) and the writer's change note.
+  // `policy.clamped` has no actor (system): a stored value was weaker than the floor or beyond what the platform honours and was clamped on read.
+  // `policy.floor_violation_denied` is a refusal (written after the refused write): reason code and field names only.
+  POLICY_APPROVAL_UPDATED: "policy.approval_updated",
+  POLICY_WORKSPACE_OVERRIDE_UPDATED: "policy.workspace_override_updated",
+  POLICY_CLAMPED: "policy.clamped",
+  POLICY_FLOOR_VIOLATION_DENIED: "policy.floor_violation_denied",
   // Directory
   USER_INVITED: "user.invited",
   USER_ACTIVATED: "user.activated",

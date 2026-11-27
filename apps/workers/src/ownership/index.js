@@ -148,6 +148,25 @@ const RESOURCE_CHECKS = {
     ]),
   ),
   // An admin change event: the request, its requester and its subject must belong to the message's tenant (ids only; ADR-003).
+  // A policy event: the policy row (tenant row, or the override row of a workspace of THIS tenant) must exist for the tenant (ADR-003).
+  "policy.updated": async (db, message) => {
+    const { domain, scopeKey } = message.payload;
+    if (scopeKey === "tenant")
+      return Boolean(
+        await db.tenantPolicy.findUnique({
+          where: { tenantId_domain: { tenantId: message.tenantId, domain } },
+          select: { domain: true },
+        }),
+      );
+    return Boolean(
+      await db.workspacePolicyOverride.findUnique({
+        where: {
+          tenantId_workspaceId_domain: { tenantId: message.tenantId, workspaceId: scopeKey, domain },
+        },
+        select: { domain: true },
+      }),
+    );
+  },
   "identity.admin_change.requested": async (db, message) => adminChangeInTenant(db, message),
   "identity.admin_change.decided": async (db, message) => adminChangeInTenant(db, message),
   "organization.workspace.created": async (db, message) =>

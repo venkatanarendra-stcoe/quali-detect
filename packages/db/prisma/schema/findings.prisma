@@ -280,6 +280,9 @@ model FindingException {
   decidedAt               DateTime?       @map("decided_at") @db.Timestamptz(6)
   endedAt                 DateTime?       @map("ended_at") @db.Timestamptz(6)
   createdAt               DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  /// The tenant and workspace policy versions in force at the request (stamped by the database trigger at INSERT; null when no policy row existed).
+  policyVersion           Int?            @map("policy_version")
+  workspacePolicyVersion  Int?            @map("workspace_policy_version")
 
   finding   Finding           @relation("FindingExceptions", fields: [tenantId, workspaceId, repositoryId, pipelineId, findingId], references: [tenantId, workspaceId, repositoryId, pipelineId, id], onDelete: Restrict, map: "finding_exceptions_finding_fkey")
   pendingOn Finding[]         @relation("FindingPendingException")
@@ -307,6 +310,9 @@ model FindingApproval {
   decision       String
   comment        String?
   createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  /// The tenant and workspace policy versions in force at the decision (stamped by the database trigger at INSERT; null when no policy row existed).
+  policyVersion          Int? @map("policy_version")
+  workspacePolicyVersion Int? @map("workspace_policy_version")
 
   finding   Finding           @relation(fields: [tenantId, workspaceId, repositoryId, pipelineId, findingId], references: [tenantId, workspaceId, repositoryId, pipelineId, id], onDelete: Restrict, map: "finding_approvals_finding_fkey")
   review    FindingReview?    @relation(fields: [tenantId, findingId, reviewId], references: [tenantId, findingId, id], onDelete: Restrict, map: "finding_approvals_review_fkey")

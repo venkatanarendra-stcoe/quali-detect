@@ -1,0 +1,62 @@
+// ---------------------------------------------------------------- Policies (docs/modules/identity-access-admin/SPEC.md 6, 8.1; APPROVAL_SOD_DESIGN.md)
+// Phase 3: the stored policy of a tenant and the overrides of its workspaces, plus the immutable version history. No row means "floor defaults".
+// Structural CHECKs, the composite foreign keys to the membership and the admin-change request, the guard triggers (a version moves up by one,
+// the history is insert-only) and the SQL function `qm_effective_approval_limits` live in the migration SQL because Prisma cannot express them.
+// Only the foreign keys to `tenants` and `workspaces` are declared as relations here.
+
+/// The tenant-wide policy of one domain (Phase 3: `approval`). `values` holds only the fields the tenant tightened.
+model TenantPolicy {
+  tenantId        String   @map("tenant_id") @db.Uuid
+  domain          String
+  version         Int      @default(1)
+  schemaVersion   Int      @default(1) @map("schema_version")
+  values          Json
+  effectiveFrom   DateTime @default(now()) @map("effective_from") @db.Timestamptz(6)
+  updatedByUserId String   @map("updated_by_user_id") @db.Uuid
+  updatedAt       DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@id([tenantId, domain])
+  @@map("tenant_policies")
+}
+
+/// A workspace override of one domain (`approval` or `scan`): only fields tighter than the tenant's.
+model WorkspacePolicyOverride {
+  tenantId        String   @map("tenant_id") @db.Uuid
+  workspaceId     String   @map("workspace_id") @db.Uuid
+  domain          String
+  version         Int      @default(1)
+  schemaVersion   Int      @default(1) @map("schema_version")
+  values          Json
+  effectiveFrom   DateTime @default(now()) @map("effective_from") @db.Timestamptz(6)
+  updatedByUserId String   @map("updated_by_user_id") @db.Uuid
+  updatedAt       DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  tenant    Tenant    @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  workspace Workspace @relation(fields: [tenantId, workspaceId], references: [tenantId, id], onDelete: Cascade)
+
+  @@id([tenantId, workspaceId, domain])
+  @@map("workspace_policy_overrides")
+}
+
+/// One immutable row per policy write (insert-only by trigger). `scopeKey` is 'tenant' or the workspace id (no foreign key: the history
+/// outlives the workspace). `adminChangeRequestId` links a relaxation executed by a second administrator.
+model PolicyVersion {
+  tenantId             String   @map("tenant_id") @db.Uuid
+  scopeKey             String   @map("scope_key")
+  domain               String
+  version              Int
+  schemaVersion        Int      @default(1) @map("schema_version")
+  values               Json
+  createdByUserId      String   @map("created_by_user_id") @db.Uuid
+  createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  changeNote           String   @map("change_note")
+  adminChangeRequestId String?  @map("admin_change_request_id") @db.Uuid
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@id([tenantId, scopeKey, domain, version])
+  @@index([tenantId, scopeKey, domain, createdAt(sort: Desc)], map: "policy_versions_created_idx")
+  @@map("policy_versions")
+}

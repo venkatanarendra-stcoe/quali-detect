@@ -11,6 +11,7 @@ import { groupsModule } from "./groups/index.js";
 import { identityAdminModule } from "./identity-admin/index.js";
 import { identityModule } from "./identity/index.js";
 import { platformAuditLogsModule } from "./platform-audit-logs/index.js";
+import { policiesModule } from "./policies/index.js";
 import { platformIdentityModule } from "./platform-identity/index.js";
 import { platformTenantsModule } from "./platform-tenants/index.js";
 import { roleAssignmentsModule } from "./role-assignments/index.js";
@@ -47,4 +48,5 @@ export const modules = [
   findingsModule,
   reportingModule,
   adminChangesModule,
+  policiesModule,
 ];

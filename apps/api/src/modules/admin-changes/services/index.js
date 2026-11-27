@@ -4,6 +4,7 @@ import {
   ADMIN_CHANGE_REASONS,
   PRIVILEGED_PERMISSION_KEYS,
   can,
+  policyRelaxationOperationSchema,
   privilegedGrantOperationSchema,
   privilegedKeysIn,
 } from "@qmentisai/shared";
@@ -26,6 +27,7 @@ const REQUIRED_KEY = Object.freeze({
   group_member_add: "group.manage",
   role_keys_add: "role.manage",
   role_reassign_delete: "role.manage",
+  policy_relaxation: "approval_policy.manage",
 });
 
 /** Thrown inside a probe so the savepoint is rolled back and nothing persists. */
@@ -46,6 +48,13 @@ export function failureCodeOf(error) {
       return "guard_refused";
     case ERROR_CODES.CONFLICT:
       return "conflict";
+    case ERROR_CODES.POLICY_VERSION_CHANGED:
+      return "policy_version_changed";
+    case ERROR_CODES.POLICY_BELOW_FLOOR:
+    case ERROR_CODES.POLICY_VALUE_NOT_SUPPORTED:
+    case ERROR_CODES.WORKSPACE_WEAKER_THAN_TENANT:
+    case ERROR_CODES.POLICY_UNSATISFIABLE:
+      return "policy_invalid";
     default:
       return null;
   }
@@ -57,7 +66,8 @@ export function failureCodeOf(error) {
  * request `failed` in that transaction and executes nothing). The tenant and the user come from the session only.
  * @param {{ repository: ReturnType<typeof import("../repositories/index.js").createAdminChangeRepository>, gate: ReturnType<typeof import("./gate.js").createAdminChangeGate>,
  *   authz: any, audit: any,
- *   executors: Record<string, (actor: any, operation: any, tx: any, context: { requestId: string, approvedByUserId: string }) => Promise<unknown>>,
+ *   executors: Record<string, (actor: any, operation: any, tx: any, context: { requestId: string, approvedByUserId: string, reason?: string }) => Promise<unknown>>,
+ *   policies?: { describeRelaxation: (tenantId: string, operation: any, client?: any) => Promise<any> },
  *   clock?: () => Date }} deps
  */
 export function createAdminChangeService({
@@ -66,6 +76,7 @@ export function createAdminChangeService({
   authz,
   audit,
   executors,
+  policies,
   clock = () => new Date(),
 }) {
   const target = (id) => ({ targetType: "admin_change_request", targetId: id });
@@ -145,6 +156,8 @@ export function createAdminChangeService({
       names.roleName = (
         await repository.findRole({ tenantId, id: operation.roleId }, client)
       )?.name;
+    } else if (operation.type === "policy_relaxation" && policies) {
+      names.policyChange = await policies.describeRelaxation(tenantId, operation, client);
     } else if (operation.type === "role_reassign_delete") {
       names.roleName = (
         await repository.findRole({ tenantId, id: operation.roleId }, client)
@@ -459,7 +472,11 @@ export function createAdminChangeService({
               throw new ConflictError("The request changed since you reviewed it.", {
                 details: { reason: ADMIN_CHANGE_REASONS.OPERATION_HASH_MISMATCH },
               });
-            const parsed = privilegedGrantOperationSchema.safeParse(stored);
+            const parsed = (
+              row.kind === "policy_relaxation"
+                ? policyRelaxationOperationSchema
+                : privilegedGrantOperationSchema
+            ).safeParse(stored);
             if (!parsed.success) return markFailed(fresh, row, tx, "invalid_operation");
             const principal = await repository.loadPrincipal(
               { tenantId: fresh.tenantId, userId: row.requestedByUserId },
@@ -486,6 +503,7 @@ export function createAdminChangeService({
               await executors[parsed.data.type](requester, parsed.data, tx, {
                 requestId: id,
                 approvedByUserId: fresh.userId,
+                reason: row.reason,
               });
             } catch (error) {
               await tx.$executeRawUnsafe("ROLLBACK TO SAVEPOINT admin_change_apply");
@@ -546,6 +564,17 @@ export function createAdminChangeService({
       })();
       if (outcome.expired)
         throw new AppError(ERROR_CODES.ADMIN_CHANGE_EXPIRED, "This request has expired.");
+      if (outcome.failed === "policy_version_changed")
+        throw new AppError(
+          ERROR_CODES.POLICY_VERSION_CHANGED,
+          "The policy changed since this relaxation was requested: review it again.",
+          {
+            details: {
+              reason: ADMIN_CHANGE_REASONS.REVALIDATION_FAILED,
+              failureCode: outcome.failed,
+            },
+          },
+        );
       if (outcome.failed)
         throw new ConflictError(
           "The change could not be applied: the situation changed since it was requested.",

@@ -159,6 +159,55 @@ export function createPolicyRepository({ db }) {
         where: { tenantId, id: workspaceId },
         select: { id: true, name: true, status: true },
       }),
+    /**
+     * Every role (the tenant's custom roles and the global built-in roles) with its keys among `keys`. Read-only; the role scan of the
+     * review-and-approve rule (A6).
+     * @param {{ tenantId: string, keys: readonly string[] }} input
+     * @returns {Promise<Array<{ roleId: string, name: string, kind: string, keys: string[] }>>}
+     */
+    async listRolesHoldingKeys({ tenantId, keys }, client = db) {
+      const rows = await client.rolePermission.findMany({
+        where: {
+          permissionKey: { in: [...keys] },
+          role: { OR: [{ tenantId }, { tenantId: null, kind: "built_in" }] },
+        },
+        select: { roleId: true, permissionKey: true, role: { select: { name: true, kind: true } } },
+      });
+      const roles = new Map();
+      for (const row of rows) {
+        const entry = roles.get(row.roleId) ?? {
+          roleId: row.roleId,
+          name: row.role.name,
+          kind: row.role.kind,
+          keys: [],
+        };
+        entry.keys.push(row.permissionKey);
+        roles.set(row.roleId, entry);
+      }
+      return [...roles.values()];
+    },
+    /**
+     * Active, unexpired assignment counts per role id in THIS tenant (user and group assignments together).
+     * @param {{ tenantId: string, roleIds: string[], now: Date }} input
+     * @returns {Promise<Map<string, number>>}
+     */
+    async countActiveAssignments({ tenantId, roleIds, now }, client = db) {
+      if (roleIds.length === 0) return new Map();
+      const where = {
+        tenantId,
+        roleId: { in: roleIds },
+        status: "active",
+        OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
+      };
+      const [users, groups] = await Promise.all([
+        client.userRoleAssignment.groupBy({ by: ["roleId"], where, _count: { _all: true } }),
+        client.groupRoleAssignment.groupBy({ by: ["roleId"], where, _count: { _all: true } }),
+      ]);
+      const counts = new Map();
+      for (const row of [...users, ...groups])
+        counts.set(row.roleId, (counts.get(row.roleId) ?? 0) + row._count._all);
+      return counts;
+    },
     /** Whether `policy.clamped` was already audited for this scope, domain and version. */
     async hasClampAudit({ tenantId, targetType, targetId, domain, version }, client = db) {
       const row = await client.auditLog.findFirst({

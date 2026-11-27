@@ -475,6 +475,14 @@ export function createFindingsRepository({ db }) {
             select: { approverUserId: true },
           })
         : null;
+      // The decision stamp of the current review (IAA Phase 3D fix 4): the policy versions in force when it was DECIDED, from its approval row
+      const reviewApproval = review
+        ? await db.findingApproval.findFirst({
+            where: { tenantId, findingId, reviewId: review.id },
+            orderBy: { createdAt: "desc" },
+            select: { policyVersion: true, workspacePolicyVersion: true },
+          })
+        : null;
       // Part B: everyone who may NOT approve or reject a decision on this finding (SPEC SOD-1): any reviewer of any round and any
       // requester of an exception. The per-caller `lifecycle.allowedActions` (the mapper) needs them; ids only, never exposed.
       const [sodReviewers, sodRequesters] = await Promise.all([
@@ -515,7 +523,9 @@ export function createFindingsRepository({ db }) {
         advisory,
         advisoryPending,
         advisoryHint: hint ? { suggestion: hint.suggestion, confidence: hint.confidence } : null,
-        review: review ? { ...review, reviewer: userRef(names, review.reviewerUserId) } : null,
+        review: review
+          ? { ...review, reviewer: userRef(names, review.reviewerUserId), approval: reviewApproval }
+          : null,
         exception: lastException
           ? {
               ...lastException,
@@ -570,6 +580,7 @@ export function createFindingsRepository({ db }) {
         UNION ALL
         SELECT 'review', id::text, created_at, 'user', reviewer_user_id::text, NULL, NULL, NULL, 'review_recorded', rationale,
                jsonb_build_object('decision', decision, 'state', state, 'severityOverride', severity_override::text)
+               || jsonb_strip_nulls(jsonb_build_object('policyVersion', policy_version, 'workspacePolicyVersion', workspace_policy_version))
           FROM finding_reviews WHERE ${f}
         UNION ALL
         SELECT 'approval', id::text, created_at, 'user', approver_user_id::text, NULL, NULL, NULL, 'approval_' || decision, comment,

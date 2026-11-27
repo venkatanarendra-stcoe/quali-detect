@@ -30,3 +30,14 @@ export const validatePolicyBodySchema = z
     workspaceId: z.string().uuid().optional(),
   })
   .strict();
+
+/**
+ * Body of `POST /policies/approval/reset` and `POST /workspaces/{id}/policies/approval/reset`: the way back to the floor defaults (the stored
+ * values become an empty object). Always against a version (0: no row) and with a note. Strict.
+ */
+export const resetPolicyBodySchema = z
+  .object({
+    expectedVersion: z.number().int().min(0),
+    changeNote: policyChangeNoteSchema,
+  })
+  .strict();

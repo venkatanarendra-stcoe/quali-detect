@@ -13,6 +13,7 @@ import { CHANGE_NOTE_MAX, changeNoteProblem } from "../schemas/change-note.js";
 import { describePolicyError } from "../schemas/errors.js";
 import { directionOf, limitsOf, toPutValues, unitFor } from "../services/policy-mapper.js";
 import { Banner, InfoNote, NotAvailableYet, RequestCreated } from "./policy-bits.jsx";
+import { ResetPolicyControl } from "./reset-policy-dialog.jsx";
 
 /** The text under a control: what is allowed in the direction the person may go without a second administrator. */
 function directionHint(def, allowLoosen) {
@@ -173,9 +174,11 @@ function ValidationResult({ result, error }) {
  * ceiling can only go DOWN, a minimum only UP and a switch only off to on; loosening is offered as a REQUEST behind an explicit choice
  * (the API answers 202 and a second administrator decides). It sends every editable field at its edited value because the API replaces
  * the stored values; the API decides what counts as a relaxation, this form only mirrors it for explanation.
- * @param {{ view: ReturnType<typeof import("../services/policy-mapper.js").toPolicyView>, workspaceId?: string | null, onReload: () => void }} props
+ * `onWarnings` receives the `warnings` of a save that turned the review-and-approve rule on (the roles that already combine the two); the
+ * page owns it because the editor remounts when the version moves.
+ * @param {{ view: ReturnType<typeof import("../services/policy-mapper.js").toPolicyView>, workspaceId?: string | null, onReload: () => void, onWarnings?: (warnings: any) => void }} props
  */
-export function PolicyEditor({ view, workspaceId = null, onReload }) {
+export function PolicyEditor({ view, workspaceId = null, onReload, onWarnings }) {
   const baseline = useMemo(
     () => Object.fromEntries(view.fields.map((def) => [def.field, def.baseline])),
     [view],
@@ -260,6 +263,7 @@ export function PolicyEditor({ view, workspaceId = null, onReload }) {
         reset();
         return;
       }
+      if (result?.warnings?.reviewApproveRoles) onWarnings?.(result.warnings);
       toast.success(result?.changed === false ? "Nothing changed" : "Policy saved", {
         description:
           result?.changed === false
@@ -397,6 +401,16 @@ export function PolicyEditor({ view, workspaceId = null, onReload }) {
       ) : null}
 
       <div className="sticky -bottom-4 -mx-1 flex flex-wrap items-center justify-end gap-2 border-t border-border bg-background px-1 pt-3 pb-4">
+        <div className="mr-auto">
+          <ResetPolicyControl
+            view={view}
+            workspaceId={workspaceId}
+            onRequest={(created) => {
+              setRequest(created);
+              notifyPending(created.requestId);
+            }}
+          />
+        </div>
         <Button
           type="button"
           variant="ghost"

@@ -1,6 +1,8 @@
 import { AppPageLayout } from "@qmentisai/ui";
 import { ChevronLeft, Scale } from "lucide-react";
+import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
+import { Button } from "@/components/ui/button.jsx";
 import { EmptyState } from "@/components/states/empty-state.jsx";
 import { QueryErrorState } from "@/components/states/error-state.jsx";
 import { Skeleton } from "@/components/ui/skeleton.jsx";
@@ -12,6 +14,7 @@ import { PolicyEditor } from "../components/policy-editor.jsx";
 import { Banner, InfoNote } from "../components/policy-bits.jsx";
 import { VersionsPanel } from "../components/versions-panel.jsx";
 import { FIELD_META, POLICY_MESSAGES } from "../constants/index.js";
+import { RoleCombinationPanel } from "../components/role-combination-panel.jsx";
 import { useEffectivePolicy, usePolicy } from "../hooks/use-policies.js";
 
 const TABS = ["effective", "edit", "versions", "workspaces"];
@@ -65,6 +68,7 @@ function EffectiveTab() {
 
 function EditTab() {
   const query = usePolicy(null);
+  const [warnings, setWarnings] = useState(null);
   if (query.isPending) return <Loading label="Loading the policy…" />;
   if (query.isError) return <PolicyQueryState error={query.error} onRetry={query.refetch} />;
   return (
@@ -77,7 +81,24 @@ function EditTab() {
           </Banner>
         </div>
       ) : null}
-      <PolicyEditor key={query.data.version} view={query.data} onReload={() => query.refetch()} />
+      {warnings ? (
+        <div className="mb-4 space-y-2">
+          <RoleCombinationPanel
+            roles={warnings.reviewApproveRoles}
+            truncated={warnings.truncated}
+            title="The rule is on, and some roles already combine review and approve"
+          />
+          <Button size="sm" variant="ghost" onClick={() => setWarnings(null)}>
+            Dismiss
+          </Button>
+        </div>
+      ) : null}
+      <PolicyEditor
+        key={query.data.version}
+        view={query.data}
+        onReload={() => query.refetch()}
+        onWarnings={setWarnings}
+      />
     </>
   );
 }

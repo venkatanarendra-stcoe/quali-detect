@@ -114,9 +114,14 @@ function DecisionBlock({ finding }) {
         </p>
       ) : null}
       <Untrusted className="mt-2 block text-sm">{review.rationale}</Untrusted>
-      {finding.status !== "awaiting_approval" && policyStamp(finding.review.approval ?? review) ? (
-        <p className="mt-2 text-xs text-muted-foreground">
-          {policyStamp(finding.review.approval ?? review)}
+      {policyStamp(review, "Submitted") ? (
+        <p className="mt-2 text-xs text-muted-foreground" data-testid="review-submitted-stamp">
+          {policyStamp(review, "Submitted")}
+        </p>
+      ) : null}
+      {finding.status !== "awaiting_approval" && policyStamp(review.approval) ? (
+        <p className="text-xs text-muted-foreground" data-testid="review-decided-stamp">
+          {policyStamp(review.approval)}
         </p>
       ) : null}
     </Card>
@@ -165,8 +170,8 @@ function ExceptionBlock({ finding, workspaceId, onReload }) {
         ) : null}
       </p>
       <Untrusted className="mt-2 block text-sm">{exception.justification}</Untrusted>
-      {!pending && policyStamp(exception) ? (
-        <p className="mt-2 text-xs text-muted-foreground">{policyStamp(exception)}</p>
+      {policyStamp(exception, "Submitted") ? (
+        <p className="mt-2 text-xs text-muted-foreground">{policyStamp(exception, "Submitted")}</p>
       ) : null}
     </Card>
   );

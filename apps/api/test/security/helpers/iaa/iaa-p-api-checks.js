@@ -1246,7 +1246,7 @@ const IAAP_16 = {
 
 const IAAP_17 = {
   id: "IAAP-17",
-  name: "Workspace overrides: only the overridable fields (A6 and A7 are 400), only STRICTER than the organization's (a looser value is 422 WORKSPACE_WEAKER_THAN_TENANT and nothing is saved), a value equal to the organization's is dropped; the effective policy is the strictest of floor, tenant and workspace with the right source; the tenant policy is untouched; dropping or loosening an override is a relaxation (202); a later tenant tightening beyond the override wins; the override has its own version history; the workspace override routes need the overrides flag (off: identical 404, the explainer then ignores overrides)",
+  name: "Workspace overrides: only the overridable fields (A6 and A7 are 400), only STRICTER than the organization's (a looser value is 422 WORKSPACE_WEAKER_THAN_TENANT and nothing is saved), a value equal to the organization's is dropped; the effective policy is the strictest of floor, tenant and workspace with the right source; the tenant policy is untouched; dropping or loosening an override is a relaxation (202); a later tenant tightening beyond the override wins; the override has its own version history; the workspace override routes need the overrides flag (off: identical 404, the explainer still shows a stored override: Phase 3D release gate)",
   async run(c) {
     const p = [];
     const { apis, api, s, adm1, adm2 } = await setup(c);
@@ -1467,9 +1467,9 @@ const IAAP_17 = {
     ).fields["exceptionMaxDays.acceptRisk"];
     same(
       p,
-      "the explainer ignores overrides while the flag is off",
+      "the explainer still reads a stored override while the override flag is off (release gate, Phase 3D)",
       [ignored.workspace, ignored.source],
-      [null, "tenant"],
+      [30, "tenant"],
     );
     await resetPolicies(c.db, s.tenantId);
     return p;
@@ -1846,7 +1846,7 @@ const ROUTES_OFF = [
 
 const IAAP_20 = {
   id: "IAAP-20",
-  name: "Flags: with IAA_POLICY_APPROVAL_ENABLED off (or IAA_ENABLED off) every policy route answers the IDENTICAL 404 of an unknown route (also for an administrator), the workspace routes too, and NOTHING is written (no row, no version, no audit, no event); readers get the floor-default policy WITHOUT touching the policy tables (a repository that throws is never called); with the flag on the same reader reads the rows; policy values stored while the flag was on are ignored by the reader while it is off",
+  name: "Flags: with IAA_POLICY_APPROVAL_ENABLED off (or IAA_ENABLED off) every policy route answers the IDENTICAL 404 of an unknown route (also for an administrator), the workspace routes too, and NOTHING is written (no row, no version, no audit, no event); a reader whose flag is off still reads and enforces a stored row (Phase 3D: release gate, not kill-switch; `enabled` is false) and gives the floor defaults for a tenant with no row",
   async run(c) {
     const p = [];
     const { apis, api, s, adm1 } = await setup(c);
@@ -1889,18 +1889,10 @@ const IAAP_20 = {
       ],
       [rows0, audits0, events0],
     );
-    // readers: floor default without touching the tables
-    const boom = new Proxy(
-      {},
-      {
-        get: () => () => {
-          throw new Error("the policy tables were touched while the flag is off");
-        },
-      },
-    );
+    // readers (Phase 3D, release gate): with the flag off a stored row IS read, `enabled` says false
     const offReader = createPolicyReader({
-      repository: boom,
-      audit: null,
+      repository: createPolicyRepository({ db: c.db }),
+      audit: createAuditService({ db: c.db, logger: silent }),
       config: { iaa: { policyApprovalEnabled: false, workspaceOverridesEnabled: false } },
       logger: silent,
     });
@@ -1910,9 +1902,14 @@ const IAAP_20 = {
     });
     same(
       p,
-      "flag off: the floor default",
-      [floor.values.minRationaleChars, floor.enabled, floor.clamped, floor.versions],
-      [10, false, [], { tenant: null, workspace: null }],
+      "flag off: the stored policy is read, enabled false",
+      [
+        floor.values.minRationaleChars,
+        floor.enabled,
+        floor.clamped,
+        floor.versions.tenant !== null,
+      ],
+      [40, false, [], true],
     );
     const onReader = createPolicyReader({
       repository: createPolicyRepository({ db: c.db }),

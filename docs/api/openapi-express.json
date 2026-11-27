@@ -56117,6 +56117,37 @@
                                 "submittedAt": {
                                   "type": "string",
                                   "format": "date-time"
+                                },
+                                "policyVersion": {
+                                  "type": "integer",
+                                  "nullable": true,
+                                  "minimum": 1
+                                },
+                                "workspacePolicyVersion": {
+                                  "type": "integer",
+                                  "nullable": true,
+                                  "minimum": 1
+                                },
+                                "approval": {
+                                  "type": "object",
+                                  "nullable": true,
+                                  "properties": {
+                                    "policyVersion": {
+                                      "type": "integer",
+                                      "nullable": true,
+                                      "minimum": 1
+                                    },
+                                    "workspacePolicyVersion": {
+                                      "type": "integer",
+                                      "nullable": true,
+                                      "minimum": 1
+                                    }
+                                  },
+                                  "required": [
+                                    "policyVersion",
+                                    "workspacePolicyVersion"
+                                  ],
+                                  "additionalProperties": false
                                 }
                               },
                               "required": [
@@ -56125,7 +56156,10 @@
                                 "rationale",
                                 "reviewer",
                                 "severityOverride",
-                                "submittedAt"
+                                "submittedAt",
+                                "policyVersion",
+                                "workspacePolicyVersion",
+                                "approval"
                               ],
                               "additionalProperties": false
                             }
@@ -60621,6 +60655,37 @@
                                 "submittedAt": {
                                   "type": "string",
                                   "format": "date-time"
+                                },
+                                "policyVersion": {
+                                  "type": "integer",
+                                  "nullable": true,
+                                  "minimum": 1
+                                },
+                                "workspacePolicyVersion": {
+                                  "type": "integer",
+                                  "nullable": true,
+                                  "minimum": 1
+                                },
+                                "approval": {
+                                  "type": "object",
+                                  "nullable": true,
+                                  "properties": {
+                                    "policyVersion": {
+                                      "type": "integer",
+                                      "nullable": true,
+                                      "minimum": 1
+                                    },
+                                    "workspacePolicyVersion": {
+                                      "type": "integer",
+                                      "nullable": true,
+                                      "minimum": 1
+                                    }
+                                  },
+                                  "required": [
+                                    "policyVersion",
+                                    "workspacePolicyVersion"
+                                  ],
+                                  "additionalProperties": false
                                 }
                               },
                               "required": [
@@ -60629,7 +60694,10 @@
                                 "rationale",
                                 "reviewer",
                                 "severityOverride",
-                                "submittedAt"
+                                "submittedAt",
+                                "policyVersion",
+                                "workspacePolicyVersion",
+                                "approval"
                               ],
                               "additionalProperties": false
                             }
@@ -62090,6 +62158,37 @@
                                 "submittedAt": {
                                   "type": "string",
                                   "format": "date-time"
+                                },
+                                "policyVersion": {
+                                  "type": "integer",
+                                  "nullable": true,
+                                  "minimum": 1
+                                },
+                                "workspacePolicyVersion": {
+                                  "type": "integer",
+                                  "nullable": true,
+                                  "minimum": 1
+                                },
+                                "approval": {
+                                  "type": "object",
+                                  "nullable": true,
+                                  "properties": {
+                                    "policyVersion": {
+                                      "type": "integer",
+                                      "nullable": true,
+                                      "minimum": 1
+                                    },
+                                    "workspacePolicyVersion": {
+                                      "type": "integer",
+                                      "nullable": true,
+                                      "minimum": 1
+                                    }
+                                  },
+                                  "required": [
+                                    "policyVersion",
+                                    "workspacePolicyVersion"
+                                  ],
+                                  "additionalProperties": false
                                 }
                               },
                               "required": [
@@ -62098,7 +62197,10 @@
                                 "rationale",
                                 "reviewer",
                                 "severityOverride",
-                                "submittedAt"
+                                "submittedAt",
+                                "policyVersion",
+                                "workspacePolicyVersion",
+                                "approval"
                               ],
                               "additionalProperties": false
                             }
@@ -63544,6 +63646,37 @@
                                 "submittedAt": {
                                   "type": "string",
                                   "format": "date-time"
+                                },
+                                "policyVersion": {
+                                  "type": "integer",
+                                  "nullable": true,
+                                  "minimum": 1
+                                },
+                                "workspacePolicyVersion": {
+                                  "type": "integer",
+                                  "nullable": true,
+                                  "minimum": 1
+                                },
+                                "approval": {
+                                  "type": "object",
+                                  "nullable": true,
+                                  "properties": {
+                                    "policyVersion": {
+                                      "type": "integer",
+                                      "nullable": true,
+                                      "minimum": 1
+                                    },
+                                    "workspacePolicyVersion": {
+                                      "type": "integer",
+                                      "nullable": true,
+                                      "minimum": 1
+                                    }
+                                  },
+                                  "required": [
+                                    "policyVersion",
+                                    "workspacePolicyVersion"
+                                  ],
+                                  "additionalProperties": false
                                 }
                               },
                               "required": [
@@ -63552,7 +63685,10 @@
                                 "rationale",
                                 "reviewer",
                                 "severityOverride",
-                                "submittedAt"
+                                "submittedAt",
+                                "policyVersion",
+                                "workspacePolicyVersion",
+                                "approval"
                               ],
                               "additionalProperties": false
                             }
@@ -64995,6 +65131,37 @@
                                 "submittedAt": {
                                   "type": "string",
                                   "format": "date-time"
+                                },
+                                "policyVersion": {
+                                  "type": "integer",
+                                  "nullable": true,
+                                  "minimum": 1
+                                },
+                                "workspacePolicyVersion": {
+                                  "type": "integer",
+                                  "nullable": true,
+                                  "minimum": 1
+                                },
+                                "approval": {
+                                  "type": "object",
+                                  "nullable": true,
+                                  "properties": {
+                                    "policyVersion": {
+                                      "type": "integer",
+                                      "nullable": true,
+                                      "minimum": 1
+                                    },
+                                    "workspacePolicyVersion": {
+                                      "type": "integer",
+                                      "nullable": true,
+                                      "minimum": 1
+                                    }
+                                  },
+                                  "required": [
+                                    "policyVersion",
+                                    "workspacePolicyVersion"
+                                  ],
+                                  "additionalProperties": false
                                 }
                               },
                               "required": [
@@ -65003,7 +65170,10 @@
                                 "rationale",
                                 "reviewer",
                                 "severityOverride",
-                                "submittedAt"
+                                "submittedAt",
+                                "policyVersion",
+                                "workspacePolicyVersion",
+                                "approval"
                               ],
                               "additionalProperties": false
                             }
@@ -67319,6 +67489,37 @@
                                 "submittedAt": {
                                   "type": "string",
                                   "format": "date-time"
+                                },
+                                "policyVersion": {
+                                  "type": "integer",
+                                  "nullable": true,
+                                  "minimum": 1
+                                },
+                                "workspacePolicyVersion": {
+                                  "type": "integer",
+                                  "nullable": true,
+                                  "minimum": 1
+                                },
+                                "approval": {
+                                  "type": "object",
+                                  "nullable": true,
+                                  "properties": {
+                                    "policyVersion": {
+                                      "type": "integer",
+                                      "nullable": true,
+                                      "minimum": 1
+                                    },
+                                    "workspacePolicyVersion": {
+                                      "type": "integer",
+                                      "nullable": true,
+                                      "minimum": 1
+                                    }
+                                  },
+                                  "required": [
+                                    "policyVersion",
+                                    "workspacePolicyVersion"
+                                  ],
+                                  "additionalProperties": false
                                 }
                               },
                               "required": [
@@ -67327,7 +67528,10 @@
                                 "rationale",
                                 "reviewer",
                                 "severityOverride",
-                                "submittedAt"
+                                "submittedAt",
+                                "policyVersion",
+                                "workspacePolicyVersion",
+                                "approval"
                               ],
                               "additionalProperties": false
                             }
@@ -68779,6 +68983,37 @@
                                 "submittedAt": {
                                   "type": "string",
                                   "format": "date-time"
+                                },
+                                "policyVersion": {
+                                  "type": "integer",
+                                  "nullable": true,
+                                  "minimum": 1
+                                },
+                                "workspacePolicyVersion": {
+                                  "type": "integer",
+                                  "nullable": true,
+                                  "minimum": 1
+                                },
+                                "approval": {
+                                  "type": "object",
+                                  "nullable": true,
+                                  "properties": {
+                                    "policyVersion": {
+                                      "type": "integer",
+                                      "nullable": true,
+                                      "minimum": 1
+                                    },
+                                    "workspacePolicyVersion": {
+                                      "type": "integer",
+                                      "nullable": true,
+                                      "minimum": 1
+                                    }
+                                  },
+                                  "required": [
+                                    "policyVersion",
+                                    "workspacePolicyVersion"
+                                  ],
+                                  "additionalProperties": false
                                 }
                               },
                               "required": [
@@ -68787,7 +69022,10 @@
                                 "rationale",
                                 "reviewer",
                                 "severityOverride",
-                                "submittedAt"
+                                "submittedAt",
+                                "policyVersion",
+                                "workspacePolicyVersion",
+                                "approval"
                               ],
                               "additionalProperties": false
                             }
@@ -70251,6 +70489,37 @@
                                 "submittedAt": {
                                   "type": "string",
                                   "format": "date-time"
+                                },
+                                "policyVersion": {
+                                  "type": "integer",
+                                  "nullable": true,
+                                  "minimum": 1
+                                },
+                                "workspacePolicyVersion": {
+                                  "type": "integer",
+                                  "nullable": true,
+                                  "minimum": 1
+                                },
+                                "approval": {
+                                  "type": "object",
+                                  "nullable": true,
+                                  "properties": {
+                                    "policyVersion": {
+                                      "type": "integer",
+                                      "nullable": true,
+                                      "minimum": 1
+                                    },
+                                    "workspacePolicyVersion": {
+                                      "type": "integer",
+                                      "nullable": true,
+                                      "minimum": 1
+                                    }
+                                  },
+                                  "required": [
+                                    "policyVersion",
+                                    "workspacePolicyVersion"
+                                  ],
+                                  "additionalProperties": false
                                 }
                               },
                               "required": [
@@ -70259,7 +70528,10 @@
                                 "rationale",
                                 "reviewer",
                                 "severityOverride",
-                                "submittedAt"
+                                "submittedAt",
+                                "policyVersion",
+                                "workspacePolicyVersion",
+                                "approval"
                               ],
                               "additionalProperties": false
                             }
@@ -71697,6 +71969,37 @@
                                 "submittedAt": {
                                   "type": "string",
                                   "format": "date-time"
+                                },
+                                "policyVersion": {
+                                  "type": "integer",
+                                  "nullable": true,
+                                  "minimum": 1
+                                },
+                                "workspacePolicyVersion": {
+                                  "type": "integer",
+                                  "nullable": true,
+                                  "minimum": 1
+                                },
+                                "approval": {
+                                  "type": "object",
+                                  "nullable": true,
+                                  "properties": {
+                                    "policyVersion": {
+                                      "type": "integer",
+                                      "nullable": true,
+                                      "minimum": 1
+                                    },
+                                    "workspacePolicyVersion": {
+                                      "type": "integer",
+                                      "nullable": true,
+                                      "minimum": 1
+                                    }
+                                  },
+                                  "required": [
+                                    "policyVersion",
+                                    "workspacePolicyVersion"
+                                  ],
+                                  "additionalProperties": false
                                 }
                               },
                               "required": [
@@ -71705,7 +72008,10 @@
                                 "rationale",
                                 "reviewer",
                                 "severityOverride",
-                                "submittedAt"
+                                "submittedAt",
+                                "policyVersion",
+                                "workspacePolicyVersion",
+                                "approval"
                               ],
                               "additionalProperties": false
                             }
@@ -73156,6 +73462,37 @@
                                 "submittedAt": {
                                   "type": "string",
                                   "format": "date-time"
+                                },
+                                "policyVersion": {
+                                  "type": "integer",
+                                  "nullable": true,
+                                  "minimum": 1
+                                },
+                                "workspacePolicyVersion": {
+                                  "type": "integer",
+                                  "nullable": true,
+                                  "minimum": 1
+                                },
+                                "approval": {
+                                  "type": "object",
+                                  "nullable": true,
+                                  "properties": {
+                                    "policyVersion": {
+                                      "type": "integer",
+                                      "nullable": true,
+                                      "minimum": 1
+                                    },
+                                    "workspacePolicyVersion": {
+                                      "type": "integer",
+                                      "nullable": true,
+                                      "minimum": 1
+                                    }
+                                  },
+                                  "required": [
+                                    "policyVersion",
+                                    "workspacePolicyVersion"
+                                  ],
+                                  "additionalProperties": false
                                 }
                               },
                               "required": [
@@ -73164,7 +73501,10 @@
                                 "rationale",
                                 "reviewer",
                                 "severityOverride",
-                                "submittedAt"
+                                "submittedAt",
+                                "policyVersion",
+                                "workspacePolicyVersion",
+                                "approval"
                               ],
                               "additionalProperties": false
                             }
@@ -74616,6 +74956,37 @@
                                 "submittedAt": {
                                   "type": "string",
                                   "format": "date-time"
+                                },
+                                "policyVersion": {
+                                  "type": "integer",
+                                  "nullable": true,
+                                  "minimum": 1
+                                },
+                                "workspacePolicyVersion": {
+                                  "type": "integer",
+                                  "nullable": true,
+                                  "minimum": 1
+                                },
+                                "approval": {
+                                  "type": "object",
+                                  "nullable": true,
+                                  "properties": {
+                                    "policyVersion": {
+                                      "type": "integer",
+                                      "nullable": true,
+                                      "minimum": 1
+                                    },
+                                    "workspacePolicyVersion": {
+                                      "type": "integer",
+                                      "nullable": true,
+                                      "minimum": 1
+                                    }
+                                  },
+                                  "required": [
+                                    "policyVersion",
+                                    "workspacePolicyVersion"
+                                  ],
+                                  "additionalProperties": false
                                 }
                               },
                               "required": [
@@ -74624,7 +74995,10 @@
                                 "rationale",
                                 "reviewer",
                                 "severityOverride",
-                                "submittedAt"
+                                "submittedAt",
+                                "policyVersion",
+                                "workspacePolicyVersion",
+                                "approval"
                               ],
                               "additionalProperties": false
                             }
@@ -76076,6 +76450,37 @@
                                 "submittedAt": {
                                   "type": "string",
                                   "format": "date-time"
+                                },
+                                "policyVersion": {
+                                  "type": "integer",
+                                  "nullable": true,
+                                  "minimum": 1
+                                },
+                                "workspacePolicyVersion": {
+                                  "type": "integer",
+                                  "nullable": true,
+                                  "minimum": 1
+                                },
+                                "approval": {
+                                  "type": "object",
+                                  "nullable": true,
+                                  "properties": {
+                                    "policyVersion": {
+                                      "type": "integer",
+                                      "nullable": true,
+                                      "minimum": 1
+                                    },
+                                    "workspacePolicyVersion": {
+                                      "type": "integer",
+                                      "nullable": true,
+                                      "minimum": 1
+                                    }
+                                  },
+                                  "required": [
+                                    "policyVersion",
+                                    "workspacePolicyVersion"
+                                  ],
+                                  "additionalProperties": false
                                 }
                               },
                               "required": [
@@ -76084,7 +76489,10 @@
                                 "rationale",
                                 "reviewer",
                                 "severityOverride",
-                                "submittedAt"
+                                "submittedAt",
+                                "policyVersion",
+                                "workspacePolicyVersion",
+                                "approval"
                               ],
                               "additionalProperties": false
                             }
@@ -81077,6 +81485,37 @@
                                 "submittedAt": {
                                   "type": "string",
                                   "format": "date-time"
+                                },
+                                "policyVersion": {
+                                  "type": "integer",
+                                  "nullable": true,
+                                  "minimum": 1
+                                },
+                                "workspacePolicyVersion": {
+                                  "type": "integer",
+                                  "nullable": true,
+                                  "minimum": 1
+                                },
+                                "approval": {
+                                  "type": "object",
+                                  "nullable": true,
+                                  "properties": {
+                                    "policyVersion": {
+                                      "type": "integer",
+                                      "nullable": true,
+                                      "minimum": 1
+                                    },
+                                    "workspacePolicyVersion": {
+                                      "type": "integer",
+                                      "nullable": true,
+                                      "minimum": 1
+                                    }
+                                  },
+                                  "required": [
+                                    "policyVersion",
+                                    "workspacePolicyVersion"
+                                  ],
+                                  "additionalProperties": false
                                 }
                               },
                               "required": [
@@ -81085,7 +81524,10 @@
                                 "rationale",
                                 "reviewer",
                                 "severityOverride",
-                                "submittedAt"
+                                "submittedAt",
+                                "policyVersion",
+                                "workspacePolicyVersion",
+                                "approval"
                               ],
                               "additionalProperties": false
                             }
@@ -82527,6 +82969,37 @@
                                 "submittedAt": {
                                   "type": "string",
                                   "format": "date-time"
+                                },
+                                "policyVersion": {
+                                  "type": "integer",
+                                  "nullable": true,
+                                  "minimum": 1
+                                },
+                                "workspacePolicyVersion": {
+                                  "type": "integer",
+                                  "nullable": true,
+                                  "minimum": 1
+                                },
+                                "approval": {
+                                  "type": "object",
+                                  "nullable": true,
+                                  "properties": {
+                                    "policyVersion": {
+                                      "type": "integer",
+                                      "nullable": true,
+                                      "minimum": 1
+                                    },
+                                    "workspacePolicyVersion": {
+                                      "type": "integer",
+                                      "nullable": true,
+                                      "minimum": 1
+                                    }
+                                  },
+                                  "required": [
+                                    "policyVersion",
+                                    "workspacePolicyVersion"
+                                  ],
+                                  "additionalProperties": false
                                 }
                               },
                               "required": [
@@ -82535,7 +83008,10 @@
                                 "rationale",
                                 "reviewer",
                                 "severityOverride",
-                                "submittedAt"
+                                "submittedAt",
+                                "policyVersion",
+                                "workspacePolicyVersion",
+                                "approval"
                               ],
                               "additionalProperties": false
                             }
@@ -83972,6 +84448,37 @@
                                 "submittedAt": {
                                   "type": "string",
                                   "format": "date-time"
+                                },
+                                "policyVersion": {
+                                  "type": "integer",
+                                  "nullable": true,
+                                  "minimum": 1
+                                },
+                                "workspacePolicyVersion": {
+                                  "type": "integer",
+                                  "nullable": true,
+                                  "minimum": 1
+                                },
+                                "approval": {
+                                  "type": "object",
+                                  "nullable": true,
+                                  "properties": {
+                                    "policyVersion": {
+                                      "type": "integer",
+                                      "nullable": true,
+                                      "minimum": 1
+                                    },
+                                    "workspacePolicyVersion": {
+                                      "type": "integer",
+                                      "nullable": true,
+                                      "minimum": 1
+                                    }
+                                  },
+                                  "required": [
+                                    "policyVersion",
+                                    "workspacePolicyVersion"
+                                  ],
+                                  "additionalProperties": false
                                 }
                               },
                               "required": [
@@ -83980,7 +84487,10 @@
                                 "rationale",
                                 "reviewer",
                                 "severityOverride",
-                                "submittedAt"
+                                "submittedAt",
+                                "policyVersion",
+                                "workspacePolicyVersion",
+                                "approval"
                               ],
                               "additionalProperties": false
                             }
@@ -85430,6 +85940,37 @@
                                 "submittedAt": {
                                   "type": "string",
                                   "format": "date-time"
+                                },
+                                "policyVersion": {
+                                  "type": "integer",
+                                  "nullable": true,
+                                  "minimum": 1
+                                },
+                                "workspacePolicyVersion": {
+                                  "type": "integer",
+                                  "nullable": true,
+                                  "minimum": 1
+                                },
+                                "approval": {
+                                  "type": "object",
+                                  "nullable": true,
+                                  "properties": {
+                                    "policyVersion": {
+                                      "type": "integer",
+                                      "nullable": true,
+                                      "minimum": 1
+                                    },
+                                    "workspacePolicyVersion": {
+                                      "type": "integer",
+                                      "nullable": true,
+                                      "minimum": 1
+                                    }
+                                  },
+                                  "required": [
+                                    "policyVersion",
+                                    "workspacePolicyVersion"
+                                  ],
+                                  "additionalProperties": false
                                 }
                               },
                               "required": [
@@ -85438,7 +85979,10 @@
                                 "rationale",
                                 "reviewer",
                                 "severityOverride",
-                                "submittedAt"
+                                "submittedAt",
+                                "policyVersion",
+                                "workspacePolicyVersion",
+                                "approval"
                               ],
                               "additionalProperties": false
                             }
@@ -102339,6 +102883,56 @@
                           "items": {
                             "type": "string"
                           }
+                        },
+                        "warnings": {
+                          "type": "object",
+                          "properties": {
+                            "reviewApproveRoles": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "roleId": {
+                                    "type": "string"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "kind": {
+                                    "type": "string",
+                                    "enum": [
+                                      "custom",
+                                      "built_in"
+                                    ]
+                                  },
+                                  "keys": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "assignmentCount": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                  }
+                                },
+                                "required": [
+                                  "roleId",
+                                  "name",
+                                  "kind",
+                                  "keys",
+                                  "assignmentCount"
+                                ]
+                              }
+                            },
+                            "truncated": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "reviewApproveRoles",
+                            "truncated"
+                          ]
                         }
                       },
                       "required": [
@@ -103612,6 +104206,991 @@
         }
       }
     },
+    "/api/v1/policies/approval/reset": {
+      "post": {
+        "tags": [
+          "Policies"
+        ],
+        "summary": "Reset the organization's Approval policy to the floor defaults (the way back from a policy; works while IAA_POLICY_APPROVAL_ENABLED is off). Undoing a tightening is a relaxation: 202 files a second-administrator request, 200 applies it (waiver, or the approval flag is off), 200 changed:false when already at the defaults",
+        "security": [
+          {
+            "tenantSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._:-]{8,128}$",
+              "description": "Optional. Replays the stored response for the same tenant, user, route and request; reusing the key with a different request is 409 IDEMPOTENCY_CONFLICT."
+            },
+            "required": false,
+            "name": "Idempotency-Key",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "expectedVersion": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "changeNote": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 500
+                  }
+                },
+                "required": [
+                  "expectedVersion",
+                  "changeNote"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "domain": {
+                          "type": "string"
+                        },
+                        "scope": {
+                          "type": "string",
+                          "enum": [
+                            "tenant",
+                            "workspace"
+                          ]
+                        },
+                        "workspaceId": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "changed": {
+                          "type": "boolean"
+                        },
+                        "version": {
+                          "type": "integer"
+                        },
+                        "values": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "nullable": true
+                          }
+                        },
+                        "effective": {
+                          "type": "object",
+                          "properties": {
+                            "values": {
+                              "type": "object",
+                              "additionalProperties": {
+                                "nullable": true
+                              }
+                            },
+                            "clamped": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            }
+                          },
+                          "required": [
+                            "values",
+                            "clamped"
+                          ]
+                        },
+                        "tightened": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "relaxed": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "warnings": {
+                          "type": "object",
+                          "properties": {
+                            "reviewApproveRoles": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "roleId": {
+                                    "type": "string"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "kind": {
+                                    "type": "string",
+                                    "enum": [
+                                      "custom",
+                                      "built_in"
+                                    ]
+                                  },
+                                  "keys": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "assignmentCount": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                  }
+                                },
+                                "required": [
+                                  "roleId",
+                                  "name",
+                                  "kind",
+                                  "keys",
+                                  "assignmentCount"
+                                ]
+                              }
+                            },
+                            "truncated": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "reviewApproveRoles",
+                            "truncated"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "domain",
+                        "scope",
+                        "workspaceId",
+                        "changed",
+                        "version",
+                        "values",
+                        "effective",
+                        "tightened",
+                        "relaxed"
+                      ]
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "correlationId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "correlationId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "requestId": {
+                          "type": "string"
+                        },
+                        "kind": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "pending"
+                          ]
+                        },
+                        "expiresAt": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "requestId",
+                        "kind",
+                        "status",
+                        "expiresAt"
+                      ]
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "correlationId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "correlationId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (VALIDATION_FAILED / BAD_REQUEST)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        false
+                      ]
+                    },
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "nullable": true
+                          }
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "correlationId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "correlationId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "error",
+                    "meta"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session (UNAUTHENTICATED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        false
+                      ]
+                    },
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "nullable": true
+                          }
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "correlationId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "correlationId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "error",
+                    "meta"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not permitted or tenant not active (FORBIDDEN, TENANT_SUSPENDED, ROLE_ESCALATION, ENTITLEMENT_REQUIRED, QUOTA_EXCEEDED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        false
+                      ]
+                    },
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "nullable": true
+                          }
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "correlationId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "correlationId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "error",
+                    "meta"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found, or not visible to the caller (RESOURCE_NOT_FOUND)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        false
+                      ]
+                    },
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "nullable": true
+                          }
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "correlationId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "correlationId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "error",
+                    "meta"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicts with current state (CONFLICT, ROLE_IN_USE, LAST_TENANT_ADMIN, IDEMPOTENCY_CONFLICT)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        false
+                      ]
+                    },
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "nullable": true
+                          }
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "correlationId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "correlationId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "error",
+                    "meta"
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many attempts (RATE_LIMITED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        false
+                      ]
+                    },
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "nullable": true
+                          }
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "correlationId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "correlationId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "error",
+                    "meta"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/policies/approval/role-combination-scan": {
+      "get": {
+        "tags": [
+          "Policies"
+        ],
+        "summary": "Read-only: the roles (custom and built-in) that already combine finding.review with approval.approve or approval.reject, with their assignment counts (at most 100). Never changes anything",
+        "security": [
+          {
+            "tenantSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "ruleEnabled": {
+                          "type": "boolean"
+                        },
+                        "reviewApproveRoles": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "roleId": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "custom",
+                                  "built_in"
+                                ]
+                              },
+                              "keys": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              "assignmentCount": {
+                                "type": "integer",
+                                "minimum": 0
+                              }
+                            },
+                            "required": [
+                              "roleId",
+                              "name",
+                              "kind",
+                              "keys",
+                              "assignmentCount"
+                            ]
+                          }
+                        },
+                        "total": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "truncated": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "ruleEnabled",
+                        "reviewApproveRoles",
+                        "total",
+                        "truncated"
+                      ]
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "correlationId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "correlationId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (VALIDATION_FAILED / BAD_REQUEST)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        false
+                      ]
+                    },
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "nullable": true
+                          }
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "correlationId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "correlationId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "error",
+                    "meta"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session (UNAUTHENTICATED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        false
+                      ]
+                    },
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "nullable": true
+                          }
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "correlationId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "correlationId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "error",
+                    "meta"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not permitted or tenant not active (FORBIDDEN, TENANT_SUSPENDED, ROLE_ESCALATION, ENTITLEMENT_REQUIRED, QUOTA_EXCEEDED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        false
+                      ]
+                    },
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "nullable": true
+                          }
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "correlationId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "correlationId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "error",
+                    "meta"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found, or not visible to the caller (RESOURCE_NOT_FOUND)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        false
+                      ]
+                    },
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "nullable": true
+                          }
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "correlationId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "correlationId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "error",
+                    "meta"
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many attempts (RATE_LIMITED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        false
+                      ]
+                    },
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "nullable": true
+                          }
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "correlationId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "correlationId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "error",
+                    "meta"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/policies/effective": {
       "get": {
         "tags": [
@@ -103782,6 +105361,10 @@
                             "tenant",
                             "workspace"
                           ]
+                        },
+                        "violatingRoleCount": {
+                          "type": "integer",
+                          "minimum": 0
                         }
                       },
                       "required": [
@@ -104902,6 +106485,667 @@
                           "items": {
                             "type": "string"
                           }
+                        },
+                        "warnings": {
+                          "type": "object",
+                          "properties": {
+                            "reviewApproveRoles": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "roleId": {
+                                    "type": "string"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "kind": {
+                                    "type": "string",
+                                    "enum": [
+                                      "custom",
+                                      "built_in"
+                                    ]
+                                  },
+                                  "keys": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "assignmentCount": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                  }
+                                },
+                                "required": [
+                                  "roleId",
+                                  "name",
+                                  "kind",
+                                  "keys",
+                                  "assignmentCount"
+                                ]
+                              }
+                            },
+                            "truncated": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "reviewApproveRoles",
+                            "truncated"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "domain",
+                        "scope",
+                        "workspaceId",
+                        "changed",
+                        "version",
+                        "values",
+                        "effective",
+                        "tightened",
+                        "relaxed"
+                      ]
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "correlationId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "correlationId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "requestId": {
+                          "type": "string"
+                        },
+                        "kind": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "pending"
+                          ]
+                        },
+                        "expiresAt": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "requestId",
+                        "kind",
+                        "status",
+                        "expiresAt"
+                      ]
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "correlationId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "correlationId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (VALIDATION_FAILED / BAD_REQUEST)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        false
+                      ]
+                    },
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "nullable": true
+                          }
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "correlationId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "correlationId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "error",
+                    "meta"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session (UNAUTHENTICATED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        false
+                      ]
+                    },
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "nullable": true
+                          }
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "correlationId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "correlationId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "error",
+                    "meta"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not permitted or tenant not active (FORBIDDEN, TENANT_SUSPENDED, ROLE_ESCALATION, ENTITLEMENT_REQUIRED, QUOTA_EXCEEDED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        false
+                      ]
+                    },
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "nullable": true
+                          }
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "correlationId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "correlationId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "error",
+                    "meta"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found, or not visible to the caller (RESOURCE_NOT_FOUND)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        false
+                      ]
+                    },
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "nullable": true
+                          }
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "correlationId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "correlationId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "error",
+                    "meta"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicts with current state (CONFLICT, ROLE_IN_USE, LAST_TENANT_ADMIN, IDEMPOTENCY_CONFLICT)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        false
+                      ]
+                    },
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "nullable": true
+                          }
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "correlationId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "correlationId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "error",
+                    "meta"
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many attempts (RATE_LIMITED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        false
+                      ]
+                    },
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "nullable": true
+                          }
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "correlationId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "correlationId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "error",
+                    "meta"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/policies/approval/reset": {
+      "post": {
+        "tags": [
+          "Policies"
+        ],
+        "summary": "Reset the Approval policy override of a workspace to the floor defaults (same rules as the organization reset; works while the policy and override flags are off)",
+        "security": [
+          {
+            "tenantSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "workspaceId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._:-]{8,128}$",
+              "description": "Optional. Replays the stored response for the same tenant, user, route and request; reusing the key with a different request is 409 IDEMPOTENCY_CONFLICT."
+            },
+            "required": false,
+            "name": "Idempotency-Key",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "expectedVersion": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "changeNote": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 500
+                  }
+                },
+                "required": [
+                  "expectedVersion",
+                  "changeNote"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "domain": {
+                          "type": "string"
+                        },
+                        "scope": {
+                          "type": "string",
+                          "enum": [
+                            "tenant",
+                            "workspace"
+                          ]
+                        },
+                        "workspaceId": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "changed": {
+                          "type": "boolean"
+                        },
+                        "version": {
+                          "type": "integer"
+                        },
+                        "values": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "nullable": true
+                          }
+                        },
+                        "effective": {
+                          "type": "object",
+                          "properties": {
+                            "values": {
+                              "type": "object",
+                              "additionalProperties": {
+                                "nullable": true
+                              }
+                            },
+                            "clamped": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            }
+                          },
+                          "required": [
+                            "values",
+                            "clamped"
+                          ]
+                        },
+                        "tightened": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "relaxed": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "warnings": {
+                          "type": "object",
+                          "properties": {
+                            "reviewApproveRoles": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "roleId": {
+                                    "type": "string"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "kind": {
+                                    "type": "string",
+                                    "enum": [
+                                      "custom",
+                                      "built_in"
+                                    ]
+                                  },
+                                  "keys": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "assignmentCount": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                  }
+                                },
+                                "required": [
+                                  "roleId",
+                                  "name",
+                                  "kind",
+                                  "keys",
+                                  "assignmentCount"
+                                ]
+                              }
+                            },
+                            "truncated": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "reviewApproveRoles",
+                            "truncated"
+                          ]
                         }
                       },
                       "required": [

@@ -46,6 +46,10 @@ export const AUDIT_ACTIONS = Object.freeze({
   // `policy.floor_violation_denied` is a refusal (written after the refused write): reason code and field names only.
   POLICY_APPROVAL_UPDATED: "policy.approval_updated",
   POLICY_WORKSPACE_OVERRIDE_UPDATED: "policy.workspace_override_updated",
+  // `policy.approval_reset` / `policy.workspace_override_reset`: the stored values were set back to the floor defaults (AS_BUILT_P3D.md). Metadata as
+  // above plus `reset: true`, and `viaFlagOff: true` when IAA_ADMIN_CHANGE_APPROVAL_ENABLED was off (the direct path, no second administrator).
+  POLICY_APPROVAL_RESET: "policy.approval_reset",
+  POLICY_WORKSPACE_OVERRIDE_RESET: "policy.workspace_override_reset",
   POLICY_CLAMPED: "policy.clamped",
   POLICY_FLOOR_VIOLATION_DENIED: "policy.floor_violation_denied",
   // Directory

@@ -19,6 +19,7 @@ export const policyKeys = {
     workspaceId ?? "tenant",
     "effective",
   ],
+  roleScan: (tenantId) => ["tenant", tenantId, "policies", "tenant", "role-scan"],
   versions: (tenantId, workspaceId, params) => [
     "tenant",
     tenantId,
@@ -95,5 +96,32 @@ export function useSavePolicy(workspaceId = null) {
       workspaceId ? policiesService.putWorkspace(workspaceId, body) : policiesService.put(body),
     retry: false,
     onSettled: () => queryClient.invalidateQueries({ queryKey: policyKeys.all(tenantId) }),
+  });
+}
+
+/**
+ * The reset to the platform defaults (`POST .../reset`): `202 { requestId, status: "pending" }` or `200 { changed }`. Like a write, the policy
+ * screens read again whatever happens.
+ * @param {string | null} workspaceId
+ */
+export function useResetPolicy(workspaceId = null) {
+  const queryClient = useQueryClient();
+  const tenantId = useTenantId();
+  return useMutation({
+    mutationFn: (body) =>
+      workspaceId ? policiesService.resetWorkspace(workspaceId, body) : policiesService.reset(body),
+    retry: false,
+    onSettled: () => queryClient.invalidateQueries({ queryKey: policyKeys.all(tenantId) }),
+  });
+}
+
+/** The read-only scan of the roles that already combine review and approve (A6). @param {{ enabled?: boolean }} [options] */
+export function useRoleCombinationScan({ enabled = true } = {}) {
+  const tenantId = useTenantId();
+  return useQuery({
+    queryKey: policyKeys.roleScan(tenantId),
+    queryFn: ({ signal }) => policiesService.roleScan({ signal }),
+    enabled,
+    retry: retryUnlessFinal,
   });
 }

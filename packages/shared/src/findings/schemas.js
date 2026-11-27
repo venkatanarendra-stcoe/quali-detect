@@ -499,6 +499,16 @@ export const findingDetailSchema = findingListItemSchema
             reviewer: userRefSchema,
             severityOverride: sev.nullable(),
             submittedAt: iso,
+            // the Approval-policy versions in force when the review was SUBMITTED, and (`approval`) when it was DECIDED (null: none then)
+            policyVersion: z.number().int().min(1).nullable(),
+            workspacePolicyVersion: z.number().int().min(1).nullable(),
+            approval: z
+              .object({
+                policyVersion: z.number().int().min(1).nullable(),
+                workspacePolicyVersion: z.number().int().min(1).nullable(),
+              })
+              .strict()
+              .nullable(),
           })
           .strict()
           .nullable(),

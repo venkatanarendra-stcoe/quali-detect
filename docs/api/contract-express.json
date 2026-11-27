@@ -39,7 +39,7 @@
       }
     }
   },
-  "operationCount": 195,
+  "operationCount": 198,
   "operations": [
     {
       "method": "GET",
@@ -6082,12 +6082,93 @@
       },
       "response": {
         "envelope": "success",
-        "dataShape": "{ domain, scope, workspaceId, changed, version, values, effective, tightened, relaxed }",
+        "dataShape": "{ domain, scope, workspaceId, changed, version, values, effective, tightened, relaxed, warnings }",
         "metaKeys": [
           "correlationId"
         ]
       },
       "summary": "Write the Approval policy (expectedVersion required). A tightening applies at once (200); a relaxation, or a change that mixes both, files a second-administrator request and changes nothing (202); 422 for a value below the floor or not available yet"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/policies/approval/reset",
+      "module": "policies",
+      "audience": "public",
+      "permission": null,
+      "permissionScope": null,
+      "successStatus": 200,
+      "documentedErrorStatuses": [
+        400,
+        401,
+        403,
+        404,
+        409,
+        429
+      ],
+      "errorCodes": {
+        "transport": [
+          {
+            "code": "INTERNAL_ERROR",
+            "status": 500
+          },
+          {
+            "code": "VALIDATION_FAILED",
+            "status": 400
+          }
+        ],
+        "domain": []
+      },
+      "request": {
+        "params": [],
+        "query": [],
+        "body": "{ expectedVersion, changeNote }"
+      },
+      "response": {
+        "envelope": "success",
+        "dataShape": "{ domain, scope, workspaceId, changed, version, values, effective, tightened, relaxed, warnings }",
+        "metaKeys": [
+          "correlationId"
+        ]
+      },
+      "summary": "Reset the organization's Approval policy to the floor defaults (the way back from a policy; works while IAA_POLICY_APPROVAL_ENABLED is off). Undoing a tightening is a relaxation: 202 files a second-administrator request, 200 applies it (waiver, or the approval flag is off), 200 changed:false when already at the defaults"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/policies/approval/role-combination-scan",
+      "module": "policies",
+      "audience": "public",
+      "permission": null,
+      "permissionScope": null,
+      "successStatus": 200,
+      "documentedErrorStatuses": [
+        400,
+        401,
+        403,
+        404,
+        429
+      ],
+      "errorCodes": {
+        "transport": [
+          {
+            "code": "INTERNAL_ERROR",
+            "status": 500
+          }
+        ],
+        "domain": []
+      },
+      "request": {
+        "params": [],
+        "query": [],
+        "body": null
+      },
+      "response": {
+        "envelope": "success",
+        "dataShape": "{ ruleEnabled, reviewApproveRoles, total, truncated }",
+        "metaKeys": [
+          "correlationId"
+        ]
+      },
+      "summary": "Read-only: the roles (custom and built-in) that already combine finding.review with approval.approve or approval.reject, with their assignment counts (at most 100). Never changes anything"
     },
     {
       "method": "POST",
@@ -6215,7 +6296,7 @@
       },
       "response": {
         "envelope": "success",
-        "dataShape": "{ domain, workspaceId, fields, clamped, versions }",
+        "dataShape": "{ domain, workspaceId, fields, clamped, versions, violatingRoleCount }",
         "metaKeys": [
           "correlationId"
         ]
@@ -12288,12 +12369,57 @@
       },
       "response": {
         "envelope": "success",
-        "dataShape": "{ domain, scope, workspaceId, changed, version, values, effective, tightened, relaxed }",
+        "dataShape": "{ domain, scope, workspaceId, changed, version, values, effective, tightened, relaxed, warnings }",
         "metaKeys": [
           "correlationId"
         ]
       },
       "summary": "Write the Approval policy override of a workspace of this organization (only the fields a workspace may override, only stricter than the organization's; a looser change is a relaxation)"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/workspaces/{workspaceId}/policies/approval/reset",
+      "module": "policies",
+      "audience": "public",
+      "permission": null,
+      "permissionScope": null,
+      "successStatus": 200,
+      "documentedErrorStatuses": [
+        400,
+        401,
+        403,
+        404,
+        409,
+        429
+      ],
+      "errorCodes": {
+        "transport": [
+          {
+            "code": "INTERNAL_ERROR",
+            "status": 500
+          },
+          {
+            "code": "VALIDATION_FAILED",
+            "status": 400
+          }
+        ],
+        "domain": []
+      },
+      "request": {
+        "params": [
+          "workspaceId"
+        ],
+        "query": [],
+        "body": "{ expectedVersion, changeNote }"
+      },
+      "response": {
+        "envelope": "success",
+        "dataShape": "{ domain, scope, workspaceId, changed, version, values, effective, tightened, relaxed, warnings }",
+        "metaKeys": [
+          "correlationId"
+        ]
+      },
+      "summary": "Reset the Approval policy override of a workspace to the floor defaults (same rules as the organization reset; works while the policy and override flags are off)"
     },
     {
       "method": "GET",

@@ -1,4 +1,4 @@
-import { FINDINGS_LIMITS, can } from "@qmentisai/shared";
+import { FINDINGS_LIMITS, beyondExpiryWindow, can } from "@qmentisai/shared";
 import { NotFoundError } from "../../../errors/app-error.js";
 import { policyTightened, policyViolation } from "../../policies/lib/db-errors.js";
 import { isSodBlocked } from "../policies/lifecycle.js";
@@ -20,7 +20,6 @@ import {
   stateConflict,
 } from "./lifecycle-support.js";
 
-const DAY_MS = 86_400_000;
 /** The permission that requests, and revokes, an exception of each kind (SPEC 3.1, 8.2). */
 const KEY_BY_KIND = Object.freeze({
   accept_risk: "finding.accept_risk",
@@ -59,16 +58,14 @@ export function createFindingsExceptionsService({
 
   /** EX-1: the expiry window. `accept_risk` needs one (at most 180 days); `suppress` may have one (at most 365). */
   function checkExpiry(kind, expiresAt, now) {
-    const max =
-      (kind === "accept_risk"
-        ? FINDINGS_LIMITS.acceptRiskMaxDays
-        : FINDINGS_LIMITS.suppressMaxDays) * DAY_MS;
+    const days =
+      kind === "accept_risk" ? FINDINGS_LIMITS.acceptRiskMaxDays : FINDINGS_LIMITS.suppressMaxDays;
     if (expiresAt === undefined) {
       if (kind === "accept_risk") throw invalid("expiry_out_of_range", "expiresAt");
       return null;
     }
     const t = Date.parse(expiresAt);
-    if (!Number.isFinite(t) || t <= now.getTime() || t > now.getTime() + max)
+    if (!Number.isFinite(t) || t <= now.getTime() || beyondExpiryWindow(now.getTime(), t, days))
       throw invalid("expiry_out_of_range", "expiresAt");
     return new Date(t);
   }

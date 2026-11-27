@@ -105,6 +105,23 @@ export const bindMockActor = (provider) => {
 const sevRank = (s) => FINDING_SEVERITY_RANK?.[s] ?? 0;
 
 /** @returns {Record<string, Function>} same function names as `findingsApi` */
+/**
+ * The policy stamps of a review (`?mockiaa=tightened` only; the real server stamps from the database: null for a tenant with no policy and for
+ * rows from before the stamp). About a quarter of the reviews are "old rows" (null) so the screens show nothing for them.
+ */
+function reviewStamps(rec) {
+  const stamped =
+    typeof window !== "undefined" &&
+    new URLSearchParams(window.location.search).get("mockiaa") === "tightened" &&
+    (Number.parseInt(String(rec.review.id).slice(-3), 16) || 0) % 4 !== 0;
+  if (!stamped) return { policyVersion: null, workspacePolicyVersion: null, approval: null };
+  return {
+    policyVersion: 2,
+    workspacePolicyVersion: null,
+    approval: rec.review.decided ? { policyVersion: 3, workspacePolicyVersion: 1 } : null,
+  };
+}
+
 export function createMockFindingsService() {
   /** @type {any[] | null} */
   let records = null;
@@ -497,6 +514,7 @@ export function createMockFindingsService() {
               reviewer: rec.review.reviewer,
               severityOverride: rec.review.severityOverride,
               submittedAt: rec.review.submittedAt,
+              ...reviewStamps(rec),
             }
           : null,
       },
@@ -509,6 +527,8 @@ export function createMockFindingsService() {
             expiresAt: rec.exception.expiresAt,
             requestedBy: rec.exception.requestedBy,
             approvedBy: rec.exception.approvedBy,
+            policyVersion: rec.exception.policyVersion ?? null,
+            workspacePolicyVersion: rec.exception.workspacePolicyVersion ?? null,
           }
         : null,
       remediation: { assignment: rec.assignment ?? null, lastRecord: rec.lastRecord },

@@ -1,10 +1,15 @@
 import { z } from "zod";
 import { createPaginatedSchema, createSuccessSchema } from "@qmentisai/contracts";
-import { POLICY_DOMAINS, putPolicyBodySchema, validatePolicyBodySchema } from "@qmentisai/shared";
+import {
+  POLICY_DOMAINS,
+  putPolicyBodySchema,
+  resetPolicyBodySchema,
+  validatePolicyBodySchema,
+} from "@qmentisai/shared";
 import { uuidParams } from "../../../lib/http.js";
 import { paginationShape } from "../../../lib/query.js";
 
-export { putPolicyBodySchema, validatePolicyBodySchema };
+export { putPolicyBodySchema, resetPolicyBodySchema, validatePolicyBodySchema };
 export const noQuerySchema = z.object({}).strict();
 export const workspaceParamsSchema = uuidParams("workspaceId");
 export const versionsQuerySchema = z.object(paginationShape({ defaultPageSize: 25 })).strict();
@@ -81,6 +86,8 @@ export const explainerResponseSchema = createSuccessSchema(
     fields: z.record(explainedField),
     clamped: z.array(z.string()),
     versions: versionsBlock,
+    // present only while the review-and-approve rule is ON: how many existing roles already combine the two keys
+    violatingRoleCount: z.number().int().min(0).optional(),
   }),
 );
 
@@ -98,6 +105,18 @@ const versionDto = z.object({
 });
 export const versionListResponseSchema = createPaginatedSchema(versionDto);
 
+const roleScanRow = z.object({
+  roleId: z.string(),
+  name: z.string(),
+  kind: z.enum(["custom", "built_in"]),
+  keys: z.array(z.string()),
+  assignmentCount: z.number().int().min(0),
+});
+const roleScanWarnings = z.object({
+  reviewApproveRoles: z.array(roleScanRow),
+  truncated: z.boolean(),
+});
+
 /** `200`: the write applied (a tightening, a repair or a no-op: `changed` says which). */
 export const writeResponseSchema = createSuccessSchema(
   z.object({
@@ -110,6 +129,18 @@ export const writeResponseSchema = createSuccessSchema(
     effective: effectiveBlock,
     tightened: z.array(z.string()),
     relaxed: z.array(z.string()),
+    // present only when the write turned the review-and-approve rule ON: the roles that already combine the keys (nothing was changed)
+    warnings: roleScanWarnings.optional(),
+  }),
+);
+
+/** `GET /policies/approval/role-combination-scan` (read-only). */
+export const roleScanResponseSchema = createSuccessSchema(
+  z.object({
+    ruleEnabled: z.boolean(),
+    reviewApproveRoles: z.array(roleScanRow),
+    total: z.number().int().min(0),
+    truncated: z.boolean(),
   }),
 );
 

@@ -19,6 +19,7 @@ import {
   useNotifyPendingApproval,
 } from "@/features/admin-changes/hooks/use-pending-approval.js";
 import { useCan } from "@/features/authorization/hooks/use-permissions.js";
+import { RoleCombinationNote } from "@/features/policies/index.js";
 import { ROLE_CODES, ROLE_MESSAGES, WARNING_TEXT } from "../constants/index.js";
 import { CloneRoleDialog } from "../components/clone-role-dialog.jsx";
 import { DeleteRoleDialog } from "../components/delete-role-dialog.jsx";
@@ -504,6 +505,7 @@ export function RoleEditorPage() {
       {query.isError ? (
         <QueryErrorState error={query.error} onRetry={() => query.refetch()} />
       ) : null}
+      {role ? <RoleCombinationNote keys={keysOfRole(role)} /> : null}
       {role ? (
         <RoleEditor
           key={`${role.id}:${role.version ?? 0}`}

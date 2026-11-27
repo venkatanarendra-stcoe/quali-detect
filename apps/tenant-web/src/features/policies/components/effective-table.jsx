@@ -1,6 +1,7 @@
 import { TriangleAlert } from "lucide-react";
 import { formatValue } from "../services/policy-mapper.js";
 import { NotAvailableYet, SourceBadge } from "./policy-bits.jsx";
+import { RoleCombinationDisclosure } from "./role-combination-panel.jsx";
 
 const dash = <span className="text-muted-foreground">-</span>;
 
@@ -64,6 +65,16 @@ export function EffectiveTable({ view, showWorkspace = false }) {
                   ) : null}
                   {!unavailable && row.enforced === false && row.note ? (
                     <span className="mt-1 block text-xs text-muted-foreground">{row.note}</span>
+                  ) : null}
+                  {row.field === "forbidReviewApproveRoleCombination" &&
+                  row.effective === true &&
+                  !unavailable ? (
+                    <>
+                      {row.note ? (
+                        <span className="mt-1 block text-xs text-muted-foreground">{row.note}</span>
+                      ) : null}
+                      <RoleCombinationDisclosure />
+                    </>
                   ) : null}
                 </th>
                 {unavailable ? (

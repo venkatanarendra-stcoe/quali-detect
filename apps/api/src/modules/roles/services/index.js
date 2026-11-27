@@ -112,7 +112,7 @@ export function createRoleService({
    * together with `approval.approve` or `approval.reject` is refused `409 POLICY_VIOLATION` (`details.reason: role_combination_forbidden`, `keys`
    * = the conflicting key names). It is the ONE helper of create, clone and edit and runs INSIDE the grant transaction (the policy is read through
    * it). An edit of an EXISTING role that already combines the keys is refused only when it ADDS a key of the combination (existing roles are not
-   * edited by the policy; the built-in roles are immutable anyway). The policy flag off: no check and no read.
+   * edited by the policy; the built-in roles are immutable anyway). The policy flag is a release gate, not a kill-switch: a stored rule is enforced with the flag off too (a tenant with no policy row gets the floor defaults: nothing is checked).
    * @param {any} tx @param {{ tenantId: string }} actor @param {{ keys: readonly string[], before?: readonly string[], added?: readonly string[] }} input
    */
   async function assertCombinationAllowed(tx, actor, { keys, before = [], added = keys }) {

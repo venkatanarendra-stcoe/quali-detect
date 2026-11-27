@@ -50,17 +50,29 @@ const explained = (p, def) => ({
 
 /**
  * The explainer (SPEC 6.3, design note section 3): per field the effective value and why.
- * @param {{ policy: import("@qmentisai/shared").EffectivePolicy, workspaceId: string | null, versions: { tenant: number | null, workspace: number | null } }} input
+ * @param {{ policy: import("@qmentisai/shared").EffectivePolicy, workspaceId: string | null, versions: { tenant: number | null, workspace: number | null }, violatingRoleCount?: number }} input
  */
-export const toExplainerDto = ({ policy, workspaceId, versions }) => ({
-  domain: policy.domain,
-  workspaceId,
-  fields: Object.fromEntries(
+export const toExplainerDto = ({ policy, workspaceId, versions, violatingRoleCount }) => {
+  const fields = Object.fromEntries(
     FIELD_DEFINITIONS.map((def) => [def.field, explained(policy.provenance[def.field], def)]),
-  ),
-  clamped: policy.clamped,
-  versions,
-});
+  );
+  // the review-and-approve rule (A6) while ON: its note says how many existing roles already combine the two keys
+  if (violatingRoleCount !== undefined && fields.forbidReviewApproveRoleCombination)
+    fields.forbidReviewApproveRoleCombination.note =
+      `${fields.forbidReviewApproveRoleCombination.note ?? ""} ${
+        violatingRoleCount === 0
+          ? "No existing role combines them."
+          : `${violatingRoleCount} existing role${violatingRoleCount === 1 ? "" : "s"} already combine${violatingRoleCount === 1 ? "s" : ""} them; they keep working and nothing was changed automatically.`
+      }`.trim();
+  return {
+    domain: policy.domain,
+    workspaceId,
+    fields,
+    clamped: policy.clamped,
+    versions,
+    ...(violatingRoleCount !== undefined ? { violatingRoleCount } : {}),
+  };
+};
 
 /**
  * The stored policy of a scope with its effective policy.

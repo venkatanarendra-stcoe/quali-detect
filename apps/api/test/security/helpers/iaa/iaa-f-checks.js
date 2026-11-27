@@ -962,7 +962,7 @@ const IAAF_10 = {
 
 const IAAF_11 = {
   id: "IAAF-11",
-  name: "`effectiveLimits` on the finding detail DTO (the pinned contract): the EXACT keys { exceptionMaxDays { acceptRisk, suppress }, minRationaleChars, minJustificationChars, requireApproveComment, policyVersion, workspacePolicyVersion }; the numbers are the effective values of the finding's WORKSPACE (tenant value in workspace 2, the stricter override in workspace 1, the floor where nothing is set) with the versions of the rows in force; with the policy flag OFF (or no reader) they are the floor defaults 180, 365, 10, 20, false, null, null even for a tenant that has rows; a tenant with no policy gets the floor defaults and null versions; the exception DTO carries policyVersion and workspacePolicyVersion",
+  name: "`effectiveLimits` on the finding detail DTO (the pinned contract): the EXACT keys { exceptionMaxDays { acceptRisk, suppress }, minRationaleChars, minJustificationChars, requireApproveComment, policyVersion, workspacePolicyVersion }; the numbers are the effective values of the finding's WORKSPACE (tenant value in workspace 2, the stricter override in workspace 1, the floor where nothing is set) with the versions of the rows in force; with NO reader (the code before the policy existed) they are the floor defaults 180, 365, 10, 20, false, null, null even for a tenant that has rows, and with the policy flag OFF they still show the stored rows (Phase 3D: release gate, not kill-switch); a tenant with no policy gets the floor defaults and null versions; the exception DTO carries policyVersion and workspacePolicyVersion",
   async run(c) {
     return guarded(c, async (w, p) => {
       const vT = await w.tenantPolicy(w.A, {
@@ -1010,11 +1010,13 @@ const IAAF_11 = {
         policyVersion: null,
         workspacePolicyVersion: null,
       };
+      // Phase 3D: the flags are a release gate, not a kill-switch: a stored row is shown with the flag off (the DTO agrees with the
+      // service and the trigger); only the code with no reader at all shows the floor defaults
       same(
         p,
-        "flag off: floor defaults although rows exist",
+        "flag off: the stored policy is shown (release gate, not kill-switch)",
         (await w.det("analyst", f1, w.apiOff)).effectiveLimits,
-        floor,
+        d1.effectiveLimits,
       );
       same(
         p,
@@ -1537,7 +1539,7 @@ const IAAF_15 = {
 
 const IAAF_16 = {
   id: "IAAF-16",
-  name: "Role-combination rule A6, the edges: an EXISTING role that already combines the keys is not edited by the policy (a rename, a description change and the removal of a key stay allowed; adding a key of the combination is refused), the built-in roles are untouched (their key sets are identical before and after, and an edit of a built-in role is refused by the unchanged immutability rule, not by A6), the policy flag OFF means no check (the same create is 201 on an instance with the flag off although the row says true), a tenant without the rule (tenant B of the scenarios) creates the combining role, a combining role is accepted again after the rule is switched off, and the explainer reports A6 `enforced: true` while A1 to A5 are enforced at the service, database and DTO layers",
+  name: "Role-combination rule A6, the edges: an EXISTING role that already combines the keys is not edited by the policy (a rename, a description change and the removal of a key stay allowed; adding a key of the combination is refused), the built-in roles are untouched (their key sets are identical before and after, and an edit of a built-in role is refused by the unchanged immutability rule, not by A6), the policy flag OFF does not switch a stored rule off (the same create is still 409 on an instance with the flag off, Phase 3D), a tenant without the rule (tenant B of the scenarios) creates the combining role, a combining role is accepted again after the rule is switched off, and the explainer reports A6 `enforced: true` while A1 to A5 are enforced at the service, database and DTO layers",
   async run(c) {
     const t = await a6(c);
     const p = [];
@@ -1608,10 +1610,10 @@ const IAAF_16 = {
       // the flag off, the rule off, another tenant
       same(
         p,
-        "policy flag off: no check",
+        "policy flag off: a stored rule is still enforced (Phase 3D release gate)",
         (await t.create(t.apis.policyOff, "Flag off combo", ["finding.review", "approval.approve"]))
           .status,
-        201,
+        409,
       );
       const other = await a6(c, { tenant: "B", on: false });
       same(

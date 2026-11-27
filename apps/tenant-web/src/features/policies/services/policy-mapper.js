@@ -91,6 +91,7 @@ export function toEffectiveView(dto) {
     reserved,
     clamped: dto.clamped ?? [],
     versions: dto.versions ?? { tenant: null, workspace: null },
+    violatingRoleCount: typeof dto.violatingRoleCount === "number" ? dto.violatingRoleCount : null,
   };
 }
 

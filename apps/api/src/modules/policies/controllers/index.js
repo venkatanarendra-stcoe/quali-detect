@@ -15,6 +15,18 @@ export function createPolicyController({ service }) {
     get: async (request, reply) => reply.success(await service.getTenant(actorFrom(request))),
     put: async (request, reply) =>
       answer(reply, await service.write(actorFrom(request), { body: request.body })),
+    reset: async (request, reply) =>
+      answer(reply, await service.reset(actorFrom(request), { body: request.body })),
+    resetWorkspace: async (request, reply) =>
+      answer(
+        reply,
+        await service.reset(actorFrom(request), {
+          workspaceId: request.params.workspaceId,
+          body: request.body,
+        }),
+      ),
+    roleCombinationScan: async (request, reply) =>
+      reply.success(await service.scanRoleCombination(actorFrom(request))),
     validate: async (request, reply) =>
       reply.success(await service.validate(actorFrom(request), request.body)),
     versions: async (request, reply) => {

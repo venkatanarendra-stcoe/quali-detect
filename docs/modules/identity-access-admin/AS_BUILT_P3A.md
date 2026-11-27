@@ -1,5 +1,7 @@
 # Identity and Access Administration, Phase 3 wave 1 (policy core): as built
 
+> **Phase 3D amendment (2026-11-27, `AS_BUILT_P3D.md`):** wherever this note says that with the flag off "every reader gets the floor-default policy and never touches the tables", read: **the flags are a release gate, not a kill-switch**. The routes stay 404 and nothing new can be written, but a stored row is read (reader), enforced (triggers) and shown (DTO) whatever the flag says; a tenant with no row sees the floor defaults. The rollback is the new reset route. Also amended there: the expiry ceiling is n x 24 absolute hours (the trigger no longer uses `make_interval(days)`), the database must be UTF8.
+
 **Status:** built on branch `worktree-agent-afdcfb81d6e771ad0` (2026-11-27), not merged. **Scope:** the Approval and segregation-of-duties policy of `APPROVAL_SOD_DESIGN.md` (**Confirmed 2026-11-27**, with the single owner change below): the floors, the effective-policy and relaxation functions in `@qmentisai/shared`, the policy tables and their version history, the SQL twin of the effective-policy function and the three database triggers, the `policies` API module, the `policy_relaxation` admin-change kind, the two new keys and the suite part `IAAP`. **Wave 2** (the Findings services, the DTO fields, the role-combination rule A6 and the screens T-60 to T-63) builds against the routes and the internal reader documented here. Every flag defaults OFF: with a flag off every new route answers the identical 404, readers get the floor-default policy and nothing is written.
 
 **Owner change to the design (Confirmed 2026-11-27, `docs/AUTHORIZATION.md` decision 39, SPEC O-9 resolved):** the workspace key `policy.manage` is **Admin only** (removed from the Manager bundle; Manager keeps `policy.view`); Manager may hold the new tenant key `tenant_policy.view` and nothing else of the policy keys; the tenant administrator writes workspace overrides with the tenant key `approval_policy.manage`; `policy.manage` stays in the catalogue, required by no route, with a description that says so.
@@ -99,7 +101,7 @@ reader.getEffectiveApprovalPolicy({ tenantId, workspaceId?, client? })
 | IAAP-17 | workspace overrides (tighten-only, sources, relaxation of an override, flag) |
 | IAAP-18 | clamp, flag, audit once, repair |
 | IAAP-19 | the explainer and the DTO shapes, no leak |
-| IAAP-20 | flags: identical 404, nothing written, floor-default readers that never touch the tables |
+| IAAP-20 | flags: identical 404, nothing written, a tenant with no rows reads the floor defaults (Phase 3D: a stored row IS read with the flag off; the reader assertion was rewritten) |
 | IAAP-21 | the A7 lifetime and the internal reader |
 | IAAP-22 | the `policy.updated` event (strict payload) and the worker's ownership check |
 

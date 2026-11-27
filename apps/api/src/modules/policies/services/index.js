@@ -1,6 +1,8 @@
 import { ERROR_CODES, QUEUE_NAMES, createEventEnvelope } from "@qmentisai/contracts";
 import {
   MIN_APPROVALS,
+  ROLE_COMBINATION_DECISION_KEYS,
+  ROLE_COMBINATION_REVIEW_KEY,
   assertSatisfiable,
   can,
   canonicalOperationJson,
@@ -11,6 +13,7 @@ import {
   hasSecretShape,
   parseApprovalValues,
   requiredApprovalsOf,
+  reviewApproveCombination,
   tightenAgainstTenant,
   APPROVAL_POLICY_SCHEMA_VERSION,
 } from "@qmentisai/shared";
@@ -37,6 +40,13 @@ const AUDITED_REFUSALS = new Set([
 
 /** @param {unknown} a @param {unknown} b */
 const sameJson = (a, b) => canonicalOperationJson(a ?? {}) === canonicalOperationJson(b ?? {});
+
+/** The most roles the review-and-approve scan lists (the count is still exact: `total`). */
+export const ROLE_SCAN_CAP = 100;
+const ROLE_SCAN_KEYS = Object.freeze([
+  ROLE_COMBINATION_REVIEW_KEY,
+  ...ROLE_COMBINATION_DECISION_KEYS,
+]);
 
 const scopeOf = (workspaceId) =>
   workspaceId
@@ -213,6 +223,9 @@ export function createPolicyService({
     approvedByUserId,
     waiver,
     conflictCode,
+    reset = false,
+    viaFlagOff = false,
+    violatingRoleCount,
   }) {
     const tenantId = actor.tenantId;
     const now = clock();
@@ -273,8 +286,12 @@ export function createPolicyService({
         actorUserId: actor.userId,
         action:
           scope.type === "tenant"
-            ? AUDIT_ACTIONS.POLICY_APPROVAL_UPDATED
-            : AUDIT_ACTIONS.POLICY_WORKSPACE_OVERRIDE_UPDATED,
+            ? reset
+              ? AUDIT_ACTIONS.POLICY_APPROVAL_RESET
+              : AUDIT_ACTIONS.POLICY_APPROVAL_UPDATED
+            : reset
+              ? AUDIT_ACTIONS.POLICY_WORKSPACE_OVERRIDE_RESET
+              : AUDIT_ACTIONS.POLICY_WORKSPACE_OVERRIDE_UPDATED,
         targetType: scope.type === "tenant" ? "tenant_policy" : "workspace_policy_override",
         targetId: scope.type === "tenant" ? tenantId : scope.workspaceId,
         ...(scope.type === "workspace" ? { workspaceId: scope.workspaceId } : {}),
@@ -291,6 +308,9 @@ export function createPolicyService({
           relaxed: classification.relaxed,
           ...(adminChangeRequestId ? { adminChangeRequestId, approvedByUserId } : {}),
           ...(waiver ? { singleAdminWaiver: true } : {}),
+          ...(reset ? { reset: true } : {}),
+          ...(viaFlagOff ? { viaFlagOff: true } : {}),
+          ...(violatingRoleCount !== undefined ? { violatingRoleCount } : {}),
         },
       },
       { tx },
@@ -319,6 +339,47 @@ export function createPolicyService({
     scope.type === "tenant"
       ? repository.lockTenantRow({ tenantId, domain }, tx)
       : repository.lockWorkspaceRow({ tenantId, workspaceId: scope.workspaceId, domain }, tx);
+
+  /**
+   * READ-ONLY scan of the roles that ALREADY combine `finding.review` with `approval.approve` or `approval.reject` (the review-and-approve rule A6):
+   * the tenant's custom roles and the global built-in roles (marked), each with its conflicting keys and its number of active, unexpired
+   * assignments in this tenant; custom roles first, then by name; at most ROLE_SCAN_CAP listed, `total` exact. It never changes anything.
+   * @param {string} tenantId @param {any} [client]
+   */
+  async function scanReviewApproveRoles(tenantId, client) {
+    const found = await repository.listRolesHoldingKeys({ tenantId, keys: ROLE_SCAN_KEYS }, client);
+    const hits = found
+      .map((role) => ({ ...role, keys: reviewApproveCombination(role.keys) }))
+      .filter((role) => role.keys.length > 0)
+      .sort(
+        (a, b) =>
+          (a.kind === "custom" ? 0 : 1) - (b.kind === "custom" ? 0 : 1) ||
+          a.name.localeCompare(b.name, "en") ||
+          a.roleId.localeCompare(b.roleId),
+      );
+    const listed = hits.slice(0, ROLE_SCAN_CAP);
+    const counts = await repository.countActiveAssignments(
+      { tenantId, roleIds: listed.map((r) => r.roleId), now: clock() },
+      client,
+    );
+    return {
+      total: hits.length,
+      truncated: hits.length > ROLE_SCAN_CAP,
+      roles: listed.map((r) => ({
+        roleId: r.roleId,
+        name: r.name,
+        kind: r.kind,
+        keys: r.keys,
+        assignmentCount: counts.get(r.roleId) ?? 0,
+      })),
+    };
+  }
+
+  /** Whether an evaluated change turns the review-and-approve rule (A6) from off to on at the TENANT scope. */
+  const turnsRoleRuleOn = (scope, evaluation) =>
+    scope.type === "tenant" &&
+    evaluation.before.values.forbidReviewApproveRoleCombination !== true &&
+    evaluation.after.values.forbidReviewApproveRoleCombination === true;
 
   const requireManage = (fresh) => {
     if (!can(fresh.permissions, "approval_policy.manage")) throw new ForbiddenError();
@@ -407,7 +468,108 @@ export function createPolicyService({
         tenantId: actor.tenantId,
         workspaceId,
       });
-      return toExplainerDto({ policy: view, workspaceId, versions: view.versions });
+      // while the review-and-approve rule is ON the note of its field says how many existing roles already combine the two (read-only scan)
+      const violatingRoleCount =
+        view.values.forbidReviewApproveRoleCombination === true
+          ? (await scanReviewApproveRoles(actor.tenantId)).total
+          : undefined;
+      return toExplainerDto({
+        policy: view,
+        workspaceId,
+        versions: view.versions,
+        violatingRoleCount,
+      });
+    },
+
+    /**
+     * `GET /policies/approval/role-combination-scan`: the roles that CURRENTLY combine `finding.review` with `approval.approve` or
+     * `approval.reject` (custom and built-in, built-ins marked), each with its conflicting keys and its active assignments, capped at
+     * ROLE_SCAN_CAP. Read-only: nothing is ever stripped or changed by it. `ruleEnabled` says whether the rule is on now.
+     * @param {any} actor
+     */
+    async scanRoleCombination(actor) {
+      const view = await reader.getEffectiveApprovalPolicy({ tenantId: actor.tenantId });
+      const scan = await scanReviewApproveRoles(actor.tenantId);
+      return {
+        ruleEnabled: view.values.forbidReviewApproveRoleCombination === true,
+        reviewApproveRoles: scan.roles,
+        total: scan.total,
+        truncated: scan.truncated,
+      };
+    },
+
+    /**
+     * RESETS the stored values of one scope to the floor defaults (an empty values object, a new version row), the way back from a policy
+     * (AS_BUILT_P3D.md fix 1). It does NOT depend on `IAA_POLICY_APPROVAL_ENABLED`. Undoing anything that was tightened is a RELAXATION, so it
+     * goes through the same machinery as a relaxing `PUT`: a second administrator's approval (202, an admin change request of kind
+     * `policy_relaxation` with `nextValues` empty, bound to `baseVersion`; the single-administrator waiver applies). Two differences from the
+     * `PUT`: a policy that already equals the defaults answers `200 { changed: false }`, and with `IAA_ADMIN_CHANGE_APPROVAL_ENABLED` OFF (no second
+     * administrator exists in this deployment at all) the reset is applied DIRECTLY by the `approval_policy.manage` holder and audited with
+     * `viaFlagOff: true`: the way out must never be closed by a missing approval mechanism.
+     * @param {any} actor @param {{ workspaceId?: string | null, body: { expectedVersion: number, changeNote: string } }} input
+     */
+    async reset(actor, { workspaceId = null, body }) {
+      const scope = scopeOf(workspaceId);
+      const tenantId = actor.tenantId;
+      try {
+        assertNote(body.changeNote);
+        return await authz.grantTransaction(actor, async (tx, fresh) => {
+          requireManage(fresh);
+          if (scope.type === "workspace") await requireWorkspace(tenantId, scope.workspaceId, tx);
+          await lock(tx, tenantId, scope);
+          const evaluation = await evaluate({ tenantId, scope, canonical: {}, client: tx });
+          if (evaluation.currentVersion !== body.expectedVersion)
+            throw refusalError(
+              ERROR_CODES.POLICY_VERSION_CONFLICT,
+              "The policy was changed by someone else: reload it and try again.",
+              { currentVersion: evaluation.currentVersion, expectedVersion: body.expectedVersion },
+            );
+          if (evaluation.noop)
+            return result(evaluation, {
+              changed: false,
+              version: evaluation.currentVersion,
+              scope,
+            });
+          let waiver = false;
+          let viaFlagOff = false;
+          if (evaluation.classification.relaxation) {
+            if (config?.iaa?.adminChangeApprovalEnabled !== true) viaFlagOff = true;
+            else {
+              const screened = await gate.screenPolicyRelaxation({
+                tx,
+                actor: fresh,
+                reason: body.changeNote,
+                operation: {
+                  type: "policy_relaxation",
+                  domain,
+                  scopeType: scope.type,
+                  workspaceId: scope.workspaceId,
+                  baseVersion: evaluation.currentVersion,
+                  nextValues: evaluation.next,
+                  reset: true,
+                },
+              });
+              if (screened.mode === "pending") return { [PENDING_APPROVAL]: screened.request };
+              waiver = true;
+            }
+          }
+          const version = await persist({
+            tx,
+            actor: fresh,
+            scope,
+            evaluation,
+            note: body.changeNote,
+            expectedVersion: body.expectedVersion,
+            waiver,
+            reset: true,
+            viaFlagOff,
+            conflictCode: ERROR_CODES.POLICY_VERSION_CONFLICT,
+          });
+          return result(evaluation, { changed: true, version, scope });
+        });
+      } catch (error) {
+        return auditRefusal(actor, scope, error);
+      }
     },
 
     /**
@@ -510,6 +672,10 @@ export function createPolicyService({
             if (screened.mode === "pending") return { [PENDING_APPROVAL]: screened.request };
             waiver = true;
           }
+          // turning A6 ON is a tightening that commits at once: list the roles that already combine review and approve (nothing is changed)
+          const scan = turnsRoleRuleOn(scope, evaluation)
+            ? await scanReviewApproveRoles(tenantId, tx)
+            : null;
           const version = await persist({
             tx,
             actor: fresh,
@@ -519,8 +685,14 @@ export function createPolicyService({
             expectedVersion: body.expectedVersion,
             waiver,
             conflictCode: ERROR_CODES.POLICY_VERSION_CONFLICT,
+            violatingRoleCount: scan?.total,
           });
-          return result(evaluation, { changed: true, version, scope });
+          return {
+            ...result(evaluation, { changed: true, version, scope }),
+            ...(scan
+              ? { warnings: { reviewApproveRoles: scan.roles, truncated: scan.truncated } }
+              : {}),
+          };
         });
       } catch (error) {
         return auditRefusal(actor, scope, error);
@@ -551,16 +723,21 @@ export function createPolicyService({
           { currentVersion: evaluation.currentVersion, baseVersion: operation.baseVersion },
         );
       if (evaluation.noop) return { changed: false };
+      const scan = turnsRoleRuleOn(scope, evaluation)
+        ? await scanReviewApproveRoles(tenantId, tx)
+        : null;
       const version = await persist({
         tx,
         actor,
         scope,
+        violatingRoleCount: scan?.total,
         evaluation,
         note: context.reason ?? "Policy relaxation approved by a second administrator.",
         expectedVersion: operation.baseVersion,
         adminChangeRequestId: context.requestId,
         approvedByUserId: context.approvedByUserId,
         conflictCode: ERROR_CODES.POLICY_VERSION_CHANGED,
+        reset: operation.reset === true,
       });
       return { changed: true, version };
     },

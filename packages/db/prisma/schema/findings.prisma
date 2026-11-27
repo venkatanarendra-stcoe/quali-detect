@@ -248,6 +248,9 @@ model FindingReview {
   state                String           @default("pending")
   decidedAt            DateTime?        @map("decided_at") @db.Timestamptz(6)
   createdAt            DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  /// The tenant and workspace policy versions in force when the review was SUBMITTED (stamped by the database trigger at INSERT; null when no policy row existed or the row predates the stamp).
+  policyVersion          Int? @map("policy_version")
+  workspacePolicyVersion Int? @map("workspace_policy_version")
 
   finding   Finding           @relation("FindingReviews", fields: [tenantId, workspaceId, repositoryId, pipelineId, findingId], references: [tenantId, workspaceId, repositoryId, pipelineId, id], onDelete: Restrict, map: "finding_reviews_finding_fkey")
   pendingOn Finding[]         @relation("FindingPendingReview")

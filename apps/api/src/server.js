@@ -1,6 +1,7 @@
 import { createServer } from "node:http";
 import { createApp } from "./app.js";
 import { ConfigError, describeConfig, loadConfig } from "./config/index.js";
+import { assertDatabaseEncoding } from "./runtime/db-encoding.js";
 
 const SHUTDOWN_TIMEOUT_MS = 10_000;
 
@@ -15,6 +16,20 @@ try {
 
 const { app, ctx, close, realtime } = await createApp({ config });
 const log = ctx.log;
+
+// The policy triggers count code points with char_length: only a UTF8 database agrees with the service (AS_BUILT_P3D.md). Production refuses to
+// start on another encoding; development and test log a warning.
+try {
+  await assertDatabaseEncoding({
+    db: ctx.infra.db,
+    production: config.app.environment === "production",
+    log,
+  });
+} catch (error) {
+  log.fatal({ err: error }, "The database encoding is not supported");
+  await close();
+  process.exit(1);
+}
 
 let server;
 let shuttingDown = false;

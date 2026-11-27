@@ -1,4 +1,9 @@
-import { FINDINGS_LIMITS, floorDefaultPolicy } from "@qmentisai/shared";
+import {
+  EXPIRY_DAY_MS,
+  FINDINGS_LIMITS,
+  beyondExpiryWindow,
+  floorDefaultPolicy,
+} from "@qmentisai/shared";
 
 /**
  * The effective Approval-policy limits Findings enforces and shows (docs/modules/identity-access-admin/APPROVAL_SOD_DESIGN.md 4 and 6, SPEC 6.2):
@@ -6,8 +11,6 @@ import { FINDINGS_LIMITS, floorDefaultPolicy } from "@qmentisai/shared";
  * (authoritative), the DTO mappers and the Approvals queue cannot drift from each other, and the SQL triggers of the database (the backstop,
  * `guard_finding_exception_policy`) say the same thing: a request is refused only when the effective limit is STRICTER than the static floor.
  */
-
-const DAY_MS = 86_400_000;
 
 /**
  * @typedef {object} EffectiveLimits the `effectiveLimits` field of the finding detail DTO
@@ -83,12 +86,12 @@ export function exceedsExpiryCeiling({ kind, createdAt, expiresAt, limits }) {
   const days = ceilingDaysOf(limits, kind);
   if (days >= FLOOR_DAYS[kind]) return false;
   if (!expiresAt) return true;
-  return expiresAt.getTime() > createdAt.getTime() + days * DAY_MS;
+  return beyondExpiryWindow(createdAt.getTime(), expiresAt.getTime(), days);
 }
 
 /** Whole days (rounded up) between a request's creation and its expiry, or null when it has none. @param {Date} createdAt @param {Date | null} expiresAt */
 export const requestedDaysOf = (createdAt, expiresAt) =>
-  expiresAt ? Math.ceil((expiresAt.getTime() - createdAt.getTime()) / DAY_MS) : null;
+  expiresAt ? Math.ceil((expiresAt.getTime() - createdAt.getTime()) / EXPIRY_DAY_MS) : null;
 
 /**
  * Whether a text is shorter than the effective minimum. Like the trigger it counts code points (`char_length`) and refuses only when the

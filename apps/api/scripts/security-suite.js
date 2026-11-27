@@ -85,7 +85,20 @@ async function provisionDatabase() {
       env: { PATH: process.env.PATH, LANG: "C" },
     });
   log(`starting an ephemeral PostgreSQL on 127.0.0.1:${port}`);
-  run("initdb", ["-D", dir, "-A", "trust", "-U", "postgres", "--no-sync"]);
+  // UTF8 (the production encoding; IAA Phase 3D fix 2): the policy triggers count code points with char_length, which only equals
+  // the service's code-point count on a UTF8 database. C.UTF-8 keeps the ordering deterministic and exists on this machine.
+  run("initdb", [
+    "-D",
+    dir,
+    "-A",
+    "trust",
+    "-U",
+    "postgres",
+    "--no-sync",
+    "-E",
+    "UTF8",
+    "--locale=C.UTF-8",
+  ]);
   cleanups.push(() => {
     try {
       run("pg_ctl", ["-D", dir, "-m", "immediate", "stop"]);

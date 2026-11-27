@@ -51,6 +51,8 @@ export const policyRelaxationOperationSchema = z
     workspaceId: uuid.nullable(),
     baseVersion: z.number().int().min(0),
     nextValues: z.record(z.string(), z.unknown()),
+    // true on a RESET to the floor defaults (`POST /policies/approval/reset`): `nextValues` is empty and the executed change is audited as a reset
+    reset: z.boolean().optional(),
   })
   .strict()
   .refine((op) => (op.scopeType === "workspace") === (op.workspaceId !== null), {

@@ -7,6 +7,8 @@ import {
   noQuerySchema,
   policyResponseSchema,
   putPolicyBodySchema,
+  resetPolicyBodySchema,
+  roleScanResponseSchema,
   validatePolicyBodySchema,
   validateResponseSchema,
   versionListResponseSchema,
@@ -53,6 +55,8 @@ export const policyRoutes = ({ controller, authz, config }) =>
         },
         { permission: null, flagName: name },
       );
+    // the RESET is the way out of a policy and works while the policy flag is off (it needs IAA_ENABLED only): see AS_BUILT_P3D.md
+    const moduleOn = flag("iaa", () => config?.iaa?.enabled === true);
     const policyOn = flag("policy", () => config?.iaa?.policyApprovalEnabled === true);
     const overridesOn = flag("overrides", () => config?.iaa?.workspaceOverridesEnabled === true);
     const view = authz.authorize("tenant_policy.view");
@@ -133,6 +137,39 @@ export const policyRoutes = ({ controller, authz, config }) =>
       },
       controller.versions,
     );
+    app.post(
+      "/policies/approval/reset",
+      {
+        config: routeConfig,
+        rateLimit: "write",
+        idempotent: true,
+        preHandler: [moduleOn, manage],
+        schema: {
+          tags,
+          summary:
+            "Reset the organization's Approval policy to the floor defaults (the way back from a policy; works while IAA_POLICY_APPROVAL_ENABLED is off). Undoing a tightening is a relaxation: 202 files a second-administrator request, 200 applies it (waiver, or the approval flag is off), 200 changed:false when already at the defaults",
+          body: resetPolicyBodySchema,
+          response: { 200: writeResponseSchema, 202: pendingApprovalResponseSchema },
+        },
+      },
+      controller.reset,
+    );
+    app.get(
+      "/policies/approval/role-combination-scan",
+      {
+        config: routeConfig,
+        rateLimit: "read",
+        preHandler: [policyOn, view],
+        schema: {
+          tags,
+          summary:
+            "Read-only: the roles (custom and built-in) that already combine finding.review with approval.approve or approval.reject, with their assignment counts (at most 100). Never changes anything",
+          querystring: noQuerySchema,
+          response: { 200: roleScanResponseSchema },
+        },
+      },
+      controller.roleCombinationScan,
+    );
     app.get(
       "/policies/effective",
       {
@@ -182,6 +219,24 @@ export const policyRoutes = ({ controller, authz, config }) =>
         },
       },
       controller.putWorkspace,
+    );
+    app.post(
+      "/workspaces/:workspaceId/policies/approval/reset",
+      {
+        config: routeConfig,
+        rateLimit: "write",
+        idempotent: true,
+        preHandler: [moduleOn, manage],
+        schema: {
+          tags,
+          summary:
+            "Reset the Approval policy override of a workspace to the floor defaults (same rules as the organization reset; works while the policy and override flags are off)",
+          params: workspaceParamsSchema,
+          body: resetPolicyBodySchema,
+          response: { 200: writeResponseSchema, 202: pendingApprovalResponseSchema },
+        },
+      },
+      controller.resetWorkspace,
     );
     app.get(
       "/workspaces/:workspaceId/policies/approval/versions",

@@ -19,6 +19,12 @@ import { toEffectiveView, toPolicyView, toVersionRows } from "./policy-mapper.js
  * Writes (`approval_policy.manage`): `PUT` body `{ values, expectedVersion, changeNote }` (values REPLACE the stored values) answers
  * `200 { changed, version, values, effective, tightened[], relaxed[] }` or `202 { requestId, kind: "policy_relaxation", status, expiresAt }`;
  * `POST /policies/approval/validate` body `{ values, expectedVersion?, changeNote?, workspaceId? }` answers `200 { valid, errors[], ... }`.
+ * `POST /policies/approval/reset` and `POST /workspaces/{id}/policies/approval/reset` (`approval_policy.manage`, work with the policy flag OFF) body
+ * `{ expectedVersion, changeNote }`: the stored values go back to the platform defaults; answers `202 { requestId, ... }` (a second administrator
+ * must approve), `200 { changed: true, ... }` (applied: single administrator, or approval of administrator changes is off) or
+ * `200 { changed: false }` (already at the defaults).
+ * `GET /policies/approval/role-combination-scan` (`tenant_policy.view`) -> `{ ruleEnabled, reviewApproveRoles: [{ roleId, name, kind: "custom" | "built_in",
+ * keys[], assignmentCount }], total, truncated }`; a `PUT` that turns the review-and-approve rule on answers `200 { ..., warnings: { reviewApproveRoles[], truncated } }`.
  * Refusals: 409 `POLICY_VERSION_CONFLICT`, 422 `POLICY_VALUE_NOT_SUPPORTED | POLICY_BELOW_FLOOR | WORKSPACE_WEAKER_THAN_TENANT`, 409
  * `POLICY_UNSATISFIABLE`, 409 with `details.reason: relaxation_requires_admin_change_approval`, 404 while the module is off.
  *
@@ -35,6 +41,10 @@ const realTransport = {
     api.getPage("/policies/approval/versions", { query: params, signal }),
   put: (body) => api.put("/policies/approval", body),
   validate: (body) => api.post("/policies/approval/validate", body),
+  reset: (body) => api.post("/policies/approval/reset", body),
+  resetWorkspace: (workspaceId, body) =>
+    api.post(`/workspaces/${workspaceId}/policies/approval/reset`, body),
+  roleScan: ({ signal } = {}) => api.get("/policies/approval/role-combination-scan", { signal }),
   getWorkspace: (workspaceId, { signal } = {}) =>
     api.get(`/workspaces/${workspaceId}/policies/approval`, { signal }),
   putWorkspace: (workspaceId, body) =>
@@ -61,6 +71,11 @@ const withViews = (t) => ({
   put: (body) => t.put(body),
   /** @param {{ values: object, expectedVersion?: number, changeNote?: string, workspaceId?: string }} body */
   validate: (body) => t.validate(body),
+  /** @param {{ expectedVersion: number, changeNote: string }} body */
+  reset: (body) => t.reset(body),
+  /** @param {string} workspaceId @param {{ expectedVersion: number, changeNote: string }} body */
+  resetWorkspace: (workspaceId, body) => t.resetWorkspace(workspaceId, body),
+  roleScan: (options) => t.roleScan(options),
   getWorkspace: async (workspaceId, options) =>
     toPolicyView(await t.getWorkspace(workspaceId, options)),
   /** @param {string} workspaceId @param {{ values: object, expectedVersion: number, changeNote: string }} body */

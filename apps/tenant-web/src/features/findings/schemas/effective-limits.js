@@ -46,10 +46,15 @@ export function effectiveLimitsOf(finding) {
 export const pickerMaxDays = (limits, kind) =>
   Math.max(1, limits.exceptionMaxDays[kind === "suppress" ? "suppress" : "acceptRisk"] - 1);
 
-/** "Decided under policy v3" (and the workspace override version when there is one), or null when the server sent no version. @param {{ policyVersion?: number | null, workspacePolicyVersion?: number | null } | null | undefined} row */
-export function policyStamp(row) {
+/**
+ * "Decided under policy v3" / "Submitted under policy v3" (and the workspace override version when there is one), or null when the server
+ * sent no version (a tenant with no policy, or a row from before the stamp: nothing is shown).
+ * @param {{ policyVersion?: number | null, workspacePolicyVersion?: number | null } | null | undefined} row
+ * @param {"Decided" | "Submitted"} [verb]
+ */
+export function policyStamp(row, verb = "Decided") {
   if (!row || !Number.isInteger(row.policyVersion)) return null;
-  return `Decided under policy v${row.policyVersion}${
+  return `${verb} under policy v${row.policyVersion}${
     Number.isInteger(row.workspacePolicyVersion)
       ? ` (workspace override v${row.workspacePolicyVersion})`
       : ""

@@ -103,6 +103,11 @@ Finding identities are independent per pipeline. A similar vulnerability in two 
 - Map database records to response DTOs.
 - Validate tenant ownership on all relationship traversals.
 
+## Encoding and time (deployment requirements)
+
+- **The database must be UTF8.** The Approval-policy triggers count characters with `char_length`, and the services count Unicode code points; the two agree only on a UTF8 database. A character limit therefore counts **code points**: not bytes, not UTF-16 units and not grapheme clusters (an emoji with a zero-width-joiner sequence is several code points). The migration `20261203100000_iaa_policy_hardening` refuses to run on any other encoding and the API refuses to start on one in production (development logs a warning). Create the database with `ENCODING 'UTF8'` (`initdb -E UTF8`); the security suite's throwaway cluster is UTF8.
+- **An expiry ceiling of n days is n x 24 hours of absolute time**, never n calendar days of the session time zone: `created_at + (n * interval '24 hours')`, with the static floors `interval '4320 hours'` and `'8760 hours'`. The service uses `n * 86400000` ms. A session `TimeZone` therefore never changes a verdict.
+
 ## Implementation status
 
 Platform (tenants, plans, entitlements, quotas, platform users/roles, platform audit log) and identity/organization (global users with tenant memberships, groups, roles, permissions, assignments, workspaces, workspace members, sessions, audit logs) are modeled in `packages/db/prisma/schema/`; see `packages/db/README.md` for conventions (composite tenant foreign keys, `scopeKey`, CHECK constraints) and deviations. The pipelines, versions, triggers, executions and trigger-decision tables are modeled (see above); scan tasks, results, events and the findings tables are modeled too (see `packages/db/prisma/schema/` and, for the findings tables, the section above).

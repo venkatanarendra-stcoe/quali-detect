@@ -1,8 +1,4 @@
-import {
-  clampedFieldsOfLayer,
-  computeEffectivePolicy,
-  floorDefaultPolicy,
-} from "@qmentisai/shared";
+import { clampedFieldsOfLayer, computeEffectivePolicy } from "@qmentisai/shared";
 import { AUDIT_ACTIONS } from "../../../audit/actions.js";
 import { APPROVAL_DOMAIN, TENANT_SCOPE_KEY } from "../constants/index.js";
 
@@ -15,7 +11,11 @@ const SEEN_LIMIT = 5000;
  * stored row is weaker than the floor or beyond what the platform honours, audits `policy.clamped` ONCE per version (system actor; a lock
  * and a lookup make it exactly-once across processes, a small in-memory set spares the lookup afterwards). There is NO cache in this phase:
  * two primary-key reads per call are cheap, and a cache would add a staleness window to a security control (SPEC 6.3 allows one later).
- * With the flag off nothing is read and every caller gets the floor-default policy.
+ * THE FLAGS ARE A RELEASE GATE, NOT A KILL-SWITCH (IAA Phase 3D fix 1, AS_BUILT_P3D.md): the reader reads and enforces the stored rows
+ * whether `IAA_POLICY_APPROVAL_ENABLED` and `IAA_WORKSPACE_OVERRIDES_ENABLED` are on or off, exactly as the database triggers do (they do not
+ * know the flags). A tenant with NO rows gets the floor defaults, so with the flags off the behaviour of a tenant that never set a policy is
+ * unchanged; a tenant WITH rows keeps them enforced at the service, the trigger and the DTO. The flags gate only the ROUTES (nothing new can
+ * be written while they are off) and the `enabled` field below. The way back from a policy is the reset (`POST /policies/approval/reset`).
  * @param {{ repository: ReturnType<typeof import("../repositories/index.js").createPolicyRepository>, audit: any, config: any, logger?: { error: Function } }} deps
  */
 export function createPolicyReader({ repository, audit, config, logger }) {
@@ -80,21 +80,13 @@ export function createPolicyReader({ repository, audit, config, logger }) {
    * @returns {Promise<import("@qmentisai/shared").EffectivePolicy & { enabled: boolean, versions: { tenant: number | null, workspace: number | null }, rows: { tenant: any, workspace: any } }>}
    */
   async function getEffectiveApprovalPolicy({ tenantId, workspaceId = null, client }) {
-    if (!enabled())
-      return {
-        ...floorDefaultPolicy(APPROVAL_DOMAIN),
-        enabled: false,
-        versions: { tenant: null, workspace: null },
-        rows: { tenant: null, workspace: null },
-      };
     const tenantRow = await repository.findTenantRow({ tenantId, domain: APPROVAL_DOMAIN }, client);
-    const workspaceRow =
-      workspaceId && overridesEnabled()
-        ? await repository.findWorkspaceRow(
-            { tenantId, workspaceId, domain: APPROVAL_DOMAIN },
-            client,
-          )
-        : null;
+    const workspaceRow = workspaceId
+      ? await repository.findWorkspaceRow(
+          { tenantId, workspaceId, domain: APPROVAL_DOMAIN },
+          client,
+        )
+      : null;
     const policy = computeEffectivePolicy({
       domain: APPROVAL_DOMAIN,
       tenantValues: tenantRow?.values,
@@ -104,7 +96,7 @@ export function createPolicyReader({ repository, audit, config, logger }) {
       await reportClamped({ tenantId, workspaceId, tenantRow, workspaceRow });
     return {
       ...policy,
-      enabled: true,
+      enabled: enabled(),
       versions: { tenant: tenantRow?.version ?? null, workspace: workspaceRow?.version ?? null },
       rows: { tenant: tenantRow, workspace: workspaceRow },
     };

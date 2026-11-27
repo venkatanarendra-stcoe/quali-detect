@@ -148,6 +148,37 @@ function seed() {
       usage: { userAssignmentCount: 1, groupCount: 0, memberCount: 1 },
       updated: -5 * DAY,
     },
+    // two custom roles that already combine review and approve (the review-and-approve rule A6, Phase 3D walk; ids shared with the policies mock scan)
+    {
+      n: 23,
+      key: "triage-lead",
+      name: "Triage lead",
+      description: "Reviews findings and approves the decisions of others.",
+      keys: [
+        "workspace.view",
+        "finding.view",
+        "finding.review",
+        "approval.view",
+        "approval.approve",
+      ],
+      version: 1,
+      usage: { userAssignmentCount: 4, groupCount: 0, memberCount: 4 },
+    },
+    {
+      n: 24,
+      key: "security-reviewer",
+      name: "Security reviewer",
+      description: "Reviews findings and rejects weak requests.",
+      keys: [
+        "workspace.view",
+        "finding.view",
+        "finding.review",
+        "approval.view",
+        "approval.reject",
+      ],
+      version: 1,
+      usage: { userAssignmentCount: 2, groupCount: 0, memberCount: 2 },
+    },
   ];
   for (const c of custom) {
     roles.set(id(c.n), makeRole({ ...c, kind: "custom", description: c.description }));

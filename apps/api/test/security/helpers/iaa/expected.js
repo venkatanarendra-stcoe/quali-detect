@@ -23,6 +23,10 @@
  *    IAA-S09 completion): the ceilings per kind and per workspace, the minimum lengths, the comment rule, POLICY_TIGHTENED at decision, content rules
  *    not re-checked, the grandfathered approved exception, the SQL/JS boundary agreement and the trigger backstop, `effectiveLimits`, the
  *    `policy_tightened` reason, the stamps, tenant isolation and A6 (create, clone, PATCH, existing and built-in roles, flag, explainer).
+ *  - IAAQ (Phase 3D, the five fixes, `iaa-q-checks.js`): `IAAQ-01..15` (IAA-S08 and IAA-S09 completion): the reset routes and the relaxation machinery,
+ *    the policy flags as a release gate (a stored policy is enforced with the flag off, the reset works with it off), the UTF8 requirement and its
+ *    guards, the code-point equivalence of the limits, the absolute-time expiry arithmetic across daylight-saving changes, the review policy
+ *    stamp, the review-and-approve enablement scan.
  * Other parts add add THEIR OWN line here and their own file; a part that is not built counts 0.
  * @type {Readonly<Record<string, number>>}
  */
@@ -35,6 +39,7 @@ export const EXPECTED_IAA_CHECKS = Object.freeze({
   IAAD: 13,
   IAAP: 22,
   IAAF: 16,
+  IAAQ: 15,
 });
 
 /** The part names in registration order. */
@@ -47,6 +52,7 @@ export const IAA_PARTS = Object.freeze([
   "IAAD",
   "IAAP",
   "IAAF",
+  "IAAQ",
 ]);
 
 /** Sum of the expected counts, added to the base count of the suite. */

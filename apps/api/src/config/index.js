@@ -104,8 +104,11 @@ const envSchema = z.object({
   // too; OFF = every new role route answers the identical 404 and the existing role routes behave as before the phase.
   IAA_ROLES_ENABLED: booleanFlag.default("false"),
   // IAA_POLICY_APPROVAL_ENABLED (Phase 3 wave 1): the Approval and segregation-of-duties policy (routes, readers, relaxation requests); needs IAA_ENABLED.
-  // IAA_WORKSPACE_OVERRIDES_ENABLED: the workspace override routes; needs IAA_POLICY_APPROVAL_ENABLED too. Both default to false (OFF: the policy routes
-  // answer the identical 404 and every reader gets the floor-default policy).
+  // IAA_WORKSPACE_OVERRIDES_ENABLED: the workspace override routes; needs IAA_POLICY_APPROVAL_ENABLED too. Both default to false.
+  // THESE TWO FLAGS ARE A RELEASE GATE, NOT A KILL-SWITCH (AS_BUILT_P3D.md): OFF = the policy routes answer the identical 404 and no NEW policy can be written,
+  // but a policy row that already exists keeps being ENFORCED (service, database trigger and DTO all read it; a tenant with no row gets the floor defaults, so a
+  // tenant that never set a policy sees no change). Turning a flag off does NOT roll a policy back. The way back is the reset (POST /policies/approval/reset),
+  // which works while these flags are off (IAA_ENABLED only).
   IAA_POLICY_APPROVAL_ENABLED: booleanFlag.default("false"),
   IAA_WORKSPACE_OVERRIDES_ENABLED: booleanFlag.default("false"),
   // Realtime (docs/modules/executions/SPEC.md §9.4 and §17.ad): Socket.IO hints, OFF unless enabled. Single instance only (no Redis

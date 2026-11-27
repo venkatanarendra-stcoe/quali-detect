@@ -253,6 +253,16 @@ export function toDetailDto(
             reviewer: review.reviewer,
             severityOverride: review.severityOverride ?? null,
             submittedAt: iso(review.createdAt),
+            // the Approval-policy versions in force when the review was SUBMITTED (null: no policy row then, or a row from before the stamp)
+            policyVersion: review.policyVersion ?? null,
+            workspacePolicyVersion: review.workspacePolicyVersion ?? null,
+            // the versions in force at the DECISION (the approval row's stamp); null while pending
+            approval: review.approval
+              ? {
+                  policyVersion: review.approval.policyVersion ?? null,
+                  workspacePolicyVersion: review.approval.workspacePolicyVersion ?? null,
+                }
+              : null,
           }
         : null,
     },

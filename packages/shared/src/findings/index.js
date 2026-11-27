@@ -6,4 +6,5 @@ export * from "./coverage.js";
 export * from "./plan-ingestion.js";
 export * from "./advisory-input.js";
 export * from "./permissions-map.js";
+export * from "./expiry.js";
 export * from "./schemas.js";

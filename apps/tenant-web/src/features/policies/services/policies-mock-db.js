@@ -22,8 +22,37 @@ import { ApiError } from "@/lib/api/index.js";
  * workspace override), `clamped` (a stored value weaker than the floor), `unsupported` (a PUT is refused 422 POLICY_VALUE_NOT_SUPPORTED
  * although the form never sends such a value), `forbidden` (every call 403), `error` (every call 500), `off` (every call 404),
  * `relaxation202` (same as default: a loosening always answers 202 with a request id), `versionconflict` (a PUT answers 409 POLICY_VERSION_CONFLICT),
- * `workspace-weaker` (a workspace PUT answers 422 WORKSPACE_WEAKER_THAN_TENANT), `slow` (1.5 s latency).
+ * `ruleon` (the review-and-approve rule is in effect: the effective table offers the roles that combine them), `workspace-weaker` (a workspace PUT answers 422 WORKSPACE_WEAKER_THAN_TENANT), `slow` (1.5 s latency), `resetdirect` (a reset applies at
+ * once, as with a single administrator or the approval flag off: 200 { changed: true } instead of 202), `noroles` (the role scan finds nothing).
+ * Reset: `POST .../reset` answers 202 for anything tightened (a second administrator must approve), 200 { changed: false } when already at the defaults.
+ * Role scan: three roles that combine review and approve (two custom, one built-in) unless `noroles`.
  */
+
+/** The roles the mock scan finds (the shape of `GET /policies/approval/role-combination-scan`). */
+const SCAN_ROLES = [
+  {
+    roleId: "00000023-0000-4000-8000-000000000000",
+    name: "Triage lead",
+    kind: "custom",
+    keys: ["approval.approve", "finding.review"],
+    assignmentCount: 4,
+  },
+  {
+    roleId: "00000024-0000-4000-8000-000000000000",
+    name: "Security reviewer",
+    kind: "custom",
+    keys: ["approval.reject", "finding.review"],
+    assignmentCount: 2,
+  },
+  {
+    roleId: "00000001-0000-4000-8000-000000000000",
+    name: "Administrator",
+    kind: "built_in",
+    keys: ["approval.approve", "approval.reject", "finding.review"],
+    assignmentCount: 3,
+  },
+];
+const scanRoles = () => (scenario === "noroles" ? [] : SCAN_ROLES);
 
 const DAY = 86_400_000;
 const iso = (offsetMs) => new Date(Date.now() + offsetMs).toISOString();
@@ -90,6 +119,11 @@ function reset() {
       updatedAt: iso(-10 * DAY),
       updatedBy: MIRA,
     });
+  } else if (scenario === "ruleon") {
+    // the review-and-approve rule (A6) is in effect: the explainer row offers the roles that already combine the two
+    const v1 = { forbidReviewApproveRoleCombination: true };
+    push("tenant", 1, v1, MIRA, "Nobody reviews and approves their own work.", 6);
+    db.tenant = { values: v1, version: 1, updatedAt: iso(-6 * DAY), updatedBy: MIRA };
   } else if (scenario === "clamped") {
     // a hand-edited row: a ceiling above the floor and a minimum below it (both weaker than the platform allows)
     const weak = { exceptionMaxDays: { acceptRisk: 4000 }, minRationaleChars: 3 };
@@ -303,6 +337,11 @@ export function createMockPoliciesTransport() {
       changeNote: body.changeNote,
       adminChangeRequestId: null,
     });
+    const turnsRuleOn =
+      !workspaceId &&
+      computeEffectivePolicy({ domain: "approval", tenantValues: e.current?.values }).values
+        .forbidReviewApproveRoleCombination !== true &&
+      e.after.values.forbidReviewApproveRoleCombination === true;
     return {
       domain: "approval",
       scope: workspaceId ? "workspace" : "tenant",
@@ -313,6 +352,71 @@ export function createMockPoliciesTransport() {
       effective: effectiveBlock(e.after),
       tightened: e.classification.tightened,
       relaxed: e.classification.relaxed,
+      ...(turnsRuleOn ? { warnings: { reviewApproveRoles: scanRoles(), truncated: false } } : {}),
+    };
+  };
+  /** The reset: the stored values back to the floor defaults (always a relaxation when anything was tightened). */
+  const reset = async (workspaceId, body) => {
+    await gate();
+    if (workspaceId) requireWorkspace(workspaceId);
+    const current = workspaceId ? db.workspaces.get(workspaceId) : db.tenant;
+    const currentVersion = current?.version ?? 0;
+    if (scenario === "versionconflict" || body.expectedVersion !== currentVersion)
+      fail(
+        409,
+        "POLICY_VERSION_CONFLICT",
+        "The policy was changed by someone else: reload it and try again.",
+        { currentVersion, expectedVersion: body.expectedVersion },
+      );
+    const base = {
+      domain: "approval",
+      scope: workspaceId ? "workspace" : "tenant",
+      workspaceId: workspaceId ?? null,
+    };
+    if (JSON.stringify(current?.values ?? {}) === "{}") {
+      const after = compose(workspaceId);
+      return {
+        ...base,
+        changed: false,
+        version: currentVersion,
+        values: {},
+        effective: effectiveBlock(after),
+        tightened: [],
+        relaxed: [],
+      };
+    }
+    if (scenario !== "resetdirect")
+      return {
+        requestId: `00000000-0000-4000-8000-${String(++db.requests).padStart(12, "0")}`,
+        kind: "policy_relaxation",
+        status: "pending",
+        expiresAt: iso(3 * DAY),
+      };
+    const version = currentVersion + 1;
+    const stamp = iso(0);
+    const row = { values: {}, version, updatedAt: stamp, updatedBy: MIRA };
+    if (workspaceId) db.workspaces.set(workspaceId, row);
+    else db.tenant = row;
+    db.versions.push({
+      ...base,
+      version,
+      scope: base.scope,
+      domain: "approval",
+      schemaVersion: APPROVAL_POLICY_SCHEMA_VERSION,
+      values: {},
+      createdAt: stamp,
+      createdBy: MIRA,
+      changeNote: body.changeNote,
+      adminChangeRequestId: null,
+    });
+    return {
+      ...base,
+      changed: true,
+      version,
+      values: {},
+      effective: effectiveBlock(compose(workspaceId)),
+      tightened: [],
+      relaxed: [],
     };
   };
   const versionsPage = (workspaceId, { page = 1, pageSize = 25 } = {}) => {
@@ -344,10 +448,25 @@ export function createMockPoliciesTransport() {
         fields: explainerOf(policy),
         clamped: policy.clamped,
         versions: versionsOf(workspaceId),
+        ...(policy.values.forbidReviewApproveRoleCombination === true
+          ? { violatingRoleCount: scanRoles().length }
+          : {}),
       };
     },
     versions: async (params) => (await gate(), versionsPage(null, params)),
     put: (body) => write(null, body),
+    reset: (body) => reset(null, body),
+    resetWorkspace: (workspaceId, body) => reset(workspaceId, body),
+    roleScan: async () => {
+      await gate();
+      const roles = scanRoles();
+      return {
+        ruleEnabled: compose(null).values.forbidReviewApproveRoleCombination === true,
+        reviewApproveRoles: roles,
+        total: roles.length,
+        truncated: false,
+      };
+    },
     validate: async (body) => {
       await gate();
       const workspaceId = body.workspaceId ?? null;

@@ -55,7 +55,7 @@ import { j, ok, same } from "./iaa-p-world.js";
 // ---------------------------------------------------------------------------------------------------------------------------------
 // seeded randomness: a failure prints the seed (reproduce with IAAP_SEED=<seed>)
 // ---------------------------------------------------------------------------------------------------------------------------------
-const SEED = Number(process.env.IAAP_SEED) || (Date.now() & 0x7fffffff);
+const SEED = Number(process.env.IAAP_SEED) || Date.now() & 0x7fffffff;
 function rng(seed) {
   let a = seed >>> 0;
   return () => {
@@ -186,14 +186,21 @@ const IAAP_01 = {
       "Admin is every tenant and workspace key but the two approval decisions",
       [...admin].sort(),
       PERMISSION_CATALOG.filter(
-        (k) =>
-          k.scope !== "platform" && !["approval.approve", "approval.reject"].includes(k.key),
+        (k) => k.scope !== "platform" && !["approval.approve", "approval.reject"].includes(k.key),
       )
         .map((k) => k.key)
         .sort(),
     );
-    ok(p, PRIVILEGED_PERMISSION_KEYS.includes("approval_policy.manage"), "approval_policy.manage is not privileged");
-    ok(p, !PRIVILEGED_PERMISSION_KEYS.includes("policy.manage"), "policy.manage must stay unprivileged");
+    ok(
+      p,
+      PRIVILEGED_PERMISSION_KEYS.includes("approval_policy.manage"),
+      "approval_policy.manage is not privileged",
+    );
+    ok(
+      p,
+      !PRIVILEGED_PERMISSION_KEYS.includes("policy.manage"),
+      "policy.manage must stay unprivileged",
+    );
     ok(p, Object.isFrozen(PRIVILEGED_PERMISSION_KEYS), "the privileged list is not frozen");
     same(p, "ungrouped keys", [...UNGROUPED_PERMISSION_KEYS], []);
     return p;
@@ -209,20 +216,35 @@ const IAAP_02 = {
   name: "Floors and field definitions (shared module): the numeric floors are FINDINGS_LIMITS (180, 365, 10, 20), MIN_APPROVALS 1, the admin-change ceiling 168, SUPPORTED_MAX_APPROVALS 1 and MFA_AVAILABLE false; every floor carries a reason and its enforcement points; the registry and the field table are frozen; the eleven adjustable fields have the kinds, defaults and workspace flags of the design note (only A6 and A7 refuse a workspace override); the SQL function and the code agree on the floors by construction (IAAP-04)",
   async run() {
     const p = [];
-    same(p, "ACCEPT_RISK_MAX_DAYS_FLOOR", ACCEPT_RISK_MAX_DAYS_FLOOR, FINDINGS_LIMITS.acceptRiskMaxDays);
+    same(
+      p,
+      "ACCEPT_RISK_MAX_DAYS_FLOOR",
+      ACCEPT_RISK_MAX_DAYS_FLOOR,
+      FINDINGS_LIMITS.acceptRiskMaxDays,
+    );
     same(p, "SUPPRESS_MAX_DAYS_FLOOR", SUPPRESS_MAX_DAYS_FLOOR, FINDINGS_LIMITS.suppressMaxDays);
     same(p, "MIN_RATIONALE_CHARS_FLOOR", MIN_RATIONALE_CHARS_FLOOR, FINDINGS_LIMITS.rationaleMin);
-    same(p, "MIN_JUSTIFICATION_CHARS_FLOOR", MIN_JUSTIFICATION_CHARS_FLOOR, FINDINGS_LIMITS.justificationMin);
-    same(p, "numbers", [180, 365, 10, 20, 1, 168, 1, false], [
-      ACCEPT_RISK_MAX_DAYS_FLOOR,
-      SUPPRESS_MAX_DAYS_FLOOR,
-      MIN_RATIONALE_CHARS_FLOOR,
+    same(
+      p,
+      "MIN_JUSTIFICATION_CHARS_FLOOR",
       MIN_JUSTIFICATION_CHARS_FLOOR,
-      MIN_APPROVALS,
-      ADMIN_CHANGE_TTL_MAX_HOURS,
-      SUPPORTED_MAX_APPROVALS,
-      MFA_AVAILABLE,
-    ]);
+      FINDINGS_LIMITS.justificationMin,
+    );
+    same(
+      p,
+      "numbers",
+      [180, 365, 10, 20, 1, 168, 1, false],
+      [
+        ACCEPT_RISK_MAX_DAYS_FLOOR,
+        SUPPRESS_MAX_DAYS_FLOOR,
+        MIN_RATIONALE_CHARS_FLOOR,
+        MIN_JUSTIFICATION_CHARS_FLOOR,
+        MIN_APPROVALS,
+        ADMIN_CHANGE_TTL_MAX_HOURS,
+        SUPPORTED_MAX_APPROVALS,
+        MFA_AVAILABLE,
+      ],
+    );
     ok(p, Object.isFrozen(POLICY_FLOORS), "the floor registry is not frozen");
     for (const floor of POLICY_FLOORS) {
       ok(p, Object.isFrozen(floor), `${floor.id} is not frozen`);
@@ -257,7 +279,9 @@ const IAAP_02 = {
     same(p, "no clamp on the floor defaults", floorPolicy.clamped, []);
     ok(
       p,
-      Object.values(floorPolicy.provenance).every((f) => f.source === "floor" && f.effective === f.floor),
+      Object.values(floorPolicy.provenance).every(
+        (f) => f.source === "floor" && f.effective === f.floor,
+      ),
       "the floor-default policy is not the floor",
     );
     return p;
@@ -284,7 +308,11 @@ const IAAP_03 = {
     for (let i = 0; i < 3000; i += 1) {
       const tenant = r() < 0.15 ? undefined : randomLayer(r);
       const workspace = r() < 0.3 ? undefined : randomLayer(r);
-      const withWs = computeEffectivePolicy({ domain: "approval", tenantValues: tenant, workspaceValues: workspace });
+      const withWs = computeEffectivePolicy({
+        domain: "approval",
+        tenantValues: tenant,
+        workspaceValues: workspace,
+      });
       const tenantOnly = computeEffectivePolicy({ domain: "approval", tenantValues: tenant });
       for (const def of APPROVAL_FIELDS) {
         const t = normalizeLayerValue(def, readValue(tenant, def.path));
@@ -297,15 +325,18 @@ const IAAP_03 = {
             : def.kind === "minimum"
               ? Math.max(...layers)
               : layers.some((v) => v === true);
-        if (got !== expected) note(`${def.field}: effective ${got}, strictest of three is ${expected}`);
-        if (!atLeastAsStrict(def, got, def.floorDefault)) note(`${def.field}: weaker than the floor`);
+        if (got !== expected)
+          note(`${def.field}: effective ${got}, strictest of three is ${expected}`);
+        if (!atLeastAsStrict(def, got, def.floorDefault))
+          note(`${def.field}: weaker than the floor`);
         if (!atLeastAsStrict(def, got, tenantOnly.provenance[def.field].effective))
           note(`${def.field}: a workspace layer loosened the tenant's value`);
         // honourable range
         if (def.kind !== "mustBool") {
           const lo = Math.min(def.floorDefault, def.strictest);
           const hi = Math.max(def.floorDefault, def.strictest);
-          if (got < lo || got > hi || !Number.isInteger(got)) note(`${def.field}: ${got} outside [${lo}, ${hi}]`);
+          if (got < lo || got > hi || !Number.isInteger(got))
+            note(`${def.field}: ${got} outside [${lo}, ${hi}]`);
         }
         // clamping is reported exactly when the stored value was not honourable as it stands
         const raw = readValue(tenant, def.path);
@@ -317,7 +348,9 @@ const IAAP_03 = {
               raw >= Math.min(def.floorDefault, def.strictest) &&
               raw <= Math.max(def.floorDefault, def.strictest);
         if (wasPresent && tenantOnly.provenance[def.field].clamped !== !honourable)
-          note(`${def.field}: clamped flag ${tenantOnly.provenance[def.field].clamped} for stored ${j(raw)}`);
+          note(
+            `${def.field}: clamped flag ${tenantOnly.provenance[def.field].clamped} for stored ${j(raw)}`,
+          );
         if (!wasPresent && tenantOnly.provenance[def.field].clamped)
           note(`${def.field}: an absent value was reported as clamped`);
       }
@@ -330,40 +363,97 @@ const IAAP_03 = {
         ...clampedFieldsOfLayer("approval", tenant),
         ...clampedFieldsOfLayer("approval", workspace),
       ]);
-      if (j([...layerClamped].sort()) !== j([...withWs.clamped].sort())) note("clampedFieldsOfLayer disagrees");
+      if (j([...layerClamped].sort()) !== j([...withWs.clamped].sort()))
+        note("clampedFieldsOfLayer disagrees");
       // relaxation
       const other = computeEffectivePolicy({ domain: "approval", tenantValues: randomLayer(r) });
       const weaker = APPROVAL_FIELDS.some((def) =>
-        isStricter(def, tenantOnly.provenance[def.field].effective, other.provenance[def.field].effective),
+        isStricter(
+          def,
+          tenantOnly.provenance[def.field].effective,
+          other.provenance[def.field].effective,
+        ),
       );
-      if (isRelaxation(tenant, other.values) !== weaker) note("isRelaxation disagrees with the field order");
+      if (isRelaxation(tenant, other.values) !== weaker)
+        note("isRelaxation disagrees with the field order");
       if (isRelaxation(tenant, tenant)) note("a value is a relaxation of itself");
     }
     // absent rows: the floor defaults, whatever the arguments look like
     for (const absent of [undefined, null, {}, [], "x", 5]) {
-      const policy = computeEffectivePolicy({ domain: "approval", tenantValues: absent, workspaceValues: absent });
+      const policy = computeEffectivePolicy({
+        domain: "approval",
+        tenantValues: absent,
+        workspaceValues: absent,
+      });
       same(p, `absent row ${j(absent)}`, policy.values, floorDefaultPolicy().values);
     }
     // a workspace override can only tighten: tightenAgainstTenant keeps the stricter, drops the equal, reports the weaker
-    const tenantEffective = computeEffectivePolicy({ domain: "approval", tenantValues: { exceptionMaxDays: { acceptRisk: 60 }, minRationaleChars: 50 } });
+    const tenantEffective = computeEffectivePolicy({
+      domain: "approval",
+      tenantValues: { exceptionMaxDays: { acceptRisk: 60 }, minRationaleChars: 50 },
+    });
     const bound = tightenAgainstTenant(
-      { exceptionMaxDays: { acceptRisk: 30, suppress: 100 }, minRationaleChars: 50, minJustificationChars: 25, requireApproveComment: true },
+      {
+        exceptionMaxDays: { acceptRisk: 30, suppress: 100 },
+        minRationaleChars: 50,
+        minJustificationChars: 25,
+        requireApproveComment: true,
+      },
       tenantEffective,
     );
-    same(p, "tightenAgainstTenant keeps", bound.values, { exceptionMaxDays: { acceptRisk: 30, suppress: 100 }, minJustificationChars: 25, requireApproveComment: true });
-    const loose = tightenAgainstTenant({ exceptionMaxDays: { acceptRisk: 90 }, minRationaleChars: 20 }, tenantEffective);
-    same(p, "tightenAgainstTenant reports", loose.weaker.map((w) => w.field).sort(), ["exceptionMaxDays.acceptRisk", "minRationaleChars"]);
+    same(p, "tightenAgainstTenant keeps", bound.values, {
+      exceptionMaxDays: { acceptRisk: 30, suppress: 100 },
+      minJustificationChars: 25,
+      requireApproveComment: true,
+    });
+    const loose = tightenAgainstTenant(
+      { exceptionMaxDays: { acceptRisk: 90 }, minRationaleChars: 20 },
+      tenantEffective,
+    );
+    same(p, "tightenAgainstTenant reports", loose.weaker.map((w) => w.field).sort(), [
+      "exceptionMaxDays.acceptRisk",
+      "minRationaleChars",
+    ]);
     // a tightening is not a relaxation, a loosening is, a mix is
-    ok(p, !isRelaxation({}, { exceptionMaxDays: { acceptRisk: 90 } }), "tightening from nothing flagged as relaxation");
-    ok(p, isRelaxation({ exceptionMaxDays: { acceptRisk: 90 } }, {}), "dropping a tightened field is a relaxation");
-    ok(p, isRelaxation({ exceptionMaxDays: { acceptRisk: 90 } }, { exceptionMaxDays: { acceptRisk: 120 } }), "raising a ceiling is a relaxation");
     ok(
       p,
-      isRelaxation({ exceptionMaxDays: { acceptRisk: 90 } }, { exceptionMaxDays: { acceptRisk: 120 }, requireApproveComment: true }),
+      !isRelaxation({}, { exceptionMaxDays: { acceptRisk: 90 } }),
+      "tightening from nothing flagged as relaxation",
+    );
+    ok(
+      p,
+      isRelaxation({ exceptionMaxDays: { acceptRisk: 90 } }, {}),
+      "dropping a tightened field is a relaxation",
+    );
+    ok(
+      p,
+      isRelaxation(
+        { exceptionMaxDays: { acceptRisk: 90 } },
+        { exceptionMaxDays: { acceptRisk: 120 } },
+      ),
+      "raising a ceiling is a relaxation",
+    );
+    ok(
+      p,
+      isRelaxation(
+        { exceptionMaxDays: { acceptRisk: 90 } },
+        { exceptionMaxDays: { acceptRisk: 120 }, requireApproveComment: true },
+      ),
       "a mix of tightening and relaxing is a relaxation",
     );
-    ok(p, !isRelaxation({ minRationaleChars: 30 }, { minRationaleChars: 40, exceptionMaxDays: { suppress: 10 } }), "two tightenings flagged as relaxation");
-    ok(p, !isRelaxation({}, { exceptionMaxDays: { acceptRisk: 180 } }), "setting a field to its floor default is not a change");
+    ok(
+      p,
+      !isRelaxation(
+        { minRationaleChars: 30 },
+        { minRationaleChars: 40, exceptionMaxDays: { suppress: 10 } },
+      ),
+      "two tightenings flagged as relaxation",
+    );
+    ok(
+      p,
+      !isRelaxation({}, { exceptionMaxDays: { acceptRisk: 180 } }),
+      "setting a field to its floor default is not a change",
+    );
     return p;
   },
 };
@@ -433,7 +523,8 @@ const IAAP_04 = {
     await inRolledBackTransaction(c.db, async (tx) => {
       await ensureMembership(tx, tenantId, userId);
       const read = async (ws) => {
-        const rows = await tx.$queryRaw`SELECT * FROM qm_effective_approval_limits(${tenantId}::uuid, ${ws}::uuid)`;
+        const rows =
+          await tx.$queryRaw`SELECT * FROM qm_effective_approval_limits(${tenantId}::uuid, ${ws}::uuid)`;
         return rows[0];
       };
       const compare = (label, row, policy, versions) => {
@@ -449,10 +540,15 @@ const IAAP_04 = {
           (row.workspace_policy_version ?? null) !== versions.workspace
         )
           if (mismatches++ < 12)
-            p.push(`${label}: stamped versions ${row.tenant_policy_version}/${row.workspace_policy_version}, want ${versions.tenant}/${versions.workspace} (seed ${SEED})`);
+            p.push(
+              `${label}: stamped versions ${row.tenant_policy_version}/${row.workspace_policy_version}, want ${versions.tenant}/${versions.workspace} (seed ${SEED})`,
+            );
       };
       // no rows at all
-      compare("no rows", await read(workspaceId), computeEffectivePolicy({ domain: "approval" }), { tenant: null, workspace: null });
+      compare("no rows", await read(workspaceId), computeEffectivePolicy({ domain: "approval" }), {
+        tenant: null,
+        workspace: null,
+      });
       // the rows exist from the first round; their values change every round (the version moves up by one, as the guard demands)
       let tenantVersion = 0;
       let workspaceVersion = 0;
@@ -491,12 +587,18 @@ const IAAP_04 = {
         compare(
           `round ${round} with override`,
           await read(workspaceId),
-          computeEffectivePolicy({ domain: "approval", tenantValues: tenant, workspaceValues: workspace }),
+          computeEffectivePolicy({
+            domain: "approval",
+            tenantValues: tenant,
+            workspaceValues: workspace,
+          }),
           { tenant: tenantVersion, workspace: workspaceVersion },
         );
         // another workspace of the tenant has no override: only the tenant row counts
         const other = c.B.ws[1].id;
-        const otherRow = (await tx.$queryRaw`SELECT * FROM qm_effective_approval_limits(${tenantId}::uuid, ${other}::uuid)`)[0];
+        const otherRow = (
+          await tx.$queryRaw`SELECT * FROM qm_effective_approval_limits(${tenantId}::uuid, ${other}::uuid)`
+        )[0];
         compare(
           `round ${round} other workspace`,
           otherRow,
@@ -505,8 +607,13 @@ const IAAP_04 = {
         );
       }
       // another tenant's rows never leak in: tenant A has none, so its answer is the floor defaults whatever B holds
-      const aRow = (await tx.$queryRaw`SELECT * FROM qm_effective_approval_limits(${c.A.tenant.id}::uuid, ${workspaceId}::uuid)`)[0];
-      compare("foreign tenant", aRow, computeEffectivePolicy({ domain: "approval" }), { tenant: null, workspace: null });
+      const aRow = (
+        await tx.$queryRaw`SELECT * FROM qm_effective_approval_limits(${c.A.tenant.id}::uuid, ${workspaceId}::uuid)`
+      )[0];
+      compare("foreign tenant", aRow, computeEffectivePolicy({ domain: "approval" }), {
+        tenant: null,
+        workspace: null,
+      });
       // nothing is left behind: the rows the check wrote live only in this transaction
     });
     ok(p, compared >= 1200, `only ${compared} comparisons ran`);
@@ -549,7 +656,8 @@ const IAAP_05 = {
         );
       pairs.forEach(([t, w], i) => {
         const layer = (v) => (isMissing(v) ? {} : { [def.path.at(-1)]: v });
-        const nest = (v) => def.path.slice(0, -1).reduceRight((inner, key) => ({ [key]: inner }), layer(v));
+        const nest = (v) =>
+          def.path.slice(0, -1).reduceRight((inner, key) => ({ [key]: inner }), layer(v));
         const policy = computeEffectivePolicy({
           domain: "approval",
           tenantValues: nest(t),
@@ -558,11 +666,17 @@ const IAAP_05 = {
         const want = policy.provenance[def.field].effective;
         compared += 1;
         if (rows[i].v !== want)
-          p.push(`${def.field} tenant ${jsonOf(t)} workspace ${jsonOf(w)}: SQL ${j(rows[i].v)} JS ${j(want)}`);
+          p.push(
+            `${def.field} tenant ${jsonOf(t)} workspace ${jsonOf(w)}: SQL ${j(rows[i].v)} JS ${j(want)}`,
+          );
       });
     }
     const expected = APPROVAL_FIELDS.reduce((n, def) => n + poolOf(def).length ** 2, 0);
-    ok(p, compared === expected && compared >= 3500, `compared ${compared} pairs, expected ${expected}`);
+    ok(
+      p,
+      compared === expected && compared >= 3500,
+      `compared ${compared} pairs, expected ${expected}`,
+    );
     return p;
   },
 };
@@ -579,11 +693,26 @@ const IAAP_06 = {
     const kind = (v, o) => parseApprovalValues(v, o).kind ?? "ok";
     same(p, "A8 above 1", kind({ approvalsRequired: { tpDecision: 2 } }), "unsupported");
     same(p, "A8 at 1", kind({ approvalsRequired: { tpDecision: 1 } }), "ok");
-    same(p, "A8 above the declared range", kind({ approvalsRequired: { tpDecision: 9 } }), "invalid");
+    same(
+      p,
+      "A8 above the declared range",
+      kind({ approvalsRequired: { tpDecision: 9 } }),
+      "invalid",
+    );
     same(p, "mfaRequired true", kind({ mfaRequired: true }), "unsupported");
     same(p, "mfaRequired false (any presence)", kind({ mfaRequired: false }), "unsupported");
-    same(p, "acceptRisk above the floor", kind({ exceptionMaxDays: { acceptRisk: 181 } }), "below_floor");
-    same(p, "suppress above the floor", kind({ exceptionMaxDays: { suppress: 366 } }), "below_floor");
+    same(
+      p,
+      "acceptRisk above the floor",
+      kind({ exceptionMaxDays: { acceptRisk: 181 } }),
+      "below_floor",
+    );
+    same(
+      p,
+      "suppress above the floor",
+      kind({ exceptionMaxDays: { suppress: 366 } }),
+      "below_floor",
+    );
     same(p, "rationale below the floor", kind({ minRationaleChars: 9 }), "below_floor");
     same(p, "justification below the floor", kind({ minJustificationChars: 19 }), "below_floor");
     same(p, "TTL above its default", kind({ adminChangeTtlHours: 73 }), "below_floor");
@@ -595,38 +724,108 @@ const IAAP_06 = {
     same(p, "zero days", kind({ exceptionMaxDays: { acceptRisk: 0 } }), "invalid");
     same(p, "rationale above the stored maximum", kind({ minRationaleChars: 2001 }), "invalid");
     same(p, "unknown nested field", kind({ exceptionMaxDays: { other: 1 } }), "invalid");
-    same(p, "workspace body refuses A6", kind({ forbidReviewApproveRoleCombination: true }, { workspace: true }), "invalid");
-    same(p, "workspace body refuses A7", kind({ adminChangeTtlHours: 24 }, { workspace: true }), "invalid");
-    same(p, "workspace body accepts A1", kind({ exceptionMaxDays: { acceptRisk: 30 } }, { workspace: true }), "ok");
-    same(p, "floors in a stored-values view", findFloorViolations({ minRationaleChars: 5 }).map((f) => f.field), ["minRationaleChars"]);
-    same(p, "unsupported scan", findUnsupportedValues({ approvalsRequired: { suppress: 3 } }).map((i) => i.field), ["approvalsRequired.suppress"]);
+    same(
+      p,
+      "workspace body refuses A6",
+      kind({ forbidReviewApproveRoleCombination: true }, { workspace: true }),
+      "invalid",
+    );
+    same(
+      p,
+      "workspace body refuses A7",
+      kind({ adminChangeTtlHours: 24 }, { workspace: true }),
+      "invalid",
+    );
+    same(
+      p,
+      "workspace body accepts A1",
+      kind({ exceptionMaxDays: { acceptRisk: 30 } }, { workspace: true }),
+      "ok",
+    );
+    same(
+      p,
+      "floors in a stored-values view",
+      findFloorViolations({ minRationaleChars: 5 }).map((f) => f.field),
+      ["minRationaleChars"],
+    );
+    same(
+      p,
+      "unsupported scan",
+      findUnsupportedValues({ approvalsRequired: { suppress: 3 } }).map((i) => i.field),
+      ["approvalsRequired.suppress"],
+    );
     // the reusable Access validator (Phase 4 will call it for its own body)
-    same(p, "reserved access value", findReservedAccessValues({ mfaRequired: true }), [{ field: "mfaRequired", reason: "not_supported_yet", supported: false }]);
+    same(p, "reserved access value", findReservedAccessValues({ mfaRequired: true }), [
+      { field: "mfaRequired", reason: "not_supported_yet", supported: false },
+    ]);
     same(p, "no reserved value", findReservedAccessValues({ other: 1 }), []);
     same(p, "non-object body", findReservedAccessValues(null), []);
     // a stored unsupported value is clamped to 1 and reported; a stored sub-floor value is clamped to the floor and reported
     const stored = computeEffectivePolicy({
       domain: "approval",
-      tenantValues: { approvalsRequired: { tpDecision: 2 }, exceptionMaxDays: { acceptRisk: 500 }, minRationaleChars: 3 },
+      tenantValues: {
+        approvalsRequired: { tpDecision: 2 },
+        exceptionMaxDays: { acceptRisk: 500 },
+        minRationaleChars: 3,
+      },
     });
-    same(p, "clamped list", [...stored.clamped].sort(), ["approvalsRequired.tpDecision", "exceptionMaxDays.acceptRisk", "minRationaleChars"]);
-    same(p, "clamped effective", [stored.values.approvalsRequired.tpDecision, stored.values.exceptionMaxDays.acceptRisk, stored.values.minRationaleChars], [1, 180, 10]);
-    ok(p, stored.provenance["approvalsRequired.tpDecision"].supported === false && stored.provenance["approvalsRequired.tpDecision"].enforced === false, "A8 must report supported:false and enforced:false");
-    ok(p, stored.provenance.minRationaleChars.supported && stored.provenance.minRationaleChars.enforced, "A3 is supported and enforced");
+    same(p, "clamped list", [...stored.clamped].sort(), [
+      "approvalsRequired.tpDecision",
+      "exceptionMaxDays.acceptRisk",
+      "minRationaleChars",
+    ]);
+    same(
+      p,
+      "clamped effective",
+      [
+        stored.values.approvalsRequired.tpDecision,
+        stored.values.exceptionMaxDays.acceptRisk,
+        stored.values.minRationaleChars,
+      ],
+      [1, 180, 10],
+    );
+    ok(
+      p,
+      stored.provenance["approvalsRequired.tpDecision"].supported === false &&
+        stored.provenance["approvalsRequired.tpDecision"].enforced === false,
+      "A8 must report supported:false and enforced:false",
+    );
+    ok(
+      p,
+      stored.provenance.minRationaleChars.supported && stored.provenance.minRationaleChars.enforced,
+      "A3 is supported and enforced",
+    );
     // satisfiability: a no-op today, with its error shape
     const supported = floorDefaultPolicy();
-    same(p, "supported policy is satisfiable even with no approver", assertSatisfiable(supported, { eligibleApprovers: 0 }).satisfiable, true);
+    same(
+      p,
+      "supported policy is satisfiable even with no approver",
+      assertSatisfiable(supported, { eligibleApprovers: 0 }).satisfiable,
+      true,
+    );
     const forced = floorDefaultPolicy();
-    forced.provenance["approvalsRequired.tpDecision"] = { ...forced.provenance["approvalsRequired.tpDecision"], effective: 3 };
+    forced.provenance["approvalsRequired.tpDecision"] = {
+      ...forced.provenance["approvalsRequired.tpDecision"],
+      effective: 3,
+    };
     let thrown = null;
     try {
       assertSatisfiable(forced, { eligibleApprovers: 3 });
     } catch (error) {
       thrown = error;
     }
-    ok(p, thrown instanceof PolicyUnsatisfiableError && thrown.code === "POLICY_UNSATISFIABLE", "a requirement of 3 with 3 approvers (one reviewer excluded) must be unsatisfiable");
+    ok(
+      p,
+      thrown instanceof PolicyUnsatisfiableError && thrown.code === "POLICY_UNSATISFIABLE",
+      "a requirement of 3 with 3 approvers (one reviewer excluded) must be unsatisfiable",
+    );
     same(p, "unsatisfiable counts", thrown?.details, { required: 3, available: 3 });
-    same(p, "satisfiable with enough people", assertSatisfiable(forced, { eligibleApprovers: 4 }).satisfiable, true);
+    same(
+      p,
+      "satisfiable with enough people",
+      assertSatisfiable(forced, { eligibleApprovers: 4 }).satisfiable,
+      true,
+    );
     return p;
   },
 };
@@ -685,7 +884,8 @@ const IAAP_07 = {
     const p = [];
     const pipelineA = await c.pipeline(c.B, 0);
     const pipelineB = await c.pipeline(c.B, 1);
-    const fresh = async (pipeline, n) => Promise.all(Array.from({ length: n }, () => c.finding(pipeline)));
+    const fresh = async (pipeline, n) =>
+      Promise.all(Array.from({ length: n }, () => c.finding(pipeline)));
     const [w0a, w0b, w0c, w0d] = await fresh(pipelineA, 4);
     const [w1a, w1b] = await fresh(pipelineB, 2);
     await inRolledBackTransaction(c.db, async (tx) => {
@@ -704,7 +904,11 @@ const IAAP_07 = {
       await tx.$executeRaw`INSERT INTO workspace_policy_overrides (tenant_id, workspace_id, domain, "values", updated_by_user_id) VALUES (${tenantId}::uuid, ${c.B.ws[0].id}::uuid, 'approval', ${ws0}::jsonb, ${userId}::uuid)`;
       const expectReason = async (label, reason, fn) => {
         const t = await trial(tx, fn);
-        ok(p, !t.ok && t.reason === reason, `${label}: want ${reason}, got ${t.ok ? "accepted" : `${t.reason} (${t.message.slice(0, 120)})`}`);
+        ok(
+          p,
+          !t.ok && t.reason === reason,
+          `${label}: want ${reason}, got ${t.ok ? "accepted" : `${t.reason} (${t.message.slice(0, 120)})`}`,
+        );
         return t;
       };
       const expectOk = async (label, fn) => {
@@ -713,74 +917,182 @@ const IAAP_07 = {
         return t;
       };
       // ---- exceptions
-      await expectReason("accept risk 15 days in the overriding workspace", "policy_expiry_too_long", () =>
-        tx.findingException.create({ data: exceptionRow(w0a, { expiresAt: new Date(Date.now() + 15 * DAY) }) }));
+      await expectReason(
+        "accept risk 15 days in the overriding workspace",
+        "policy_expiry_too_long",
+        () =>
+          tx.findingException.create({
+            data: exceptionRow(w0a, { expiresAt: new Date(Date.now() + 15 * DAY) }),
+          }),
+      );
       await expectOk("accept risk 13 days in the overriding workspace", () =>
-        tx.findingException.create({ data: exceptionRow(w0a, { expiresAt: new Date(Date.now() + 13 * DAY) }) }));
-      await expectReason("accept risk 31 days in the other workspace", "policy_expiry_too_long", () =>
-        tx.findingException.create({ data: exceptionRow(w1a, { expiresAt: new Date(Date.now() + 31 * DAY) }) }));
-      await expectOk("accept risk 29 days in the other workspace (the override binds only its workspace)", () =>
-        tx.findingException.create({ data: exceptionRow(w1a, { expiresAt: new Date(Date.now() + 29 * DAY) }) }));
+        tx.findingException.create({
+          data: exceptionRow(w0a, { expiresAt: new Date(Date.now() + 13 * DAY) }),
+        }),
+      );
+      await expectReason(
+        "accept risk 31 days in the other workspace",
+        "policy_expiry_too_long",
+        () =>
+          tx.findingException.create({
+            data: exceptionRow(w1a, { expiresAt: new Date(Date.now() + 31 * DAY) }),
+          }),
+      );
+      await expectOk(
+        "accept risk 29 days in the other workspace (the override binds only its workspace)",
+        () =>
+          tx.findingException.create({
+            data: exceptionRow(w1a, { expiresAt: new Date(Date.now() + 29 * DAY) }),
+          }),
+      );
       await expectReason("suppression 91 days", "policy_expiry_too_long", () =>
-        tx.findingException.create({ data: exceptionRow(w1b, { kind: "suppress", expiresAt: new Date(Date.now() + 91 * DAY) }) }));
-      await expectReason("suppression with no expiry (the ceiling is below the 365-day floor)", "policy_expiry_too_long", () =>
-        tx.findingException.create({ data: exceptionRow(w1b, { kind: "suppress", expiresAt: null }) }));
+        tx.findingException.create({
+          data: exceptionRow(w1b, { kind: "suppress", expiresAt: new Date(Date.now() + 91 * DAY) }),
+        }),
+      );
+      await expectReason(
+        "suppression with no expiry (the ceiling is below the 365-day floor)",
+        "policy_expiry_too_long",
+        () =>
+          tx.findingException.create({
+            data: exceptionRow(w1b, { kind: "suppress", expiresAt: null }),
+          }),
+      );
       await expectOk("suppression 89 days", () =>
-        tx.findingException.create({ data: exceptionRow(w1b, { kind: "suppress", expiresAt: new Date(Date.now() + 89 * DAY) }) }));
+        tx.findingException.create({
+          data: exceptionRow(w1b, { kind: "suppress", expiresAt: new Date(Date.now() + 89 * DAY) }),
+        }),
+      );
       await expectReason("justification 49 characters", "policy_text_too_short", () =>
-        tx.findingException.create({ data: exceptionRow(w0b, { justification: "j".repeat(49) }) }));
+        tx.findingException.create({ data: exceptionRow(w0b, { justification: "j".repeat(49) }) }),
+      );
       await expectOk("justification 50 characters", () =>
-        tx.findingException.create({ data: exceptionRow(w0b, { justification: "j".repeat(50) }) }));
+        tx.findingException.create({ data: exceptionRow(w0b, { justification: "j".repeat(50) }) }),
+      );
       // ---- reviews
       await expectReason("rationale 39 characters", "policy_text_too_short", () =>
-        tx.findingReview.create({ data: reviewRow(w0c, { rationale: "r".repeat(39) }) }));
+        tx.findingReview.create({ data: reviewRow(w0c, { rationale: "r".repeat(39) }) }),
+      );
       await expectOk("rationale 40 characters", () =>
-        tx.findingReview.create({ data: reviewRow(w0c, { rationale: "r".repeat(40) }) }));
+        tx.findingReview.create({ data: reviewRow(w0c, { rationale: "r".repeat(40) }) }),
+      );
       // ---- approvals (an exception to decide)
-      const exception = await tx.findingException.create({ data: exceptionRow(w0d, { expiresAt: new Date(Date.now() + 5 * DAY) }) });
+      const exception = await tx.findingException.create({
+        data: exceptionRow(w0d, { expiresAt: new Date(Date.now() + 5 * DAY) }),
+      });
       await expectReason("approve without a comment", "policy_comment_required", () =>
-        tx.findingApproval.create({ data: approvalRow(w0d, { exceptionId: exception.id }) }));
+        tx.findingApproval.create({ data: approvalRow(w0d, { exceptionId: exception.id }) }),
+      );
       await expectReason("approve with a blank comment", "policy_comment_required", () =>
-        tx.findingApproval.create({ data: approvalRow(w0d, { exceptionId: exception.id, comment: "   " }) }));
+        tx.findingApproval.create({
+          data: approvalRow(w0d, { exceptionId: exception.id, comment: "   " }),
+        }),
+      );
       const withComment = await expectOk("approve with a comment", async () => {
-        const row = await tx.findingApproval.create({ data: approvalRow(w0d, { exceptionId: exception.id, comment: "Reviewed the controls." }) });
+        const row = await tx.findingApproval.create({
+          data: approvalRow(w0d, { exceptionId: exception.id, comment: "Reviewed the controls." }),
+        });
         return row;
       });
       // ---- a rejection needs a comment by the floor; with the policy on, the policy refuses it first (still refused, never accepted)
       await expectReason("a rejection without a comment", "policy_comment_required", () =>
-        tx.findingApproval.create({ data: approvalRow(w0d, { exceptionId: exception.id, decision: "reject" }) }));
+        tx.findingApproval.create({
+          data: approvalRow(w0d, { exceptionId: exception.id, decision: "reject" }),
+        }),
+      );
       await expectOk("a rejection with a comment", () =>
-        tx.findingApproval.create({ data: approvalRow(w0d, { exceptionId: exception.id, decision: "reject", comment: "Not convincing." }) }));
+        tx.findingApproval.create({
+          data: approvalRow(w0d, {
+            exceptionId: exception.id,
+            decision: "reject",
+            comment: "Not convincing.",
+          }),
+        }),
+      );
       // ---- the floors themselves stay with the CHECKs: a tightened policy never relaxes them (an expiry beyond the floor is still refused)
-      const beyond = await trial(tx, () => tx.findingException.create({ data: exceptionRow(w1a, { expiresAt: new Date(Date.now() + 400 * DAY) }) }));
+      const beyond = await trial(tx, () =>
+        tx.findingException.create({
+          data: exceptionRow(w1a, { expiresAt: new Date(Date.now() + 400 * DAY) }),
+        }),
+      );
       ok(p, !beyond.ok, "an expiry of 400 days must be refused whatever the policy says");
       // ---- stamps: the versions in force, a supplied value is replaced, immutable afterwards
       const stamped = await expectOk("stamp", async () => {
-        const e0 = await tx.findingException.create({ data: exceptionRow(w0a, { policyVersion: 99, workspacePolicyVersion: 98 }) });
-        const e1 = await tx.findingException.create({ data: exceptionRow(w1a, { policyVersion: 99, workspacePolicyVersion: 98 }) });
+        const e0 = await tx.findingException.create({
+          data: exceptionRow(w0a, { policyVersion: 99, workspacePolicyVersion: 98 }),
+        });
+        const e1 = await tx.findingException.create({
+          data: exceptionRow(w1a, { policyVersion: 99, workspacePolicyVersion: 98 }),
+        });
         return { e0, e1 };
       });
       if (stamped.ok) {
-        same(p, "stamps in the overriding workspace", [stamped.value.e0.policyVersion, stamped.value.e0.workspacePolicyVersion], [2, 1]);
-        same(p, "stamps in the other workspace", [stamped.value.e1.policyVersion, stamped.value.e1.workspacePolicyVersion], [2, null]);
+        same(
+          p,
+          "stamps in the overriding workspace",
+          [stamped.value.e0.policyVersion, stamped.value.e0.workspacePolicyVersion],
+          [2, 1],
+        );
+        same(
+          p,
+          "stamps in the other workspace",
+          [stamped.value.e1.policyVersion, stamped.value.e1.workspacePolicyVersion],
+          [2, null],
+        );
       }
-      if (withComment.ok) same(p, "approval stamps", [withComment.value.policyVersion, withComment.value.workspacePolicyVersion], [2, 1]);
+      if (withComment.ok)
+        same(
+          p,
+          "approval stamps",
+          [withComment.value.policyVersion, withComment.value.workspacePolicyVersion],
+          [2, 1],
+        );
       const immutableExc = await trial(tx, async () => {
-        await tx.findingException.update({ where: { tenantId_id: { tenantId, id: exception.id } }, data: { policyVersion: 7 } });
+        await tx.findingException.update({
+          where: { tenantId_id: { tenantId, id: exception.id } },
+          data: { policyVersion: 7 },
+        });
       });
-      ok(p, !immutableExc.ok && /state columns/.test(immutableExc.message), `policy_version of an exception is mutable (${immutableExc.ok ? "updated" : immutableExc.message.slice(0, 120)})`);
+      ok(
+        p,
+        !immutableExc.ok && /state columns/.test(immutableExc.message),
+        `policy_version of an exception is mutable (${immutableExc.ok ? "updated" : immutableExc.message.slice(0, 120)})`,
+      );
       // a real (not trial) decision, then an attempt to rewrite its stamp
-      const decided = await tx.findingApproval.create({ data: approvalRow(w0d, { exceptionId: exception.id, comment: "Reviewed the controls." }) });
-      same(p, "stamp of a real approval", [decided.policyVersion, decided.workspacePolicyVersion], [2, 1]);
-      const immutableApproval = await trial(tx, () => tx.findingApproval.update({ where: { tenantId_id: { tenantId, id: decided.id } }, data: { policyVersion: 7 } }));
-      ok(p, !immutableApproval.ok && /insert-only/.test(immutableApproval.message), `policy_version of an approval is mutable (${immutableApproval.ok ? "updated" : immutableApproval.message.slice(0, 900)})`);
+      const decided = await tx.findingApproval.create({
+        data: approvalRow(w0d, { exceptionId: exception.id, comment: "Reviewed the controls." }),
+      });
+      same(
+        p,
+        "stamp of a real approval",
+        [decided.policyVersion, decided.workspacePolicyVersion],
+        [2, 1],
+      );
+      const immutableApproval = await trial(tx, () =>
+        tx.findingApproval.update({
+          where: { tenantId_id: { tenantId, id: decided.id } },
+          data: { policyVersion: 7 },
+        }),
+      );
+      ok(
+        p,
+        !immutableApproval.ok && /insert-only/.test(immutableApproval.message),
+        `policy_version of an approval is mutable (${immutableApproval.ok ? "updated" : immutableApproval.message.slice(0, 900)})`,
+      );
     });
     // the mapper the service layer (wave 2) uses
-    const fake = { meta: { message: "ERROR: policy_expiry_too_long: the expiry may be at most 14 days away" } };
+    const fake = {
+      meta: { message: "ERROR: policy_expiry_too_long: the expiry may be at most 14 days away" },
+    };
     same(p, "policyReasonOf", policyReasonOf(fake), "policy_expiry_too_long");
     same(p, "policyReasonOf(other)", policyReasonOf(new Error("boom")), null);
     const mapped = toPolicyViolation(fake);
-    same(p, "toPolicyViolation", [mapped?.statusCode, mapped?.code, mapped?.details], [409, "POLICY_VIOLATION", { reason: "policy_expiry_too_long" }]);
+    same(
+      p,
+      "toPolicyViolation",
+      [mapped?.statusCode, mapped?.code, mapped?.details],
+      [409, "POLICY_VIOLATION", { reason: "policy_expiry_too_long" }],
+    );
     same(p, "toPolicyViolation(other)", toPolicyViolation(new Error("boom")), null);
     return p;
   },
@@ -792,30 +1104,100 @@ const IAAP_08 = {
   async run(c) {
     const p = [];
     const pipelineA = await c.pipeline(c.A, 0);
-    const [f1, f2, f3] = await Promise.all([c.finding(pipelineA), c.finding(pipelineA), c.finding(pipelineA)]);
+    const [f1, f2, f3] = await Promise.all([
+      c.finding(pipelineA),
+      c.finding(pipelineA),
+      c.finding(pipelineA),
+    ]);
     const policyRowsA = await c.db.tenantPolicy.count({ where: { tenantId: c.A.tenant.id } });
     same(p, "tenant A has no policy row", policyRowsA, 0);
     await inRolledBackTransaction(c.db, async (tx) => {
       const check = async (label, fn, want) => {
         const t = await trial(tx, fn);
-        if (want === "ok") ok(p, t.ok, `${label}: refused (${t.ok ? "" : t.message.slice(0, 900)})`);
-        else ok(p, !t.ok && want.test(t.message), `${label}: want ${want}, got ${t.ok ? "accepted" : t.message.slice(0, 900)}`);
+        if (want === "ok")
+          ok(p, t.ok, `${label}: refused (${t.ok ? "" : t.message.slice(0, 900)})`);
+        else
+          ok(
+            p,
+            !t.ok && want.test(t.message),
+            `${label}: want ${want}, got ${t.ok ? "accepted" : t.message.slice(0, 900)}`,
+          );
         ok(p, t.ok || t.reason === null, `${label}: a policy prefix appeared without a policy`);
         return t;
       };
-      await check("181 days", () => tx.findingException.create({ data: exceptionRow(f1, { expiresAt: new Date(Date.now() + 181 * DAY) }) }), /finding_exceptions_values_check/);
-      await check("justification 19", () => tx.findingException.create({ data: exceptionRow(f1, { justification: "j".repeat(19) }) }), /finding_exceptions_values_check/);
-      await check("rationale 9", () => tx.findingReview.create({ data: reviewRow(f2, { rationale: "r".repeat(9) }) }), /finding_reviews_values_check/);
-      const e = await check("179 days, justification 20", () => tx.findingException.create({ data: exceptionRow(f1, { expiresAt: new Date(Date.now() + 179 * DAY), justification: "j".repeat(20) }) }), "ok");
-      await check("suppression with no expiry (floor)", () => tx.findingException.create({ data: exceptionRow(f1, { kind: "suppress", expiresAt: null }) }), "ok");
-      await check("rationale 10", () => tx.findingReview.create({ data: reviewRow(f2, { rationale: "r".repeat(10) }) }), "ok");
+      await check(
+        "181 days",
+        () =>
+          tx.findingException.create({
+            data: exceptionRow(f1, { expiresAt: new Date(Date.now() + 181 * DAY) }),
+          }),
+        /finding_exceptions_values_check/,
+      );
+      await check(
+        "justification 19",
+        () =>
+          tx.findingException.create({ data: exceptionRow(f1, { justification: "j".repeat(19) }) }),
+        /finding_exceptions_values_check/,
+      );
+      await check(
+        "rationale 9",
+        () => tx.findingReview.create({ data: reviewRow(f2, { rationale: "r".repeat(9) }) }),
+        /finding_reviews_values_check/,
+      );
+      const e = await check(
+        "179 days, justification 20",
+        () =>
+          tx.findingException.create({
+            data: exceptionRow(f1, {
+              expiresAt: new Date(Date.now() + 179 * DAY),
+              justification: "j".repeat(20),
+            }),
+          }),
+        "ok",
+      );
+      await check(
+        "suppression with no expiry (floor)",
+        () =>
+          tx.findingException.create({
+            data: exceptionRow(f1, { kind: "suppress", expiresAt: null }),
+          }),
+        "ok",
+      );
+      await check(
+        "rationale 10",
+        () => tx.findingReview.create({ data: reviewRow(f2, { rationale: "r".repeat(10) }) }),
+        "ok",
+      );
       const exception = await tx.findingException.create({ data: exceptionRow(f3) });
-      same(p, "no policy: stamps are null", [exception.policyVersion, exception.workspacePolicyVersion], [null, null]);
-      const approval = await check("approve without a comment", () => tx.findingApproval.create({ data: approvalRow(f3, { exceptionId: exception.id }) }), "ok");
+      same(
+        p,
+        "no policy: stamps are null",
+        [exception.policyVersion, exception.workspacePolicyVersion],
+        [null, null],
+      );
+      const approval = await check(
+        "approve without a comment",
+        () => tx.findingApproval.create({ data: approvalRow(f3, { exceptionId: exception.id }) }),
+        "ok",
+      );
       ok(p, e.ok, "control insert failed");
-      if (approval.ok) same(p, "approval stamps are null", [approval.value.policyVersion, approval.value.workspacePolicyVersion], [null, null]);
-      const reject = await trial(tx, () => tx.findingApproval.create({ data: approvalRow(f3, { exceptionId: exception.id, decision: "reject" }) }));
-      ok(p, !reject.ok && /finding_approvals_values_check/.test(reject.message), "a rejection without a comment must be refused by the CHECK");
+      if (approval.ok)
+        same(
+          p,
+          "approval stamps are null",
+          [approval.value.policyVersion, approval.value.workspacePolicyVersion],
+          [null, null],
+        );
+      const reject = await trial(tx, () =>
+        tx.findingApproval.create({
+          data: approvalRow(f3, { exceptionId: exception.id, decision: "reject" }),
+        }),
+      );
+      ok(
+        p,
+        !reject.ok && /finding_approvals_values_check/.test(reject.message),
+        "a rejection without a comment must be refused by the CHECK",
+      );
 
       // ---- the policy tables
       const tenantId = c.B.tenant.id;
@@ -824,38 +1206,147 @@ const IAAP_08 = {
       const stranger = randomUUID();
       const sql = (text, ...args) => tx.$executeRawUnsafe(text, ...args);
       const insertTenant = (values = "{}", domain = "approval", by = userId) =>
-        sql(`INSERT INTO tenant_policies (tenant_id, domain, "values", updated_by_user_id) VALUES ('${tenantId}', '${domain}', '${values}'::jsonb, '${by}')`);
+        sql(
+          `INSERT INTO tenant_policies (tenant_id, domain, "values", updated_by_user_id) VALUES ('${tenantId}', '${domain}', '${values}'::jsonb, '${by}')`,
+        );
       const expectRefused = async (label, fn, pattern) => {
         const t = await trial(tx, fn);
-        ok(p, !t.ok && pattern.test(t.message), `${label}: want ${pattern}, got ${t.ok ? "accepted" : t.message.slice(0, 180)}`);
+        ok(
+          p,
+          !t.ok && pattern.test(t.message),
+          `${label}: want ${pattern}, got ${t.ok ? "accepted" : t.message.slice(0, 180)}`,
+        );
       };
-      await expectRefused("bad domain", () => insertTenant("{}", "bogus"), /tenant_policies_values_check/);
+      await expectRefused(
+        "bad domain",
+        () => insertTenant("{}", "bogus"),
+        /tenant_policies_values_check/,
+      );
       await expectRefused("array value", () => insertTenant("[]"), /tenant_policies_values_check/);
-      await expectRefused("oversized value", () => insertTenant(JSON.stringify({ pad: "x".repeat(17000) })), /tenant_policies_values_check/);
-      await expectRefused("writer who is not a member", () => insertTenant("{}", "approval", stranger), /tenant_policies_updated_by_fkey/);
-      await expectRefused("override for domain access", () => sql(`INSERT INTO workspace_policy_overrides (tenant_id, workspace_id, domain, "values", updated_by_user_id) VALUES ('${tenantId}', '${c.B.ws[0].id}', 'access', '{}'::jsonb, '${userId}')`), /workspace_policy_overrides_values_check/);
-      await expectRefused("override for another tenant's workspace", () => sql(`INSERT INTO workspace_policy_overrides (tenant_id, workspace_id, domain, "values", updated_by_user_id) VALUES ('${tenantId}', '${c.A.ws[0].id}', 'approval', '{}'::jsonb, '${userId}')`), /workspace_policy_overrides_workspace_fkey/);
+      await expectRefused(
+        "oversized value",
+        () => insertTenant(JSON.stringify({ pad: "x".repeat(17000) })),
+        /tenant_policies_values_check/,
+      );
+      await expectRefused(
+        "writer who is not a member",
+        () => insertTenant("{}", "approval", stranger),
+        /tenant_policies_updated_by_fkey/,
+      );
+      await expectRefused(
+        "override for domain access",
+        () =>
+          sql(
+            `INSERT INTO workspace_policy_overrides (tenant_id, workspace_id, domain, "values", updated_by_user_id) VALUES ('${tenantId}', '${c.B.ws[0].id}', 'access', '{}'::jsonb, '${userId}')`,
+          ),
+        /workspace_policy_overrides_values_check/,
+      );
+      await expectRefused(
+        "override for another tenant's workspace",
+        () =>
+          sql(
+            `INSERT INTO workspace_policy_overrides (tenant_id, workspace_id, domain, "values", updated_by_user_id) VALUES ('${tenantId}', '${c.A.ws[0].id}', 'approval', '{}'::jsonb, '${userId}')`,
+          ),
+        /workspace_policy_overrides_workspace_fkey/,
+      );
       await insertTenant('{"minRationaleChars":30}');
-      await expectRefused("version jumps by two", () => sql(`UPDATE tenant_policies SET version = 3 WHERE tenant_id = '${tenantId}'`), /never to 3/);
-      await expectRefused("version stays", () => sql(`UPDATE tenant_policies SET "values" = '{}'::jsonb WHERE tenant_id = '${tenantId}'`), /never to 1/);
-      await expectRefused("identity changes", () => sql(`UPDATE tenant_policies SET domain = 'scan', version = 2 WHERE tenant_id = '${tenantId}'`), /identity of a policy row/);
-      await check("version moves up by one", () => sql(`UPDATE tenant_policies SET version = 2, "values" = '{}'::jsonb WHERE tenant_id = '${tenantId}'`), "ok");
-      await expectRefused("delete", () => sql(`DELETE FROM tenant_policies WHERE tenant_id = '${tenantId}'`), /DELETE on tenant_policies is not allowed/);
-      await expectRefused("truncate", () => sql("TRUNCATE tenant_policies"), /TRUNCATE on tenant_policies is not allowed/);
+      await expectRefused(
+        "version jumps by two",
+        () => sql(`UPDATE tenant_policies SET version = 3 WHERE tenant_id = '${tenantId}'`),
+        /never to 3/,
+      );
+      await expectRefused(
+        "version stays",
+        () =>
+          sql(`UPDATE tenant_policies SET "values" = '{}'::jsonb WHERE tenant_id = '${tenantId}'`),
+        /never to 1/,
+      );
+      await expectRefused(
+        "identity changes",
+        () =>
+          sql(
+            `UPDATE tenant_policies SET domain = 'scan', version = 2 WHERE tenant_id = '${tenantId}'`,
+          ),
+        /identity of a policy row/,
+      );
+      await check(
+        "version moves up by one",
+        () =>
+          sql(
+            `UPDATE tenant_policies SET version = 2, "values" = '{}'::jsonb WHERE tenant_id = '${tenantId}'`,
+          ),
+        "ok",
+      );
+      await expectRefused(
+        "delete",
+        () => sql(`DELETE FROM tenant_policies WHERE tenant_id = '${tenantId}'`),
+        /DELETE on tenant_policies is not allowed/,
+      );
+      await expectRefused(
+        "truncate",
+        () => sql("TRUNCATE tenant_policies"),
+        /TRUNCATE on tenant_policies is not allowed/,
+      );
       const version = (scope = "tenant", note = "a sufficiently long note", v = 1) =>
-        sql(`INSERT INTO policy_versions (tenant_id, scope_key, domain, version, "values", created_by_user_id, change_note) VALUES ('${tenantId}', '${scope}', 'approval', ${v}, '{}'::jsonb, '${userId}', '${note}')`);
+        sql(
+          `INSERT INTO policy_versions (tenant_id, scope_key, domain, version, "values", created_by_user_id, change_note) VALUES ('${tenantId}', '${scope}', 'approval', ${v}, '{}'::jsonb, '${userId}', '${note}')`,
+        );
       await check("a version row", () => version(), "ok");
       await version();
-      await expectRefused("version row updated", () => sql(`UPDATE policy_versions SET change_note = 'rewritten history' WHERE tenant_id = '${tenantId}'`), /UPDATE on policy_versions is not allowed/);
-      await expectRefused("version row deleted", () => sql(`DELETE FROM policy_versions WHERE tenant_id = '${tenantId}'`), /DELETE on policy_versions is not allowed/);
-      await expectRefused("version rows truncated", () => sql("TRUNCATE policy_versions"), /TRUNCATE on policy_versions is not allowed/);
-      await expectRefused("malformed scope key", () => version("not-a-scope", "a sufficiently long note", 2), /policy_versions_values_check/);
-      await expectRefused("short note", () => version("tenant", "four", 2), /policy_versions_values_check/);
-      await expectRefused("credential-shaped note", () => version("tenant", `leaked ghp_${"A".repeat(36)} here`, 2), /policy_versions_values_check/);
-      await expectRefused("version row for a stranger", () => sql(`INSERT INTO policy_versions (tenant_id, scope_key, domain, version, "values", created_by_user_id, change_note) VALUES ('${tenantId}', 'tenant', 'approval', 5, '{}'::jsonb, '${stranger}', 'a sufficiently long note')`), /policy_versions_created_by_fkey/);
+      await expectRefused(
+        "version row updated",
+        () =>
+          sql(
+            `UPDATE policy_versions SET change_note = 'rewritten history' WHERE tenant_id = '${tenantId}'`,
+          ),
+        /UPDATE on policy_versions is not allowed/,
+      );
+      await expectRefused(
+        "version row deleted",
+        () => sql(`DELETE FROM policy_versions WHERE tenant_id = '${tenantId}'`),
+        /DELETE on policy_versions is not allowed/,
+      );
+      await expectRefused(
+        "version rows truncated",
+        () => sql("TRUNCATE policy_versions"),
+        /TRUNCATE on policy_versions is not allowed/,
+      );
+      await expectRefused(
+        "malformed scope key",
+        () => version("not-a-scope", "a sufficiently long note", 2),
+        /policy_versions_values_check/,
+      );
+      await expectRefused(
+        "short note",
+        () => version("tenant", "four", 2),
+        /policy_versions_values_check/,
+      );
+      await expectRefused(
+        "credential-shaped note",
+        () => version("tenant", `leaked ghp_${"A".repeat(36)} here`, 2),
+        /policy_versions_values_check/,
+      );
+      await expectRefused(
+        "version row for a stranger",
+        () =>
+          sql(
+            `INSERT INTO policy_versions (tenant_id, scope_key, domain, version, "values", created_by_user_id, change_note) VALUES ('${tenantId}', 'tenant', 'approval', 5, '{}'::jsonb, '${stranger}', 'a sufficiently long note')`,
+          ),
+        /policy_versions_created_by_fkey/,
+      );
     });
-    same(p, "tenant A still has no policy row", await c.db.tenantPolicy.count({ where: { tenantId: c.A.tenant.id } }), 0);
-    same(p, "tenant B has no policy row (all writes rolled back)", await c.db.tenantPolicy.count({ where: { tenantId: c.B.tenant.id } }), 0);
+    same(
+      p,
+      "tenant A still has no policy row",
+      await c.db.tenantPolicy.count({ where: { tenantId: c.A.tenant.id } }),
+      0,
+    );
+    same(
+      p,
+      "tenant B has no policy row (all writes rolled back)",
+      await c.db.tenantPolicy.count({ where: { tenantId: c.B.tenant.id } }),
+      0,
+    );
     return p;
   },
 };

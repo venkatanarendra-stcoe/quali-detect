@@ -39,7 +39,7 @@
       }
     }
   },
-  "operationCount": 187,
+  "operationCount": 195,
   "operations": [
     {
       "method": "GET",
@@ -6010,6 +6010,220 @@
     },
     {
       "method": "GET",
+      "path": "/api/v1/policies/approval",
+      "module": "policies",
+      "audience": "public",
+      "permission": null,
+      "permissionScope": null,
+      "successStatus": 200,
+      "documentedErrorStatuses": [
+        400,
+        401,
+        403,
+        404,
+        429
+      ],
+      "errorCodes": {
+        "transport": [
+          {
+            "code": "INTERNAL_ERROR",
+            "status": 500
+          }
+        ],
+        "domain": []
+      },
+      "request": {
+        "params": [],
+        "query": [],
+        "body": null
+      },
+      "response": {
+        "envelope": "success",
+        "dataShape": "{ domain, scope, workspaceId, workspaceName, exists, version, schemaVersion, values, effectiveFrom, updatedAt, updatedBy, effective, explainer, defaults, fields, floors, versionSummary }",
+        "metaKeys": [
+          "correlationId"
+        ]
+      },
+      "summary": "The Approval and segregation-of-duties policy of the organization: stored values, effective policy, field definitions, floors and the version summary"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/policies/approval",
+      "module": "policies",
+      "audience": "public",
+      "permission": null,
+      "permissionScope": null,
+      "successStatus": 200,
+      "documentedErrorStatuses": [
+        400,
+        401,
+        403,
+        404,
+        409,
+        429
+      ],
+      "errorCodes": {
+        "transport": [
+          {
+            "code": "INTERNAL_ERROR",
+            "status": 500
+          },
+          {
+            "code": "VALIDATION_FAILED",
+            "status": 400
+          }
+        ],
+        "domain": []
+      },
+      "request": {
+        "params": [],
+        "query": [],
+        "body": "{ values, expectedVersion, changeNote }"
+      },
+      "response": {
+        "envelope": "success",
+        "dataShape": "{ domain, scope, workspaceId, changed, version, values, effective, tightened, relaxed }",
+        "metaKeys": [
+          "correlationId"
+        ]
+      },
+      "summary": "Write the Approval policy (expectedVersion required). A tightening applies at once (200); a relaxation, or a change that mixes both, files a second-administrator request and changes nothing (202); 422 for a value below the floor or not available yet"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/policies/approval/validate",
+      "module": "policies",
+      "audience": "public",
+      "permission": null,
+      "permissionScope": null,
+      "successStatus": 200,
+      "documentedErrorStatuses": [
+        400,
+        401,
+        403,
+        404,
+        429
+      ],
+      "errorCodes": {
+        "transport": [
+          {
+            "code": "INTERNAL_ERROR",
+            "status": 500
+          },
+          {
+            "code": "VALIDATION_FAILED",
+            "status": 400
+          }
+        ],
+        "domain": []
+      },
+      "request": {
+        "params": [],
+        "query": [],
+        "body": "{ values, expectedVersion, changeNote, workspaceId }"
+      },
+      "response": {
+        "envelope": "success",
+        "dataShape": "{ valid, errors }",
+        "metaKeys": [
+          "correlationId"
+        ]
+      },
+      "summary": "Dry run of a policy write: valid or the refusal code, relaxation yes or no, the response a write would give; writes nothing"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/policies/approval/versions",
+      "module": "policies",
+      "audience": "public",
+      "permission": null,
+      "permissionScope": null,
+      "successStatus": 200,
+      "documentedErrorStatuses": [
+        400,
+        401,
+        403,
+        404,
+        429
+      ],
+      "errorCodes": {
+        "transport": [
+          {
+            "code": "INTERNAL_ERROR",
+            "status": 500
+          },
+          {
+            "code": "VALIDATION_FAILED",
+            "status": 400
+          }
+        ],
+        "domain": []
+      },
+      "request": {
+        "params": [],
+        "query": [
+          "page",
+          "pageSize"
+        ],
+        "body": null
+      },
+      "response": {
+        "envelope": "paginated",
+        "dataShape": "[{ version, scope, workspaceId, domain, schemaVersion, values, createdAt, createdBy, changeNote, adminChangeRequestId }]",
+        "metaKeys": [
+          "correlationId",
+          "pagination"
+        ]
+      },
+      "summary": "Version history of the organization's Approval policy, newest first"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/policies/effective",
+      "module": "policies",
+      "audience": "public",
+      "permission": null,
+      "permissionScope": null,
+      "successStatus": 200,
+      "documentedErrorStatuses": [
+        400,
+        401,
+        403,
+        404,
+        429
+      ],
+      "errorCodes": {
+        "transport": [
+          {
+            "code": "INTERNAL_ERROR",
+            "status": 500
+          },
+          {
+            "code": "VALIDATION_FAILED",
+            "status": 400
+          }
+        ],
+        "domain": []
+      },
+      "request": {
+        "params": [],
+        "query": [
+          "domain",
+          "workspaceId"
+        ],
+        "body": null
+      },
+      "response": {
+        "envelope": "success",
+        "dataShape": "{ domain, workspaceId, fields, clamped, versions }",
+        "metaKeys": [
+          "correlationId"
+        ]
+      },
+      "summary": "The effective-policy explainer: per field the effective value, its source (floor, tenant or workspace), the floor, the tenant and workspace values, clamped, enforced and supported"
+    },
+    {
+      "method": "GET",
       "path": "/api/v1/remediation/board",
       "module": "findings",
       "audience": "tenant",
@@ -11963,6 +12177,143 @@
         ]
       },
       "summary": "Platform limits and allowed values for the pipeline wizard"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workspaces/{workspaceId}/policies/approval",
+      "module": "policies",
+      "audience": "public",
+      "permission": null,
+      "permissionScope": null,
+      "successStatus": 200,
+      "documentedErrorStatuses": [
+        400,
+        401,
+        403,
+        404,
+        429
+      ],
+      "errorCodes": {
+        "transport": [
+          {
+            "code": "INTERNAL_ERROR",
+            "status": 500
+          },
+          {
+            "code": "VALIDATION_FAILED",
+            "status": 400
+          }
+        ],
+        "domain": []
+      },
+      "request": {
+        "params": [
+          "workspaceId"
+        ],
+        "query": [],
+        "body": null
+      },
+      "response": {
+        "envelope": "success",
+        "dataShape": "{ domain, scope, workspaceId, workspaceName, exists, version, schemaVersion, values, effectiveFrom, updatedAt, updatedBy, effective, explainer, defaults, fields, floors, versionSummary }",
+        "metaKeys": [
+          "correlationId"
+        ]
+      },
+      "summary": "The Approval policy override of one workspace and its effective policy"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/workspaces/{workspaceId}/policies/approval",
+      "module": "policies",
+      "audience": "public",
+      "permission": null,
+      "permissionScope": null,
+      "successStatus": 200,
+      "documentedErrorStatuses": [
+        400,
+        401,
+        403,
+        404,
+        409,
+        429
+      ],
+      "errorCodes": {
+        "transport": [
+          {
+            "code": "INTERNAL_ERROR",
+            "status": 500
+          },
+          {
+            "code": "VALIDATION_FAILED",
+            "status": 400
+          }
+        ],
+        "domain": []
+      },
+      "request": {
+        "params": [
+          "workspaceId"
+        ],
+        "query": [],
+        "body": "{ values, expectedVersion, changeNote }"
+      },
+      "response": {
+        "envelope": "success",
+        "dataShape": "{ domain, scope, workspaceId, changed, version, values, effective, tightened, relaxed }",
+        "metaKeys": [
+          "correlationId"
+        ]
+      },
+      "summary": "Write the Approval policy override of a workspace of this organization (only the fields a workspace may override, only stricter than the organization's; a looser change is a relaxation)"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workspaces/{workspaceId}/policies/approval/versions",
+      "module": "policies",
+      "audience": "public",
+      "permission": null,
+      "permissionScope": null,
+      "successStatus": 200,
+      "documentedErrorStatuses": [
+        400,
+        401,
+        403,
+        404,
+        429
+      ],
+      "errorCodes": {
+        "transport": [
+          {
+            "code": "INTERNAL_ERROR",
+            "status": 500
+          },
+          {
+            "code": "VALIDATION_FAILED",
+            "status": 400
+          }
+        ],
+        "domain": []
+      },
+      "request": {
+        "params": [
+          "workspaceId"
+        ],
+        "query": [
+          "page",
+          "pageSize"
+        ],
+        "body": null
+      },
+      "response": {
+        "envelope": "paginated",
+        "dataShape": "[{ version, scope, workspaceId, domain, schemaVersion, values, createdAt, createdBy, changeNote, adminChangeRequestId }]",
+        "metaKeys": [
+          "correlationId",
+          "pagination"
+        ]
+      },
+      "summary": "Version history of a workspace's Approval policy override, newest first"
     },
     {
       "method": "POST",

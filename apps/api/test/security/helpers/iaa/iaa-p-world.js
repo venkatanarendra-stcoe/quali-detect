@@ -7,7 +7,13 @@ import { startApi } from "./iaa-a2-world.js";
 
 export { hex, j, ok, same, scenario, silent } from "./iaa-a2-world.js";
 
-const MODULES = [roleAssignmentsModule, groupsModule, rolesModule, adminChangesModule, policiesModule];
+const MODULES = [
+  roleAssignmentsModule,
+  groupsModule,
+  rolesModule,
+  adminChangesModule,
+  policiesModule,
+];
 
 const ALL_ON = Object.freeze({
   enabled: true,
@@ -66,12 +72,14 @@ export async function resetPolicies(db, tenantId) {
 export async function writeRawPolicy(db, { tenantId, userId, workspaceId = null, values }) {
   const json = JSON.stringify(values);
   if (workspaceId) {
-    const n = await db.$executeRaw`UPDATE workspace_policy_overrides SET "values" = ${json}::jsonb, version = version + 1 WHERE tenant_id = ${tenantId}::uuid AND workspace_id = ${workspaceId}::uuid AND domain = 'approval'`;
+    const n =
+      await db.$executeRaw`UPDATE workspace_policy_overrides SET "values" = ${json}::jsonb, version = version + 1 WHERE tenant_id = ${tenantId}::uuid AND workspace_id = ${workspaceId}::uuid AND domain = 'approval'`;
     if (n === 0)
       await db.$executeRaw`INSERT INTO workspace_policy_overrides (tenant_id, workspace_id, domain, "values", updated_by_user_id) VALUES (${tenantId}::uuid, ${workspaceId}::uuid, 'approval', ${json}::jsonb, ${userId}::uuid)`;
     return;
   }
-  const n = await db.$executeRaw`UPDATE tenant_policies SET "values" = ${json}::jsonb, version = version + 1 WHERE tenant_id = ${tenantId}::uuid AND domain = 'approval'`;
+  const n =
+    await db.$executeRaw`UPDATE tenant_policies SET "values" = ${json}::jsonb, version = version + 1 WHERE tenant_id = ${tenantId}::uuid AND domain = 'approval'`;
   if (n === 0)
     await db.$executeRaw`INSERT INTO tenant_policies (tenant_id, domain, "values", updated_by_user_id) VALUES (${tenantId}::uuid, 'approval', ${json}::jsonb, ${userId}::uuid)`;
 }

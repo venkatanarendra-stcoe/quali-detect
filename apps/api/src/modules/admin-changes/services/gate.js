@@ -217,7 +217,8 @@ export function createAdminChangeGate({
       tx,
     );
     const request =
-      existing ?? (await createRequest({ tx, actor, kind: "policy_relaxation", operation, reason }));
+      existing ??
+      (await createRequest({ tx, actor, kind: "policy_relaxation", operation, reason }));
     return { mode: "pending", request };
   }
 

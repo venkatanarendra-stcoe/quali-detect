@@ -1,10 +1,6 @@
 import { z } from "zod";
 import { createPaginatedSchema, createSuccessSchema } from "@qmentisai/contracts";
-import {
-  POLICY_DOMAINS,
-  putPolicyBodySchema,
-  validatePolicyBodySchema,
-} from "@qmentisai/shared";
+import { POLICY_DOMAINS, putPolicyBodySchema, validatePolicyBodySchema } from "@qmentisai/shared";
 import { uuidParams } from "../../../lib/http.js";
 import { paginationShape } from "../../../lib/query.js";
 

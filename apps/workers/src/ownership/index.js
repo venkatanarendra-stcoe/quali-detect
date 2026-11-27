@@ -161,7 +161,11 @@ const RESOURCE_CHECKS = {
     return Boolean(
       await db.workspacePolicyOverride.findUnique({
         where: {
-          tenantId_workspaceId_domain: { tenantId: message.tenantId, workspaceId: scopeKey, domain },
+          tenantId_workspaceId_domain: {
+            tenantId: message.tenantId,
+            workspaceId: scopeKey,
+            domain,
+          },
         },
         select: { domain: true },
       }),

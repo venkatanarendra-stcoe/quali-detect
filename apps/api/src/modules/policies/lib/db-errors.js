@@ -24,9 +24,13 @@ export function policyReasonOf(error) {
 export function toPolicyViolation(error) {
   const reason = policyReasonOf(error);
   return reason
-    ? new AppError(ERROR_CODES.POLICY_VIOLATION, "The organization's approval policy refuses this.", {
-        details: { reason },
-        cause: error,
-      })
+    ? new AppError(
+        ERROR_CODES.POLICY_VIOLATION,
+        "The organization's approval policy refuses this.",
+        {
+          details: { reason },
+          cause: error,
+        },
+      )
     : null;
 }

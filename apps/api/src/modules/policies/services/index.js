@@ -25,12 +25,7 @@ import {
 import { toPage } from "../../../lib/http.js";
 import { PENDING_APPROVAL } from "../../admin-changes/services/gate.js";
 import { APPROVAL_DOMAIN, EVENT_TYPES, TENANT_SCOPE_KEY } from "../constants/index.js";
-import {
-  toExplainerDto,
-  toPolicyDto,
-  toVersionDto,
-  toWriteResultDto,
-} from "../mappers/index.js";
+import { toExplainerDto, toPolicyDto, toVersionDto, toWriteResultDto } from "../mappers/index.js";
 
 /** Codes of a refused WRITE that are audited as `policy.floor_violation_denied` (after the refused transaction rolled back). */
 const AUDITED_REFUSALS = new Set([
@@ -95,7 +90,11 @@ export function createPolicyService({
     if (parsed.ok) return canonicalizeApprovalValues(parsed.values);
     if (parsed.kind === "invalid")
       throw new ValidationError(
-        parsed.issues.map((i) => ({ path: `values${i.path ? `.${i.path}` : ""}`, code: i.code, message: i.message })),
+        parsed.issues.map((i) => ({
+          path: `values${i.path ? `.${i.path}` : ""}`,
+          code: i.code,
+          message: i.message,
+        })),
         { source: "body" },
       );
     if (parsed.kind === "unsupported")
@@ -574,13 +573,19 @@ export function createPolicyService({
     async describeRelaxation(tenantId, operation, client) {
       const scope = scopeOf(operation.workspaceId);
       const workspace =
-        scope.type === "workspace" ? await repository.findWorkspace({ tenantId, workspaceId: scope.workspaceId }, client) : null;
+        scope.type === "workspace"
+          ? await repository.findWorkspace({ tenantId, workspaceId: scope.workspaceId }, client)
+          : null;
       const tenantRow = await repository.findTenantRow({ tenantId, domain }, client);
       const currentRow = await rowFor(tenantId, scope, client);
       const compose = (values) =>
         scope.type === "tenant"
           ? computeEffectivePolicy({ domain, tenantValues: values })
-          : computeEffectivePolicy({ domain, tenantValues: tenantRow?.values, workspaceValues: values });
+          : computeEffectivePolicy({
+              domain,
+              tenantValues: tenantRow?.values,
+              workspaceValues: values,
+            });
       const before = compose(currentRow?.values);
       const after = compose(operation.nextValues);
       const classification = classifyChange(

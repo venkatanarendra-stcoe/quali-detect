@@ -1,4 +1,4 @@
-import { LogOut, ShieldCheck } from "lucide-react";
+import { ShieldCheck } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/common/confirm-dialog.jsx";
@@ -15,7 +15,6 @@ import {
   useEffectivePermissions,
   useIaaRoles,
   useRevokeAssignment,
-  useRevokeSessions,
   useUserAssignments,
 } from "../hooks/use-users.js";
 import { PasswordState, When } from "./bits.jsx";
@@ -282,60 +281,22 @@ export function EffectiveTab({ user }) {
   );
 }
 
-/** T-10 Sessions tab: one destructive action, scoped to this organization only. */
+/**
+ * T-10 Sessions tab. There is no on-demand "end sessions" route (the owner ruling ends a person's sessions of THIS organization when the
+ * membership is suspended or removed, and only those: SPEC IAA-008, AS_BUILT_P1A3.md); the tab says so instead of offering a button that
+ * would answer 404.
+ */
 export function SessionsTab({ user }) {
-  const can = useCan();
-  const revoke = useRevokeSessions();
-  const [open, setOpen] = useState(false);
   const name = user.name ?? user.email;
-  const count = typeof user.activeSessionCount === "number" ? user.activeSessionCount : null;
   return (
-    <div className="max-w-xl space-y-3">
-      <p className="text-sm">
-        {count === null ? (
-          "Sessions of this person that use this organization."
-        ) : (
-          <>
-            Active sessions in this organization: <span className="font-semibold">{count}</span>
-          </>
-        )}
+    <div className="max-w-xl space-y-2 text-sm">
+      <p>
+        Sessions of {name} that use this organization end automatically when you suspend or remove
+        them. Their sessions in other organizations are never affected.
       </p>
-      <DisabledWithReason
-        reason={can("user.manage") ? null : "You do not have permission to manage users."}
-      >
-        <Button variant="destructive" onClick={() => setOpen(true)}>
-          <LogOut aria-hidden="true" />
-          End sessions in this organization
-        </Button>
-      </DisabledWithReason>
-      <ConfirmDialog
-        open={open}
-        onOpenChange={(next) => {
-          if (!next) {
-            setOpen(false);
-            revoke.reset();
-          }
-        }}
-        title="End sessions in this organization?"
-        description={`${name} will have to sign in again to use this organization. Their sessions in other organizations are not affected.`}
-        confirmLabel="End sessions"
-        destructive
-        pending={revoke.isPending}
-        error={revoke.error}
-        errorText={revoke.error ? describeRefusal(revoke.error, { context: "user" }) : undefined}
-        onConfirm={() =>
-          revoke.mutate(user.userId, {
-            onSuccess: (r) => {
-              toast.success(
-                typeof r?.revoked === "number"
-                  ? `${r.revoked} ${r.revoked === 1 ? "session" : "sessions"} ended`
-                  : "Sessions ended",
-              );
-              setOpen(false);
-            },
-          })
-        }
-      />
+      <p className="text-muted-foreground">
+        To end them now, suspend the user. You can reactivate the user afterwards.
+      </p>
     </div>
   );
 }

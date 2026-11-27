@@ -86,9 +86,15 @@ export function AccessSummaryStrip({ query, canInvite }) {
             </details>
           ) : null}
         </Tile>
-        <Tile label="No access assigned" value={s.noAssignment ?? 0} />
-        <Tile label="Access ending within 14 days" value={s.expiringWithin14Days ?? 0} />
-        <Tile label="Not signed in for 90 days" value={s.notSignedIn90Days ?? 0} />
+        {s.noAssignment !== undefined ? (
+          <Tile label="No access assigned" value={s.noAssignment} />
+        ) : null}
+        {s.expiringWithin14Days !== undefined ? (
+          <Tile label="Access ending within 14 days" value={s.expiringWithin14Days} />
+        ) : null}
+        {s.notSignedIn90Days !== undefined ? (
+          <Tile label="Not signed in for 90 days" value={s.notSignedIn90Days} />
+        ) : null}
       </ul>
     </section>
   );

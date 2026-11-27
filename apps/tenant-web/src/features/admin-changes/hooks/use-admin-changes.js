@@ -44,8 +44,9 @@ function useDecision(fn) {
   const invalidate = useInvalidateIaa();
   return useMutation({ mutationFn: fn, onSuccess: invalidate });
 }
+// the API binds an approval to the exact operation (`operationHash` of the request DTO) and a rejection carries `note` (AS_BUILT_P1A2.md)
 export const useApproveChange = () =>
-  useDecision(({ id, comment }) => adminChangesService.approve(id, comment ? { comment } : {}));
+  useDecision(({ id, operationHash }) => adminChangesService.approve(id, { operationHash }));
 export const useRejectChange = () =>
-  useDecision(({ id, comment }) => adminChangesService.reject(id, { comment }));
+  useDecision(({ id, comment }) => adminChangesService.reject(id, { note: comment }));
 export const useWithdrawChange = () => useDecision((id) => adminChangesService.withdraw(id));

@@ -244,7 +244,7 @@ function Body({ request, onClose }) {
         errorText={approve.error ? describeRefusal(approve.error) : undefined}
         onConfirm={() =>
           approve.mutate(
-            { id: c.id },
+            { id: c.id, operationHash: c.operationHash },
             {
               onSuccess: (result) => {
                 setConfirmApprove(false);

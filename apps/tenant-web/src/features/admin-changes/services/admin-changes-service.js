@@ -25,7 +25,7 @@ const mockApi = {
   ),
   reject: async (id, body) => (
     await db.gate({ newEndpoint: true }),
-    db.rejectChange(id, body?.comment)
+    db.rejectChange(id, body?.note ?? body?.comment)
   ),
   withdraw: async (id) => (await db.gate({ newEndpoint: true }), db.withdrawChange(id)),
 };

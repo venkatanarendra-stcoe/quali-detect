@@ -93,6 +93,25 @@ export function InviteUserDialog({ open, onOpenChange }) {
       />
     );
 
+  if (result && !result.invitation)
+    return (
+      <Dialog open={open} onOpenChange={(next) => (next ? onOpenChange(true) : close())}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Invitation recorded</DialogTitle>
+            <DialogDescription>
+              {result.user?.email} was added as an invited member. One-time setup links are not
+              turned on for this organization, so no link was created. They can accept the
+              invitation after signing in with an account that uses this email.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button onClick={close}>Done</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    );
+
   return (
     <Dialog open={open} onOpenChange={(next) => (next ? onOpenChange(true) : close())}>
       <DialogContent>

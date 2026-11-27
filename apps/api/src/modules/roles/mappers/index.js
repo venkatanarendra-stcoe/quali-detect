@@ -84,3 +84,38 @@ export const toRevisionDto = (row, previous) => {
     createdAt: row.createdAt,
   };
 };
+
+/**
+ * The reassign-and-delete preview (SPEC 9.5): what the action WOULD do, with the named affected people (the route needs `role.manage`).
+ * `refusal` is the first refusal the action would answer with (its HTTP status and stable code), `outcome` the verdict.
+ */
+export const toReassignPreviewDto = ({
+  role,
+  replacement,
+  assignments,
+  members,
+  gainingKeys,
+  gainingUsers,
+  outcome,
+  refusal,
+  singleAdministratorWaiver,
+}) => ({
+  roleId: role.id,
+  roleName: role.name,
+  replacementRoleId: replacement.id,
+  replacementName: replacement.name,
+  moves: {
+    total: assignments.length,
+    tenant: assignments.filter((a) => a.row.scopeType === "tenant").length,
+    workspace: assignments.filter((a) => a.row.scopeType === "workspace").length,
+    user: assignments.filter((a) => a.kind === "user").length,
+    group: assignments.filter((a) => a.kind === "group").length,
+  },
+  members: members.entries,
+  total: members.total,
+  truncated: members.total > members.entries.length,
+  gainingPrivileged: { keys: gainingKeys, users: gainingUsers },
+  outcome,
+  singleAdministratorWaiver,
+  refusal,
+});

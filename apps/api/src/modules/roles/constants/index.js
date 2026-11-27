@@ -6,3 +6,5 @@ export const SORTABLE_FIELDS = Object.freeze(["name", "kind", "createdAt"]);
 export const MAX_PREVIEW_ASSIGNMENTS = 10_000;
 /** Reassign-and-delete moves at most this many assignments in one transaction (422 PREVIEW_TOO_LARGE beyond: revoke some first). */
 export const MAX_REASSIGN_ASSIGNMENTS = 500;
+/** The reassign-and-delete preview names at most this many people (`total` and `truncated` say the rest). */
+export const MAX_PREVIEW_MEMBERS = 200;

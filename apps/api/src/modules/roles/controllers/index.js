@@ -48,6 +48,10 @@ export function createRoleController({ service, rolesEnabled = false }) {
       );
       return reply.paginated(items, pagination);
     },
+    reassignPreview: async (request, reply) =>
+      reply.success(
+        await service.reassignPreview(actorFrom(request), request.params.roleId, request.body),
+      ),
     reassignAndDelete: async (request, reply) =>
       answer(
         reply,

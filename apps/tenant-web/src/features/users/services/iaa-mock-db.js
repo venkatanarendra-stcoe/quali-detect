@@ -1,3 +1,4 @@
+import { PRIVILEGED_PERMISSION_KEYS } from "@qmentisai/shared";
 import { ApiError } from "@/lib/api/index.js";
 
 /**
@@ -262,14 +263,10 @@ export const page = (items, { page: p = 1, pageSize = 25 } = {}) => {
 const roleOf = (roleId) => ROLES.find((r) => r.id === roleId);
 const isPrivileged = (r) =>
   [...r.tenantPermissions, ...r.workspacePermissions].some((k) =>
-    [
-      "role.manage",
-      "role_assignment.manage_tenant",
-      "user.manage",
-      "group.manage",
-      "admin_change.approve",
-    ].includes(k),
+    PRIVILEGED_PERMISSION_KEYS.includes(k),
   );
+/** Same rule as the server: an assignment counts while it has not expired. */
+const isLive = (a) => !a.expiresAt || a.expiresAt > iso(0);
 const isAdminRole = (r) => r?.name === "Administrator";
 const groupsOf = (userId) => groups.filter((g) => g.memberIds.includes(userId));
 const allAssignmentsOf = (userId) => [
@@ -296,11 +293,14 @@ const holdsPrivileged = (userId) =>
 const nameOf = (userId) => users.get(userId)?.name ?? users.get(userId)?.email ?? "Unknown";
 
 export function toUserDto(u) {
+  // the real DTO: tenant-scope roles, direct or through a group, de-duplicated, sorted by name, at most 20 (`tenantRolesTruncated`)
   const tenantRoles = allAssignmentsOf(u.userId)
-    .filter((a) => a.scopeType === "tenant")
+    .filter((a) => a.scopeType === "tenant" && isLive(a))
     .map((a) => roleOf(a.roleId))
     .filter(Boolean);
-  const unique = [...new Map(tenantRoles.map((r) => [r.id, r])).values()];
+  const unique = [...new Map(tenantRoles.map((r) => [r.id, r])).values()].sort(
+    (a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id),
+  );
   return {
     userId: u.userId,
     email: u.email,
@@ -321,7 +321,8 @@ export function toUserDto(u) {
       u.status === "invited" && u.invitation
         ? { status: u.invitation.status, expiresAt: u.invitation.expiresAt }
         : { status: "none", expiresAt: null },
-    tenantRoles: unique.map((r) => ({ id: r.id, name: r.name })),
+    tenantRoles: unique.slice(0, 20).map((r) => ({ id: r.id, name: r.name })),
+    tenantRolesTruncated: unique.length > 20,
     groupCount: groupsOf(u.userId).length,
     holdsPrivilegedAccess: holdsPrivileged(u.userId),
   };

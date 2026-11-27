@@ -1144,6 +1144,8 @@ const IAA3_12 = {
 
 const DTO_KEYS = [
   "email",
+  "groupCount",
+  "holdsPrivilegedAccess",
   "invitation", // Phase 1 part C (AS_BUILT_P1C.md): this tenant's setup-link state `{ status, expiresAt }`, never the token
   "invitedAt",
   "joinedAt",
@@ -1151,6 +1153,8 @@ const DTO_KEYS = [
   "name",
   "passwordState",
   "status",
+  "tenantRoles",
+  "tenantRolesTruncated",
   "userId",
 ];
 

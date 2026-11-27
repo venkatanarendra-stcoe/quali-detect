@@ -58,6 +58,8 @@ const bare = (r) =>
   j({ status: r.status, ...r.json, meta: { ...r.json?.meta, correlationId: undefined } });
 const DTO_KEYS = [
   "email",
+  "groupCount",
+  "holdsPrivilegedAccess",
   "invitation",
   "invitedAt",
   "joinedAt",
@@ -65,6 +67,8 @@ const DTO_KEYS = [
   "name",
   "passwordState",
   "status",
+  "tenantRoles",
+  "tenantRolesTruncated",
   "userId",
 ];
 

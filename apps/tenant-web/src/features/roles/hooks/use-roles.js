@@ -70,6 +70,20 @@ export function useImpact(roleId) {
   });
 }
 
+/** What reassign-and-delete would do for a chosen replacement (read-only, names people; `role.manage` holders only). Keyed by both roles. */
+export function useReassignPreview(roleId, replacementRoleId, { enabled = true } = {}) {
+  const tenantId = useTenantId();
+  return useQuery({
+    queryKey: ["tenant", tenantId, "roles", roleId, "reassign-preview", replacementRoleId],
+    queryFn: ({ signal }) =>
+      rolesService.reassignPreview(roleId, { replacementRoleId }, { signal }),
+    enabled: enabled && Boolean(roleId) && Boolean(replacementRoleId),
+    gcTime: 0,
+    staleTime: 0,
+    retry: false,
+  });
+}
+
 function useRoleMutation(fn) {
   const invalidate = useInvalidateRoles();
   return useMutation({ mutationFn: fn, onSuccess: invalidate, retry: false });

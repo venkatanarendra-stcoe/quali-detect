@@ -65,9 +65,14 @@ export function PasswordState({ state }) {
   return <span>{PASSWORD[state] ?? "Not set"}</span>;
 }
 
-/** Role names as chips, capped with "+n". @param {{ roles: Array<{ id: string, name: string }>, max?: number }} props */
-export function RoleChips({ roles = [], max = 2 }) {
-  if (roles.length === 0) return <span className="text-muted-foreground">No access</span>;
+/**
+ * Organization-level role names as chips, capped with "+n" (`truncated`: the server cut the list, so the count reads "+n or more").
+ * Workspace roles are not in this list, so an empty list reads "No organization role", never "no access".
+ * @param {{ roles: Array<{ id: string, name: string }>, max?: number, truncated?: boolean }} props
+ */
+export function RoleChips({ roles = [], max = 2, truncated = false }) {
+  if (roles.length === 0)
+    return <span className="text-muted-foreground">No organization role</span>;
   const shown = roles.slice(0, max);
   const rest = roles.length - shown.length;
   return (
@@ -77,7 +82,7 @@ export function RoleChips({ roles = [], max = 2 }) {
           {role.name}
         </Badge>
       ))}
-      {rest > 0 ? (
+      {rest > 0 || truncated ? (
         <span
           className="text-xs text-muted-foreground"
           title={roles
@@ -86,6 +91,7 @@ export function RoleChips({ roles = [], max = 2 }) {
             .join(", ")}
         >
           +{rest}
+          {truncated ? "+" : null}
         </span>
       ) : null}
     </span>

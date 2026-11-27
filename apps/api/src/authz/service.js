@@ -176,8 +176,8 @@ export function createAuthzService({ repository, clock = () => new Date() }) {
     },
 
     /** Ids of the active tenant administrators (the last-administrator count of the access summary). @param {string} tenantId @param {any} [client] */
-    findAdministratorIds: (tenantId, client) =>
-      repository.findTenantAdministratorIds({ tenantId, now: clock() }, client),
+    findAdministratorIds: (tenantId, client, { excludeRoleId } = {}) =>
+      repository.findTenantAdministratorIds({ tenantId, now: clock(), excludeRoleId }, client),
 
     /** Holders of `admin_change.approve` (active user and membership, tenant scope, direct or through a group). @param {string} tenantId @param {any} [client] */
     findApproverIds: (tenantId, client) =>

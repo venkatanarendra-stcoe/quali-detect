@@ -1,4 +1,5 @@
 import { toPrismaPaging } from "../../../lib/query.js";
+import { loadAccessSummaries, withAccess } from "./access-summary.js";
 import { loadInvitationStates, withInvitation } from "./credential-state.js";
 
 const SORT = {
@@ -84,16 +85,25 @@ export function createUserRepository({ db }) {
         tenantId,
         items.map((m) => m.userId),
       );
-      return { items: withInvitation(items.map(withCredentialState), states), totalItems };
+      // ... and ONE more for the access summary (tenant roles, group count, privileged) of the whole page
+      const access = await loadAccessSummaries(
+        db,
+        tenantId,
+        items.map((m) => m.userId),
+      );
+      return {
+        items: withAccess(withInvitation(items.map(withCredentialState), states), access),
+        totalItems,
+      };
     },
     findMembership: async ({ tenantId, userId }, client = db) => {
       const membership = withCredentialState(
         await client.tenantMembership.findFirst({ where: { tenantId, userId }, include }),
       );
       if (!membership) return membership;
-      return withInvitation(
-        [membership],
-        await loadInvitationStates(client, tenantId, [userId]),
+      return withAccess(
+        withInvitation([membership], await loadInvitationStates(client, tenantId, [userId])),
+        await loadAccessSummaries(client, tenantId, [userId]),
       )[0];
     },
     /** Memberships that occupy a seat: invited, active and suspended. */
@@ -119,9 +129,9 @@ export function createUserRepository({ db }) {
           include,
         }),
       );
-      return withInvitation(
-        [membership],
-        await loadInvitationStates(client, tenantId, [userId]),
+      return withAccess(
+        withInvitation([membership], await loadInvitationStates(client, tenantId, [userId])),
+        await loadAccessSummaries(client, tenantId, [userId]),
       )[0];
     },
     /** Moves a membership between statuses only from the allowed current ones. @returns {Promise<number>} rows changed */

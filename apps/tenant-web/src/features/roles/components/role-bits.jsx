@@ -79,6 +79,34 @@ export function describeRoleError(error) {
   }
 }
 
+/**
+ * The words for a refusal the reassign PREVIEW reports (`{ status, code, reason, message, missingKeys? }`): the same codes as the action's
+ * errors, so the sentence is the one the action would produce (the keys are named here: the caller holds `role.manage`).
+ * @param {{ code: string, status: number, reason?: string | null, message?: string, missingKeys?: string[], missingCount?: number }} refusal
+ */
+export function describeRefusal(refusal) {
+  switch (refusal.code) {
+    case ROLE_CODES.lastAdmin:
+      return ROLE_MESSAGES.lastAdministrator;
+    case ROLE_CODES.tooLarge:
+      return ROLE_MESSAGES.tooLarge;
+    case ROLE_CODES.escalation: {
+      const names = refusal.missingKeys ?? [];
+      return names.length > 0
+        ? `${ROLE_MESSAGES.escalation} Not available to you: ${names.join(", ")}.`
+        : ROLE_MESSAGES.escalation;
+    }
+    case "FORBIDDEN":
+      return refusal.reason === "self_grant_needs_approver"
+        ? "A privileged grant to yourself needs another administrator."
+        : "You cannot manage assignments in one of the workspaces this role is used in.";
+    case "VALIDATION_FAILED":
+      return "The replacement has no workspace permissions, so it cannot take over assignments in a workspace.";
+    default:
+      return refusal.message ?? "This reassignment would be refused.";
+  }
+}
+
 /** The role is in use when anything is assigned to it. @param {any} role */
 export const roleInUse = (role) => (role?.assignmentCount ?? 0) > 0;
 

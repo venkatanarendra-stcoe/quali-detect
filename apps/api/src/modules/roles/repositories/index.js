@@ -193,14 +193,15 @@ export function createRoleRepository({ db }) {
       ]).then(([a, b]) => a + b),
 
     /** Live holders of the role: the user ids (direct or through a group) and the group ids. */
-    async liveHolders({ tenantId, roleId, now }, client = db) {
+    async liveHolders({ tenantId, roleId, now, scopeType }, client = db) {
+      const scope = scopeType ? { scopeType } : {};
       const [direct, groups] = await Promise.all([
         client.userRoleAssignment.findMany({
-          where: { tenantId, roleId, ...live(now) },
+          where: { tenantId, roleId, ...scope, ...live(now) },
           select: { userId: true },
         }),
         client.groupRoleAssignment.findMany({
-          where: { tenantId, roleId, ...live(now) },
+          where: { tenantId, roleId, ...scope, ...live(now) },
           select: { groupId: true },
         }),
       ]);
@@ -271,6 +272,105 @@ export function createRoleRepository({ db }) {
         ...users.map((row) => ({ kind: "user", subjectId: row.userId, row })),
         ...groups.map((row) => ({ kind: "group", subjectId: row.groupId, row })),
       ];
+    },
+
+    /**
+     * The people behind `assignments` (rows of {@link listAssignments}), NAMED, for the reassign-and-delete confirmation only (the caller
+     * holds `role.manage`): one entry per direct assignment and one per (member, group assignment). `total` counts every entry; at most
+     * `limit` are read and returned in a stable order (direct first by user id, then by group and user id). A person whose membership is
+     * still `invited` has no name (the tenant never sees an unaccepted person's profile). Every query carries the tenant id.
+     * @returns {Promise<{ total: number, entries: { userId: string, name: string | null, email: string, via: "direct" | "group", groupName: string | null, scope: "tenant" | "workspace", workspaceName: string | null }[] }>}
+     */
+    async describeAffected({ tenantId, assignments, limit }, client = db) {
+      const direct = assignments
+        .filter((a) => a.kind === "user")
+        .sort((x, y) => x.subjectId.localeCompare(y.subjectId));
+      const grouped = assignments
+        .filter((a) => a.kind === "group")
+        .sort((x, y) => x.subjectId.localeCompare(y.subjectId));
+      const groupIds = [...new Set(grouped.map((a) => a.subjectId))];
+      const workspaceIds = [
+        ...new Set(assignments.map((a) => a.row.workspaceId).filter((id) => id)),
+      ];
+      const [groups, counts, members, workspaces] = await Promise.all([
+        groupIds.length
+          ? client.group.findMany({
+              where: { tenantId, id: { in: groupIds } },
+              select: { id: true, name: true },
+            })
+          : [],
+        groupIds.length
+          ? client.groupMember.groupBy({
+              by: ["groupId"],
+              where: { tenantId, groupId: { in: groupIds } },
+              _count: { _all: true },
+            })
+          : [],
+        groupIds.length
+          ? client.groupMember.findMany({
+              where: { tenantId, groupId: { in: groupIds } },
+              orderBy: [{ groupId: "asc" }, { userId: "asc" }],
+              take: limit,
+              select: { groupId: true, userId: true },
+            })
+          : [],
+        workspaceIds.length
+          ? client.workspace.findMany({
+              where: { tenantId, id: { in: workspaceIds } },
+              select: { id: true, name: true },
+            })
+          : [],
+      ]);
+      const groupName = new Map(groups.map((g) => [g.id, g.name]));
+      const memberCount = new Map(counts.map((c) => [c.groupId, c._count._all]));
+      const workspaceName = new Map(workspaces.map((w) => [w.id, w.name]));
+      const membersOf = new Map();
+      for (const m of members) {
+        if (!membersOf.has(m.groupId)) membersOf.set(m.groupId, []);
+        membersOf.get(m.groupId).push(m.userId);
+      }
+      const total =
+        direct.length + grouped.reduce((n, a) => n + (memberCount.get(a.subjectId) ?? 0), 0);
+      const raw = [];
+      const scopeOf = (a) => ({
+        scope: a.row.scopeType,
+        workspaceName: a.row.workspaceId ? (workspaceName.get(a.row.workspaceId) ?? null) : null,
+      });
+      for (const a of direct)
+        raw.push({ userId: a.subjectId, via: "direct", groupName: null, ...scopeOf(a) });
+      for (const a of grouped)
+        for (const userId of membersOf.get(a.subjectId) ?? [])
+          raw.push({
+            userId,
+            via: "group",
+            groupName: groupName.get(a.subjectId) ?? null,
+            ...scopeOf(a),
+          });
+      const page = raw.slice(0, limit);
+      const people = page.length
+        ? await client.tenantMembership.findMany({
+            where: { tenantId, userId: { in: [...new Set(page.map((e) => e.userId))] } },
+            select: { userId: true, status: true, user: { select: { name: true, email: true } } },
+          })
+        : [];
+      const byUser = new Map(people.map((m) => [m.userId, m]));
+      const entries = page
+        .filter((e) => byUser.has(e.userId))
+        .map((e) => {
+          const m = byUser.get(e.userId);
+          return {
+            ...e,
+            name: m.status === "invited" ? null : m.user.name,
+            email: m.user.email,
+          };
+        })
+        .sort(
+          (x, y) =>
+            (x.name ?? x.email).localeCompare(y.name ?? y.email) ||
+            x.userId.localeCompare(y.userId) ||
+            x.scope.localeCompare(y.scope),
+        );
+      return { total, entries };
     },
 
     /** Whether the user is a member of the group (self test of a group assignment). */

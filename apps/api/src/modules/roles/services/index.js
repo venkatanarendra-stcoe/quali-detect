@@ -1,4 +1,5 @@
 import {
+  ADMIN_CHANGE_REASONS,
   PERMISSION_CATALOG,
   PERMISSION_GROUPS,
   can,
@@ -19,16 +20,26 @@ import {
   ValidationError,
 } from "../../../errors/app-error.js";
 import { AUDIT_ACTIONS, diffKeys } from "../../../audit/actions.js";
-import { recordGrantExemption } from "../../../authz/escalation.js";
+import { assertCanGrant, recordGrantExemption } from "../../../authz/escalation.js";
 import { noIdentityEvents } from "../../../authz/identity-events.js";
 import { noRefusalAudit } from "../../../authz/refusal-audit.js";
 import { IDENTITY_EVENT_TYPES } from "../../identity/events/index.js";
 import { toPendingApprovalDto } from "../../admin-changes/mappers/index.js";
 import { PENDING_APPROVAL } from "../../admin-changes/services/gate.js";
 import { isUniqueViolation, toPage } from "../../../lib/http.js";
-import { toImpactDto, toPermissionDto, toRevisionDto, toRoleDto } from "../mappers/index.js";
+import {
+  toImpactDto,
+  toPermissionDto,
+  toReassignPreviewDto,
+  toRevisionDto,
+  toRoleDto,
+} from "../mappers/index.js";
 import { rolePolicy } from "../policies/index.js";
-import { MAX_PREVIEW_ASSIGNMENTS, MAX_REASSIGN_ASSIGNMENTS } from "../constants/index.js";
+import {
+  MAX_PREVIEW_ASSIGNMENTS,
+  MAX_PREVIEW_MEMBERS,
+  MAX_REASSIGN_ASSIGNMENTS,
+} from "../constants/index.js";
 
 const slugify = (name) =>
   name
@@ -182,6 +193,143 @@ export function createRoleService({
   const mapUniqueViolation = (error) => {
     if (!isUniqueViolation(error)) return error;
     return nameTaken();
+  };
+
+  // ---- reassign-and-delete: ONE implementation of its rules, used by the action and by `reassignPreview` (read-only) --------------------
+
+  const reassignOperation = (roleId, replacementRoleId) => ({
+    type: "role_reassign_delete",
+    roleId,
+    replacementRoleId,
+  });
+  /** Privileged keys the replacement confers that the source role did not. */
+  const newlyPrivilegedOf = (role, replacementKeys) => {
+    const sourceKeys = new Set(keysOf(role));
+    return privilegedKeysIn(replacementKeys.filter((k) => !sourceKeys.has(k)));
+  };
+  /**
+   * Preconditions in the action's order: assignment authority, the role is visible and custom, the replacement is a different visible role,
+   * the version (action only), the assignments of the role.
+   * @returns {Promise<{ role: any, replacement: any, assignments: any[] }>}
+   */
+  async function loadReassignContext(actor, roleId, input, client, { checkVersion }) {
+    // moving assignments is assignment authority: checked again here (the route checks it too) because an approved request runs this path
+    if (!can(actor.permissions, "role_assignment.manage_tenant")) throw new ForbiddenError();
+    const role = await requireVisible(actor, roleId, client);
+    rolePolicy.assertCustom(role);
+    if (input.replacementRoleId === roleId)
+      throw validation("replacementRoleId", "same_role", "Choose a different role.");
+    const replacement = await requireVisible(actor, input.replacementRoleId, client);
+    if (
+      checkVersion &&
+      input.expectedVersion !== undefined &&
+      input.expectedVersion !== role.version
+    )
+      throw new AppError(
+        ERROR_CODES.ROLE_VERSION_CONFLICT,
+        "This role changed since you loaded it. Reload it and try again.",
+        { details: { currentVersion: role.version } },
+      );
+    const assignments = await repository.listAssignments(
+      { tenantId: actor.tenantId, roleId },
+      client,
+    );
+    return { role, replacement, assignments };
+  }
+  /** At most `MAX_REASSIGN_ASSIGNMENTS` assignments move in one step (422). */
+  function assertReassignCap(assignments) {
+    if (assignments.length > MAX_REASSIGN_ASSIGNMENTS)
+      throw new AppError(
+        ERROR_CODES.PREVIEW_TOO_LARGE,
+        "This role has too many assignments to reassign in one step. Revoke some first.",
+        { details: { assignmentCount: assignments.length } },
+      );
+  }
+  /**
+   * The grant rule for every subject (nothing is written by it): the actor must be allowed to grant every key of the replacement to every
+   * subject (self rules included); a workspace assignment needs `workspace.manage_members` there and workspace-capable replacement keys.
+   * `grant` is the refusal-auditing grant (action) or a naming one (preview).
+   * @returns {Promise<{ replacementKeys: string[], exemptions: { a: any, exempted: string[] }[] }>}
+   */
+  async function assertReassignGrantable({ actor, replacement, assignments, grant, client }) {
+    const replacementKeys = keysOf(replacement);
+    const { workspaceKeys: replacementWorkspaceKeys } = partitionPermissionKeys(replacementKeys);
+    const exemptions = [];
+    for (const a of assignments) {
+      const workspace = a.row.scopeType === "workspace";
+      if (workspace) {
+        if (
+          !can(actor.permissions, "workspace.manage_members", {
+            type: "workspace",
+            workspaceId: a.row.workspaceId,
+          })
+        )
+          throw new ForbiddenError();
+        if (replacementWorkspaceKeys.length === 0)
+          throw validation(
+            "replacementRoleId",
+            "invalid_role",
+            "The replacement has no workspace-scope permissions to assign in a workspace.",
+          );
+      }
+      const self =
+        a.kind === "user"
+          ? a.subjectId === actor.userId
+          : await repository.isGroupMember(
+              { tenantId: actor.tenantId, groupId: a.subjectId, userId: actor.userId },
+              client,
+            );
+      const exempted = grant(
+        actor.permissions,
+        replacementKeys,
+        workspace ? { scope: "workspace", workspaceId: a.row.workspaceId } : { scope: "tenant" },
+        { self },
+      );
+      if (exempted.length > 0) exemptions.push({ a, exempted });
+    }
+    return { replacementKeys, exemptions };
+  }
+  /**
+   * Prediction of the last-administrator floor (`grantTransaction` with `keepAdministrator`) for a reassign-and-delete: the tenant has
+   * administrators now and, once the role is deleted, none of them holds the administration pair through ANOTHER role while the replacement
+   * does not carry the pair for the moved tenant-scope assignments either.
+   */
+  async function leavesNoAdministrator(tenantId, roleId, replacementKeys) {
+    const before = await authz.findAdministratorIds(tenantId);
+    if (before.size === 0) return false;
+    const pair = ["role.manage", "role_assignment.manage_tenant"];
+    if (pair.every((k) => replacementKeys.includes(k))) return false;
+    const others = await authz.findAdministratorIds(tenantId, undefined, { excludeRoleId: roleId });
+    return others.size === 0;
+  }
+  /** People who hold the role at tenant scope and would newly hold a privileged key of the replacement (not held through another live role). */
+  async function usersGaining({ tenantId, roleId, keys }) {
+    if (keys.length === 0) return new Set();
+    const now = clock();
+    const { userIds } = await repository.liveHolders({
+      tenantId,
+      roleId,
+      now,
+      scopeType: "tenant",
+    });
+    const held = await repository.keysHeldElsewhere({ tenantId, roleId, userIds, keys, now });
+    return new Set([...userIds].filter((id) => keys.some((k) => !held.get(id).has(k))));
+  }
+
+  /** The grant rule of the PREVIEW: the very same check, but a refusal also carries the key names (only a `role.manage` holder reaches it). */
+  const namingGrant = (permissions, keys, target, options) => {
+    try {
+      return assertCanGrant(permissions, keys, target, options);
+    } catch (error) {
+      if (error?.code !== ERROR_CODES.ROLE_ESCALATION) throw error;
+      const { tenantKeys, workspaceKeys } = partitionPermissionKeys(keys);
+      const missingKeys = findUngrantableKeys(permissions, { tenantKeys, workspaceKeys }, target, {
+        self: options?.self === true,
+      });
+      throw new AppError(error.code, error.message, {
+        details: { ...error.details, missingKeys },
+      });
+    }
   };
 
   const service = Object.freeze({
@@ -672,73 +820,24 @@ export function createRoleService({
       };
       const result = await refusals.guard(actorIn, base, ({ grant }) =>
         run(async (tx, actor) => {
-          // moving assignments is assignment authority: checked again here (the route checks it too) because an approved request runs this path
-          if (!can(actor.permissions, "role_assignment.manage_tenant")) throw new ForbiddenError();
-          const role = await requireVisible(actor, roleId, tx);
-          rolePolicy.assertCustom(role);
-          if (input.replacementRoleId === roleId)
-            throw validation("replacementRoleId", "same_role", "Choose a different role.");
-          const replacement = await requireVisible(actor, input.replacementRoleId, tx);
-          if (input.expectedVersion !== undefined && input.expectedVersion !== role.version)
-            throw new AppError(
-              ERROR_CODES.ROLE_VERSION_CONFLICT,
-              "This role changed since you loaded it. Reload it and try again.",
-              { details: { currentVersion: role.version } },
-            );
-          const assignments = await repository.listAssignments(
-            { tenantId: actor.tenantId, roleId },
+          // the SAME preconditions, cap and grant rule as `reassignPreview` (one implementation: they cannot drift)
+          const { role, replacement, assignments } = await loadReassignContext(
+            actor,
+            roleId,
+            input,
             tx,
+            { checkVersion: true },
           );
-          if (assignments.length > MAX_REASSIGN_ASSIGNMENTS)
-            throw new AppError(
-              ERROR_CODES.PREVIEW_TOO_LARGE,
-              "This role has too many assignments to reassign in one step. Revoke some first.",
-              { details: { assignmentCount: assignments.length } },
-            );
-          const replacementKeys = keysOf(replacement);
-          const { workspaceKeys: replacementWorkspaceKeys } =
-            partitionPermissionKeys(replacementKeys);
-          // the grant rule for every subject first: nothing is written until every assignment passed
-          const exemptions = [];
-          for (const a of assignments) {
-            const workspace = a.row.scopeType === "workspace";
-            if (workspace) {
-              if (
-                !can(actor.permissions, "workspace.manage_members", {
-                  type: "workspace",
-                  workspaceId: a.row.workspaceId,
-                })
-              )
-                throw new ForbiddenError();
-              if (replacementWorkspaceKeys.length === 0)
-                throw validation(
-                  "replacementRoleId",
-                  "invalid_role",
-                  "The replacement has no workspace-scope permissions to assign in a workspace.",
-                );
-            }
-            const self =
-              a.kind === "user"
-                ? a.subjectId === actor.userId
-                : await repository.isGroupMember(
-                    { tenantId: actor.tenantId, groupId: a.subjectId, userId: actor.userId },
-                    tx,
-                  );
-            const exempted = grant(
-              actor.permissions,
-              replacementKeys,
-              workspace
-                ? { scope: "workspace", workspaceId: a.row.workspaceId }
-                : { scope: "tenant" },
-              { self },
-            );
-            if (exempted.length > 0) exemptions.push({ a, exempted });
-          }
+          assertReassignCap(assignments);
+          const { replacementKeys, exemptions } = await assertReassignGrantable({
+            actor,
+            replacement,
+            assignments,
+            grant,
+            client: tx,
+          });
           // second administrator (SPEC 7.2): the replacement newly confers a privileged key on tenant-scope holders
-          const sourceKeys = new Set(keysOf(role));
-          const newlyPrivileged = privilegedKeysIn(
-            replacementKeys.filter((k) => !sourceKeys.has(k)),
-          );
+          const newlyPrivileged = newlyPrivilegedOf(role, replacementKeys);
           if (
             gate &&
             !options.skipApproval &&
@@ -750,11 +849,7 @@ export function createRoleService({
               actor,
               privilegedKeys: newlyPrivileged,
               reason: input.reason,
-              operation: {
-                type: "role_reassign_delete",
-                roleId,
-                replacementRoleId: input.replacementRoleId,
-              },
+              operation: reassignOperation(roleId, input.replacementRoleId),
             });
             if (screened.mode === "pending")
               return { [PENDING_APPROVAL]: toPendingApprovalDto(screened.request) };
@@ -860,6 +955,113 @@ export function createRoleService({
         }),
       );
       return result;
+    },
+
+    /**
+     * Reassign-and-delete PREVIEW (read-only: nothing is written, nothing is audited, no lock is taken; a read like `impact`). It runs the
+     * very preconditions, cap and grant rule of the action (`loadReassignContext`, `assertReassignCap`, `assertReassignGrantable`, the gate's
+     * `decide`) and reports the FIRST refusal the action would answer with (`refusal`: HTTP status and stable code; the grant-rule refusal also
+     * names the keys the caller cannot grant, which only a `role.manage` holder can reach), or `needs_approval` (the action would answer
+     * 202) or `ready`. Preconditions that are request errors (unknown or built-in role, same role, unknown replacement) throw the action's
+     * own 404 / 400. The people are NAMED (capped at 200, `total` and `truncated`); the last-administrator floor is predicted from the
+     * administrators who would remain once this role's assignments (and the role) are gone.
+     * @param {any} actor @param {string} roleId @param {{ replacementRoleId: string }} input
+     */
+    async reassignPreview(actor, roleId, input) {
+      const tenantId = actor.tenantId;
+      const { role, replacement, assignments } = await loadReassignContext(
+        actor,
+        roleId,
+        input,
+        undefined,
+        { checkVersion: false },
+      );
+      let refusal = null;
+      let outcome = "ready";
+      let waiver = false;
+      let replacementKeys = keysOf(replacement);
+      try {
+        assertReassignCap(assignments);
+        ({ replacementKeys } = await assertReassignGrantable({
+          actor,
+          replacement,
+          assignments,
+          grant: namingGrant,
+        }));
+        const newlyPrivileged = newlyPrivilegedOf(role, replacementKeys);
+        let pending = false;
+        if (
+          gate &&
+          newlyPrivileged.length > 0 &&
+          assignments.some((a) => a.row.scopeType === "tenant")
+        ) {
+          const { mode } = await gate.decide({
+            actor,
+            privilegedKeys: newlyPrivileged,
+            operation: reassignOperation(roleId, input.replacementRoleId),
+          });
+          if (mode === "self_refused")
+            throw new ForbiddenError(
+              "A privileged grant to yourself needs another administrator.",
+              { details: { reason: ADMIN_CHANGE_REASONS.SELF_GRANT_NEEDS_APPROVER } },
+            );
+          pending = mode === "pending";
+          waiver = mode === "waiver";
+        }
+        if (pending) outcome = "needs_approval";
+        else if (await leavesNoAdministrator(tenantId, roleId, replacementKeys))
+          throw new AppError(
+            ERROR_CODES.LAST_TENANT_ADMIN,
+            "The tenant must keep at least one administrator.",
+          );
+      } catch (error) {
+        if (!(error instanceof AppError)) throw error;
+        outcome = "refused";
+        refusal = {
+          status: error.statusCode,
+          code: error.code,
+          reason: error.details?.reason ?? null,
+          message: error.message,
+          ...(error.details?.missingKeys
+            ? {
+                missingKeys: error.details.missingKeys,
+                missingCount: error.details.missingKeys.length,
+              }
+            : {}),
+          ...(error.details?.assignmentCount !== undefined
+            ? { assignmentCount: error.details.assignmentCount }
+            : {}),
+        };
+      }
+      const overCap = assignments.length > MAX_REASSIGN_ASSIGNMENTS;
+      const newlyPrivileged = newlyPrivilegedOf(role, replacementKeys);
+      const gaining = overCap
+        ? new Set()
+        : await usersGaining({ tenantId, roleId, keys: newlyPrivileged });
+      const members = overCap
+        ? { total: 0, entries: [] }
+        : await repository.describeAffected({
+            tenantId,
+            assignments,
+            limit: MAX_PREVIEW_MEMBERS,
+          });
+      return toReassignPreviewDto({
+        role,
+        replacement,
+        assignments,
+        members: {
+          total: members.total,
+          entries: members.entries.map((e) => ({
+            ...e,
+            gainsPrivileged: e.scope === "tenant" && gaining.has(e.userId),
+          })),
+        },
+        gainingKeys: newlyPrivileged,
+        gainingUsers: gaining.size,
+        outcome,
+        refusal,
+        singleAdministratorWaiver: waiver,
+      });
     },
   });
 

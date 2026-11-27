@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { Lock } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button.jsx";
 import {
@@ -18,8 +19,13 @@ import {
 } from "@/features/admin-changes/hooks/use-pending-approval.js";
 import { isApiError } from "@/lib/api/index.js";
 import { ROLE_CODES } from "../constants/index.js";
-import { useDeleteRole, useReassignAndDelete, useRolesList } from "../hooks/use-roles.js";
-import { describeRoleError } from "./role-bits.jsx";
+import {
+  useDeleteRole,
+  useReassignAndDelete,
+  useReassignPreview,
+  useRolesList,
+} from "../hooks/use-roles.js";
+import { describeRefusal, describeRoleError } from "./role-bits.jsx";
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
@@ -31,6 +37,96 @@ const usageOf = (role, details) => ({
   workspaceAssignmentCount: details?.workspaceAssignmentCount ?? role.workspaceAssignmentCount ?? 0,
   memberCount: details?.memberCount ?? role.memberCount ?? 0,
 });
+
+/** The named people the reassignment affects (only a `role.manage` holder gets them): a scrollable list, at most 200, with the truncation notice. */
+function AffectedMembers({ preview }) {
+  if (preview.members.length === 0) return null;
+  return (
+    <div className="space-y-1.5">
+      <p className="text-sm font-medium" id="affected-members-label">
+        {plural(preview.total, "person is affected", "people are affected")}
+      </p>
+      <ul
+        aria-labelledby="affected-members-label"
+        data-testid="affected-members"
+        className="max-h-48 divide-y divide-border overflow-y-auto rounded-sm border border-border text-sm"
+      >
+        {preview.members.map((m, i) => (
+          <li
+            key={`${m.userId}-${i}`}
+            className="flex items-start justify-between gap-3 px-3 py-1.5"
+          >
+            <span className="min-w-0">
+              <span className="block truncate font-medium" title={m.name ?? m.email}>
+                {m.name ?? m.email}
+              </span>
+              <span className="block truncate text-xs text-muted-foreground">
+                {m.name ? `${m.email}, ` : "Name appears after acceptance, "}
+                {m.via === "group" ? `through ${m.groupName ?? "a group"}` : "directly"}
+                {m.scope === "workspace" ? `, workspace ${m.workspaceName ?? ""}` : ""}
+              </span>
+            </span>
+            {m.gainsPrivileged ? (
+              <span title="Would gain privileged access" className="mt-0.5 inline-flex shrink-0">
+                <Lock aria-hidden="true" className="size-3.5 text-muted-foreground" />
+                <span className="sr-only">Would gain privileged access</span>
+              </span>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+      {preview.truncated ? (
+        <p className="text-xs text-muted-foreground" data-testid="affected-truncated">
+          Showing {preview.members.length} of {preview.total}. The others are affected the same way.
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+/** What the action would do for the chosen replacement: the verdict first (refusal, approval), then the consequences. */
+function PreviewPanel({ query }) {
+  if (query.isPending)
+    return (
+      <p className="text-sm text-muted-foreground" aria-live="polite">
+        Checking what would change…
+      </p>
+    );
+  if (query.isError)
+    return (
+      <p role="alert" className="text-sm text-status-danger">
+        {describeRoleError(query.error)}
+      </p>
+    );
+  const d = query.data;
+  return (
+    <div className="space-y-3" aria-live="polite">
+      {d.refusal ? (
+        <p role="alert" className="text-sm text-status-danger" data-testid="reassign-refusal">
+          {describeRefusal(d.refusal)}
+        </p>
+      ) : null}
+      {d.outcome === "needs_approval" ? (
+        <p className="text-sm" data-testid="reassign-needs-approval">
+          This gives privileged access ({d.gainingPrivileged.keys.join(", ")}) to{" "}
+          {plural(d.gainingPrivileged.users, "person", "people")}, so a second administrator must
+          approve it. Nothing changes until then.
+        </p>
+      ) : null}
+      {d.outcome === "ready" && d.singleAdministratorWaiver ? (
+        <p className="text-sm">
+          No other administrator can approve, so this goes ahead and is recorded.
+        </p>
+      ) : null}
+      <p className="text-sm text-muted-foreground">
+        {plural(d.moves.total, "assignment moves", "assignments move")}: {d.moves.tenant}{" "}
+        organization-wide, {d.moves.workspace} in workspaces ({d.moves.user} direct, {d.moves.group}{" "}
+        through groups).
+      </p>
+      <AffectedMembers preview={d} />
+    </div>
+  );
+}
 
 function DeleteBody({ role, onClose, onDone }) {
   const notifyPending = useNotifyPendingApproval();
@@ -46,6 +142,12 @@ function DeleteBody({ role, onClose, onDone }) {
   const typedOk = typed === role.name;
   const candidates = (roles.data?.items ?? []).filter((r) => r.id !== role.id);
   const replacement = candidates.find((r) => r.id === replacementId);
+  const preview = useReassignPreview(role.id, replacementId, {
+    enabled: inUse && Boolean(replacementId),
+  });
+  // the confirm button waits for the preview and stays off while the action would be refused
+  const blocked =
+    inUse && (!replacementId || !preview.isSuccess || preview.data.outcome === "refused");
   const error = remove.error ?? reassign.error;
   const pending = remove.isPending || reassign.isPending;
 
@@ -152,6 +254,7 @@ function DeleteBody({ role, onClose, onDone }) {
                   Choose a role to continue, or revoke the assignments first.
                 </p>
               )}
+              {replacement ? <PreviewPanel query={preview} /> : null}
             </>
           ) : null}
           <div className="space-y-1.5">
@@ -178,11 +281,7 @@ function DeleteBody({ role, onClose, onDone }) {
           <Button type="button" variant="ghost" onClick={onClose} ref={cancelRef}>
             Cancel
           </Button>
-          <Button
-            type="submit"
-            variant="destructive"
-            disabled={!typedOk || pending || (inUse && !replacementId)}
-          >
+          <Button type="submit" variant="destructive" disabled={!typedOk || pending || blocked}>
             {pending ? "Working…" : inUse ? "Reassign and delete" : "Delete role"}
           </Button>
         </DialogFooter>

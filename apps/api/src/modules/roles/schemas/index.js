@@ -3,6 +3,8 @@ import { createPaginatedSchema, createSuccessSchema } from "@qmentisai/contracts
 import {
   cloneRoleInputSchema,
   reassignAndDeleteInputSchema,
+  reassignPreviewDtoSchema,
+  reassignPreviewInputSchema,
   roleDtoSchema,
   roleImpactDtoSchema,
   roleImpactInputSchema,
@@ -46,6 +48,8 @@ export const updateRoleBodySchema = atLeastOne(
 export const cloneRoleBodySchema = cloneRoleInputSchema;
 export const impactBodySchema = roleImpactInputSchema;
 export const reassignAndDeleteBodySchema = reassignAndDeleteInputSchema;
+export const reassignPreviewBodySchema = reassignPreviewInputSchema;
+export const reassignPreviewResponseSchema = createSuccessSchema(reassignPreviewDtoSchema);
 export const revisionsQuerySchema = z.object(paginationShape({ defaultPageSize: 25 })).strict();
 
 export const roleResponseSchema = createSuccessSchema(roleDtoSchema);

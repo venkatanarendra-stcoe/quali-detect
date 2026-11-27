@@ -121,7 +121,9 @@ export function UsersPage() {
         id: "roles",
         header: "Roles",
         enableSorting: false,
-        cell: ({ row: { original: u } }) => <RoleChips roles={u.tenantRoles} />,
+        cell: ({ row: { original: u } }) => (
+          <RoleChips roles={u.tenantRoles} truncated={u.tenantRolesTruncated === true} />
+        ),
       },
       {
         id: "groups",

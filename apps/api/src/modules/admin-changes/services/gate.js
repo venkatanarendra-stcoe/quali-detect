@@ -144,8 +144,26 @@ export function createAdminChangeGate({
     return row;
   }
 
+  /**
+   * READ-ONLY decision (writes nothing): what `screen` would do for a grant that confers `privilegedKeys`. `direct` (not privileged or the
+   * flag is off), `self_refused` (privileged, no eligible approver and the actor is among those who would receive it), `waiver`
+   * (privileged, no eligible approver, the actor not affected) or `pending` (an eligible approver exists: a request would be filed).
+   * `screen` calls it, so the preview of a grant and the grant itself cannot disagree.
+   * @param {{ tx?: any, actor: { tenantId: string, userId: string }, privilegedKeys: readonly string[], operation: any }} input
+   * @returns {Promise<{ mode: "direct" | "self_refused" | "waiver" | "pending" }>}
+   */
+  async function decide({ tx, actor, privilegedKeys, operation }) {
+    if (!enabled() || privilegedKeys.length === 0) return { mode: "direct" };
+    const affected = await affectedUserIds(operation, actor.tenantId, tx);
+    const approvers = await authz.findApproverIds(actor.tenantId, tx);
+    const eligible = [...approvers].filter((id) => id !== actor.userId && !affected.has(id));
+    if (eligible.length > 0) return { mode: "pending" };
+    return { mode: affected.has(actor.userId) ? "self_refused" : "waiver" };
+  }
+
   return Object.freeze({
     enabled,
+    decide,
     affectedUserIds,
     subjectUserOf,
     createRequest,
@@ -158,16 +176,14 @@ export function createAdminChangeGate({
      * @returns {Promise<{ mode: "direct" | "waiver" } | { mode: "pending", request: any }>}
      */
     async screen({ tx, actor, privilegedKeys, operation, reason }) {
-      if (!enabled() || privilegedKeys.length === 0) return { mode: "direct" };
-      const affected = await affectedUserIds(operation, actor.tenantId, tx);
-      const approvers = await authz.findApproverIds(actor.tenantId, tx);
-      const eligible = [...approvers].filter((id) => id !== actor.userId && !affected.has(id));
-      if (eligible.length === 0) {
-        // One-administrator tenant (SPEC 7.2 point 5): the change executes, recorded; never for a grant to oneself.
-        if (affected.has(actor.userId))
-          throw new ForbiddenError("A privileged grant to yourself needs another administrator.", {
-            details: { reason: ADMIN_CHANGE_REASONS.SELF_GRANT_NEEDS_APPROVER },
-          });
+      const { mode } = await decide({ tx, actor, privilegedKeys, operation });
+      if (mode === "direct") return { mode };
+      if (mode === "self_refused")
+        throw new ForbiddenError("A privileged grant to yourself needs another administrator.", {
+          details: { reason: ADMIN_CHANGE_REASONS.SELF_GRANT_NEEDS_APPROVER },
+        });
+      if (mode === "waiver") {
+        // One-administrator tenant (SPEC 7.2 point 5): the change executes, recorded.
         await audit.tenant.record(
           {
             tenantId: actor.tenantId,

@@ -16,7 +16,8 @@ import { ApiError } from "@/lib/api/index.js";
  * truth: it exists so the screens can be walked without the API.
  *
  * Scenario from `?mockiaa=<name>` (default `default`): `forbidden` (every call 403), `error` (every call 500), `off` (the Phase 2 routes
- * answer 404: the module is not turned on), `slow` (1.5 s latency), `lastadmin` (reassign-and-delete is refused as the last administrator),
+ * answer 404: the module is not turned on), `slow` (1.5 s latency), `lastadmin` (reassign-and-delete and its preview are refused as the last administrator), `escalation` (the preview names the keys
+ * the caller cannot grant, the action refuses with a count), `many` (the Release engineer role has 230 direct assignments: the preview list is cut at 200),
  * `empty` (no custom roles). Walk helper: `window.__rolesMock.bump(roleId)` simulates another editor saving (the next save is a stale edit).
  */
 
@@ -104,7 +105,15 @@ function seed() {
         "integration.view",
       ],
       version: 3,
-      usage: { userAssignmentCount: 3, groupCount: 1, workspaceAssignmentCount: 1, memberCount: 9 },
+      usage:
+        scenario === "many"
+          ? {
+              userAssignmentCount: 231,
+              groupCount: 1,
+              workspaceAssignmentCount: 1,
+              memberCount: 233,
+            }
+          : { userAssignmentCount: 3, groupCount: 1, workspaceAssignmentCount: 1, memberCount: 9 },
       updated: -2 * DAY,
     },
     {
@@ -434,6 +443,11 @@ export function reassignAndDelete(roleId, { replacementRoleId }) {
   const holdsAdmin = ["role.manage", "role_assignment.manage_tenant"].every((k) =>
     keysOf(r).includes(k),
   );
+  if (scenario === "escalation")
+    throw fail(403, "ROLE_ESCALATION", "You cannot grant permissions that you do not hold.", {
+      missingCount: 2,
+      reason: "escalation",
+    });
   if (
     scenario === "lastadmin" ||
     (holdsAdmin &&
@@ -460,6 +474,118 @@ export function reassignAndDelete(roleId, { replacementRoleId }) {
   pushRevision(r, "deleted");
   roles.delete(r.id);
   return { deleted: true, replacementRoleId: replacement.id, moved, merged: 0 };
+}
+
+const PEOPLE = [
+  ["Priya Raman", "priya.raman"],
+  ["Marcus Lindqvist", "marcus.lindqvist"],
+  ["Aiko Tanaka", "aiko.tanaka"],
+  ["Daniel Okafor", "daniel.okafor"],
+  ["Sofia Almeida", "sofia.almeida"],
+  ["Tomasz Kowalski", "tomasz.kowalski"],
+  ["Lena Fischer", "lena.fischer"],
+  ["Yusuf Demir", "yusuf.demir"],
+  ["Grace Mwangi", "grace.mwangi"],
+  ["Noah Bergström", "noah.bergstrom"],
+];
+const GROUPS = ["Platform team", "Security champions", "Release managers", "Contractors"];
+const WORKSPACES = ["Payments", "Mobile apps", "Data platform"];
+const MAX_NAMED = 200;
+
+/**
+ * The real `POST /roles/{id}/reassign-preview` (read-only): the named people behind the role's assignments (made up from the usage
+ * counts), the moves by scope, who would gain a privileged key and the refusal or approval the action would answer with. Scenarios:
+ * `lastadmin` and `escalation` refuse (the latter names the keys, as the real preview does), `many` gives the Release engineer role 230
+ * direct assignments (the list is cut at 200).
+ */
+export function reassignPreview(roleId, { replacementRoleId }) {
+  const r = needCustom(need(roleId));
+  const replacement = need(replacementRoleId);
+  if (replacement.id === r.id) throw fail(400, "VALIDATION_FAILED", "Choose a different role.");
+  const manyUsers = scenario === "many" && r.key === "release-engineer";
+  const direct = manyUsers
+    ? 230
+    : Math.max(0, r.usage.userAssignmentCount - r.usage.workspaceAssignmentCount);
+  const wsDirect = manyUsers ? 0 : r.usage.workspaceAssignmentCount;
+  const groups = r.usage.groupCount;
+  const newlyPrivileged = privilegedKeysIn(
+    keysOf(replacement).filter((k) => !new Set(keysOf(r)).has(k)),
+  );
+  const entries = [];
+  let n = 0;
+  const person = (via, groupName, scope, workspaceName) => {
+    const [name, local] = PEOPLE[n % PEOPLE.length];
+    const suffix = n >= PEOPLE.length ? ` ${Math.floor(n / PEOPLE.length) + 1}` : "";
+    n += 1;
+    return {
+      userId: `${String(n).padStart(8, "0")}-0000-4000-8000-0000000000aa`,
+      name: n % 9 === 0 ? null : `${name}${suffix}`,
+      email: `${local}${suffix.trim()}@example.test`,
+      via,
+      groupName,
+      scope,
+      workspaceName,
+      gainsPrivileged: scope === "tenant" && newlyPrivileged.length > 0 && n % 4 !== 0,
+    };
+  };
+  for (let i = 0; i < direct; i += 1) entries.push(person("direct", null, "tenant", null));
+  for (let i = 0; i < wsDirect; i += 1)
+    entries.push(person("direct", null, "workspace", WORKSPACES[i % WORKSPACES.length]));
+  for (let g = 0; g < groups; g += 1)
+    for (let i = 0; i < 3; i += 1)
+      entries.push(person("group", GROUPS[g % GROUPS.length], "tenant", null));
+  const members = entries
+    .slice(0, MAX_NAMED)
+    .sort((a, b) => (a.name ?? a.email).localeCompare(b.name ?? b.email));
+  const adminPair = ["role.manage", "role_assignment.manage_tenant"];
+  let outcome = "ready";
+  let refusal = null;
+  if (scenario === "escalation") {
+    const missing = keysOf(replacement).slice(0, 2);
+    outcome = "refused";
+    refusal = {
+      status: 403,
+      code: "ROLE_ESCALATION",
+      reason: "escalation",
+      message: "You cannot grant permissions that you do not hold.",
+      missingKeys: missing,
+      missingCount: missing.length,
+    };
+  } else if (
+    scenario === "lastadmin" ||
+    (adminPair.every((k) => keysOf(r).includes(k)) &&
+      !adminPair.every((k) => keysOf(replacement).includes(k)) &&
+      r.usage.memberCount <= 1)
+  ) {
+    outcome = "refused";
+    refusal = {
+      status: 409,
+      code: "LAST_TENANT_ADMIN",
+      reason: null,
+      message: "The tenant must keep at least one administrator.",
+    };
+  } else if (newlyPrivileged.length > 0) outcome = "needs_approval";
+  const gaining = entries.filter((e) => e.gainsPrivileged).length;
+  return {
+    roleId: r.id,
+    roleName: r.name,
+    replacementRoleId: replacement.id,
+    replacementName: replacement.name,
+    moves: {
+      total: direct + wsDirect + groups,
+      tenant: direct + groups,
+      workspace: wsDirect,
+      user: direct + wsDirect,
+      group: groups,
+    },
+    members,
+    total: entries.length,
+    truncated: entries.length > members.length,
+    gainingPrivileged: { keys: newlyPrivileged, users: gaining },
+    outcome,
+    singleAdministratorWaiver: false,
+    refusal,
+  };
 }
 
 export { PRIVILEGED_PERMISSION_KEYS };

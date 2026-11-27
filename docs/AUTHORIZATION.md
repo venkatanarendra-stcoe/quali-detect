@@ -447,7 +447,7 @@ Status: **Resolved** = the owner's decision in the 2026-11-11 review; **Confirme
 | 10 | SoD edge cases | Confirmed (2026-11-11) | No break-glass, no override; only SOD-1..3; a second eligible approver is required |
 | 11 | Custom-role limits | Confirmed (2026-11-11) | Review + approve in one role is allowed with a UI warning; roles are tenant-wide (no per-workspace roles); no count limit in v1 |
 | 12 | Assignment features | Resolved (decisions 2, 3) + Confirmed (2026-11-11) | `expiresAt` yes (data only); no deny rules; no approval workflow for tenant-scope grants |
-| 13 | 403 body content | Confirmed (2026-11-11) | Generic message and `details.reason` code; never the permission key |
+| 13 | 403 body content | Confirmed (2026-11-11) | Generic message and `details.reason` code; never the permission key, **except the clone refusal to a `role.manage` holder, owner-confirmed 2026-11-27** (`POST /roles/{id}/clone`: 403 `ROLE_ESCALATION` with `details.missingKeys` and `missingCount`; `POST /roles` and `PATCH` still carry only the count) |
 | 14 | New error codes | Confirmed (2026-11-11) | Add `LAST_TENANT_ADMIN`, `ROLE_IN_USE`, `ROLE_ESCALATION`, `TENANT_SUSPENDED`; SoD is `FORBIDDEN` with `details.reason: separation_of_duties` |
 | 15 | Support access | Confirmed (2026-11-11) | Default 1 h, maximum 8 h, second approver required, tenant Admins notified, read-only |
 | 16 | Effective-permission explain endpoint | Confirmed (2026-11-11) | Included for `user.view` holders, audited |

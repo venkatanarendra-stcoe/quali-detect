@@ -13,6 +13,8 @@
  *    revocation, identity.* outbox events, reserved policy keys, users DTO and list filters.
  *  - IAA4 (Phase 2, custom roles, `iaa-roles-checks.js`): `IAA4-01..22`, the hold rule on create, clone, edit and reassign, remove-any, optimistic
  *    versions, immutable revisions, name rules, built-in immutability, delete in use, reassign-and-delete, impact preview, audit, DTOs, events, flag.
+ *  - IAAD (Phase 3 fixes, `iaa-d-checks.js`): `IAAD-01..13`, the users DTO access summary (`tenantRoles`, `groupCount`, `holdsPrivilegedAccess`) and the
+ *    read-only reassign-and-delete preview `POST /roles/{id}/reassign-preview`.
  * Other parts add add THEIR OWN line here and their own file; a part that is not built counts 0.
  * @type {Readonly<Record<string, number>>}
  */
@@ -22,10 +24,11 @@ export const EXPECTED_IAA_CHECKS = Object.freeze({
   IAA3: 15,
   IAAC: 10,
   IAA4: 22,
+  IAAD: 13,
 });
 
 /** The part names in registration order. */
-export const IAA_PARTS = Object.freeze(["IAA1", "IAA2", "IAA3", "IAAC", "IAA4"]);
+export const IAA_PARTS = Object.freeze(["IAA1", "IAA2", "IAA3", "IAAC", "IAA4", "IAAD"]);
 
 /** Sum of the expected counts, added to the base count of the suite. */
 export const IAA_CHECKS_TOTAL = Object.values(EXPECTED_IAA_CHECKS).reduce((a, b) => a + b, 0);

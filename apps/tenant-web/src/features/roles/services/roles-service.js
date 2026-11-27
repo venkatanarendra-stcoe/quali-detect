@@ -13,7 +13,7 @@ import * as db from "./roles-mock-db.js";
  * - Refusals: `409 ROLE_VERSION_CONFLICT` (`details.currentVersion`), `409 ROLE_NAME_TAKEN | ROLE_NAME_RESERVED`, `409 ROLE_IN_USE`
  *   (`details` = the counts), `403 ROLE_ESCALATION` (`details.missingCount`; a clone also `details.missingKeys`), `409 LAST_TENANT_ADMIN`,
  *   `422 PREVIEW_TOO_LARGE`.
- * - The four routes after `remove` answer 404 while the module is off (the screens then say it is not turned on).
+ * - The five routes after `remove` answer 404 while the module is off (the screens then say it is not turned on).
  */
 export const rolesApi = {
   list: (params, { signal } = {}) => api.getPage("/roles", { query: params, signal }),
@@ -29,6 +29,14 @@ export const rolesApi = {
   impact: (roleId, body, { signal } = {}) => api.post(`/roles/${roleId}/impact`, body, { signal }),
   revisions: (roleId, params, { signal } = {}) =>
     api.getPage(`/roles/${roleId}/revisions`, { query: params, signal }),
+  /**
+   * Read-only, `role.manage` + `role_assignment.manage_tenant` (names people). What reassign-and-delete WOULD do: `moves`, the named
+   * `members` (at most 200; `total`, `truncated`), `gainingPrivileged`, `outcome` ("ready" | "needs_approval" | "refused") and the
+   * `refusal` ({ status, code, reason, message, missingKeys? }) the action would answer with.
+   * @param {string} roleId @param {{ replacementRoleId: string }} body
+   */
+  reassignPreview: (roleId, body, { signal } = {}) =>
+    api.post(`/roles/${roleId}/reassign-preview`, body, { signal }),
   /** @param {string} roleId @param {{ replacementRoleId: string, expectedVersion?: number, reason?: string }} body */
   reassignAndDelete: (roleId, body) => api.post(`/roles/${roleId}/reassign-and-delete`, body),
 };
@@ -42,6 +50,10 @@ const mockApi = {
   remove: async (id) => (await db.gate(), db.deleteRole(id)),
   impact: async (id, body) => (await db.gate({ newEndpoint: true }), db.impact(id, body)),
   revisions: async (id, params) => (await db.gate({ newEndpoint: true }), db.revisions(id, params)),
+  reassignPreview: async (id, body) => (
+    await db.gate({ newEndpoint: true }),
+    db.reassignPreview(id, body)
+  ),
   reassignAndDelete: async (id, body) => (
     await db.gate({ newEndpoint: true }),
     db.reassignAndDelete(id, body)

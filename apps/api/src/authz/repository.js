@@ -64,9 +64,10 @@ export function createAuthzRepository({ db }) {
      * @param {{ tenantId: string, now: Date }} input
      * @returns {Promise<Set<string>>}
      */
-    async findTenantAdministratorIds({ tenantId, now }, client = db) {
+    async findTenantAdministratorIds({ tenantId, now, excludeRoleId }, client = db) {
       const roles = await client.role.findMany({
         where: {
+          ...(excludeRoleId ? { id: { not: excludeRoleId } } : {}),
           OR: [{ tenantId: null }, { tenantId }],
           AND: [
             { permissions: { some: { permissionKey: "role.manage" } } },

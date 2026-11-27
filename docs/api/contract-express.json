@@ -39,7 +39,7 @@
       }
     }
   },
-  "operationCount": 186,
+  "operationCount": 187,
   "operations": [
     {
       "method": "GET",
@@ -9003,6 +9003,10 @@
             "status": 409
           },
           {
+            "code": "LAST_TENANT_ADMIN",
+            "status": 409
+          },
+          {
             "code": "PREVIEW_TOO_LARGE",
             "status": 422
           },
@@ -9094,6 +9098,10 @@
         "domain": [
           {
             "code": "CONFLICT",
+            "status": 409
+          },
+          {
+            "code": "LAST_TENANT_ADMIN",
             "status": 409
           },
           {
@@ -9252,6 +9260,10 @@
             "status": 409
           },
           {
+            "code": "LAST_TENANT_ADMIN",
+            "status": 409
+          },
+          {
             "code": "PREVIEW_TOO_LARGE",
             "status": 422
           },
@@ -9346,6 +9358,10 @@
             "status": 403
           },
           {
+            "code": "LAST_TENANT_ADMIN",
+            "status": 409
+          },
+          {
             "code": "PREVIEW_TOO_LARGE",
             "status": 422
           },
@@ -9437,6 +9453,10 @@
           {
             "code": "FORBIDDEN",
             "status": 403
+          },
+          {
+            "code": "LAST_TENANT_ADMIN",
+            "status": 409
           },
           {
             "code": "PREVIEW_TOO_LARGE",
@@ -9533,6 +9553,10 @@
             "status": 403
           },
           {
+            "code": "LAST_TENANT_ADMIN",
+            "status": 409
+          },
+          {
             "code": "PREVIEW_TOO_LARGE",
             "status": 422
           },
@@ -9573,6 +9597,103 @@
         ]
       },
       "summary": "Move every assignment of a custom role to a replacement role and delete the role, in one transaction (202 with a request when the replacement newly confers a privileged key)"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/roles/{roleId}/reassign-preview",
+      "module": "roles",
+      "audience": "tenant",
+      "permission": null,
+      "permissionScope": null,
+      "successStatus": 200,
+      "documentedErrorStatuses": [
+        400,
+        401,
+        403,
+        404,
+        429
+      ],
+      "errorCodes": {
+        "transport": [
+          {
+            "code": "INTERNAL_ERROR",
+            "status": 500
+          },
+          {
+            "code": "RESOURCE_NOT_FOUND",
+            "status": 404
+          },
+          {
+            "code": "TENANT_CONTEXT_REQUIRED",
+            "status": 403
+          },
+          {
+            "code": "TENANT_SUSPENDED",
+            "status": 403
+          },
+          {
+            "code": "UNAUTHENTICATED",
+            "status": 401
+          },
+          {
+            "code": "VALIDATION_FAILED",
+            "status": 400
+          }
+        ],
+        "domain": [
+          {
+            "code": "CONFLICT",
+            "status": 409
+          },
+          {
+            "code": "FORBIDDEN",
+            "status": 403
+          },
+          {
+            "code": "LAST_TENANT_ADMIN",
+            "status": 409
+          },
+          {
+            "code": "PREVIEW_TOO_LARGE",
+            "status": 422
+          },
+          {
+            "code": "ROLE_ESCALATION",
+            "status": 403
+          },
+          {
+            "code": "ROLE_IN_USE",
+            "status": 409
+          },
+          {
+            "code": "ROLE_NAME_RESERVED",
+            "status": 409
+          },
+          {
+            "code": "ROLE_NAME_TAKEN",
+            "status": 409
+          },
+          {
+            "code": "ROLE_VERSION_CONFLICT",
+            "status": 409
+          }
+        ]
+      },
+      "request": {
+        "params": [
+          "roleId"
+        ],
+        "query": [],
+        "body": "{ replacementRoleId }"
+      },
+      "response": {
+        "envelope": "success",
+        "dataShape": "{ roleId, roleName, replacementRoleId, replacementName, moves, members, total, truncated, gainingPrivileged, outcome, singleAdministratorWaiver, refusal }",
+        "metaKeys": [
+          "correlationId"
+        ]
+      },
+      "summary": "Reassign-and-delete preview (read-only, nothing written, not audited): the assignments that would move, the NAMED affected members, who would gain a privileged key and the refusal the action would answer with"
     },
     {
       "method": "GET",
@@ -10049,7 +10170,7 @@
       },
       "response": {
         "envelope": "paginated",
-        "dataShape": "[{ userId, email, name, status, joinedAt, invitedAt, lastLoginAt, passwordState, invitation }]",
+        "dataShape": "[{ userId, email, name, status, joinedAt, invitedAt, lastLoginAt, passwordState, invitation, tenantRoles, tenantRolesTruncated, groupCount, holdsPrivilegedAccess }]",
         "metaKeys": [
           "correlationId",
           "pagination"
@@ -10130,7 +10251,7 @@
       },
       "response": {
         "envelope": "success",
-        "dataShape": "{ userId, email, name, status, joinedAt, invitedAt, lastLoginAt, passwordState, invitation }",
+        "dataShape": "{ userId, email, name, status, joinedAt, invitedAt, lastLoginAt, passwordState, invitation, tenantRoles, tenantRolesTruncated, groupCount, holdsPrivilegedAccess }",
         "metaKeys": [
           "correlationId"
         ]
@@ -10273,7 +10394,7 @@
       },
       "response": {
         "envelope": "success",
-        "dataShape": "{ userId, email, name, status, joinedAt, invitedAt, lastLoginAt, passwordState, invitation }",
+        "dataShape": "{ userId, email, name, status, joinedAt, invitedAt, lastLoginAt, passwordState, invitation, tenantRoles, tenantRolesTruncated, groupCount, holdsPrivilegedAccess }",
         "metaKeys": [
           "correlationId"
         ]
@@ -10353,7 +10474,7 @@
       },
       "response": {
         "envelope": "success",
-        "dataShape": "{ userId, email, name, status, joinedAt, invitedAt, lastLoginAt, passwordState, invitation }",
+        "dataShape": "{ userId, email, name, status, joinedAt, invitedAt, lastLoginAt, passwordState, invitation, tenantRoles, tenantRolesTruncated, groupCount, holdsPrivilegedAccess }",
         "metaKeys": [
           "correlationId"
         ]

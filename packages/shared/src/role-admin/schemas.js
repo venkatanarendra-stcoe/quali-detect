@@ -107,6 +107,57 @@ export const reassignAndDeleteInputSchema = z
   })
   .strict();
 
+/** Body of `POST /roles/{id}/reassign-preview` (the replacement the confirmation dialog is about to use). */
+export const reassignPreviewInputSchema = z
+  .object({ replacementRoleId: z.string().uuid() })
+  .strict();
+
+/** One named person affected by a reassign-and-delete (PII-adjacent: only a `role.manage` holder receives it). */
+export const reassignPreviewMemberSchema = z.object({
+  userId: z.string(),
+  name: z.string().nullable(),
+  email: z.string(),
+  via: z.enum(["direct", "group"]),
+  groupName: z.string().nullable(),
+  scope: z.enum(["tenant", "workspace"]),
+  workspaceName: z.string().nullable(),
+});
+
+/** The refusal the action would answer with: its HTTP status and stable code; `missingKeys` names the keys the caller cannot grant. */
+export const reassignPreviewRefusalSchema = z.object({
+  status: z.number().int(),
+  code: z.string(),
+  reason: z.string().nullable(),
+  message: z.string(),
+  missingKeys: z.array(z.string()).optional(),
+  missingCount: z.number().int().optional(),
+  assignmentCount: z.number().int().optional(),
+});
+
+/** Answer of `POST /roles/{id}/reassign-preview`. */
+export const reassignPreviewDtoSchema = z.object({
+  roleId: z.string(),
+  roleName: z.string(),
+  replacementRoleId: z.string(),
+  replacementName: z.string(),
+  moves: z.object({
+    total: z.number().int(),
+    tenant: z.number().int(),
+    workspace: z.number().int(),
+    user: z.number().int(),
+    group: z.number().int(),
+  }),
+  /** At most 200, by name; `total` counts every affected (person, assignment) pair and `truncated` says the list is cut. */
+  members: z.array(reassignPreviewMemberSchema.extend({ gainsPrivileged: z.boolean() })),
+  total: z.number().int(),
+  truncated: z.boolean(),
+  gainingPrivileged: z.object({ keys: z.array(z.string()), users: z.number().int() }),
+  outcome: z.enum(["ready", "needs_approval", "refused"]),
+  /** A privileged replacement in a tenant with no other eligible approver: the action goes ahead and records a waiver. */
+  singleAdministratorWaiver: z.boolean(),
+  refusal: reassignPreviewRefusalSchema.nullable(),
+});
+
 /** Reasons a role in use cannot be deleted, as counts (never names). */
 export const roleUsageSchema = z.object({
   assignmentCount: z.number().int(),

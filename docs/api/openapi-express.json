@@ -8276,6 +8276,35 @@
                               "expiresAt"
                             ],
                             "additionalProperties": false
+                          },
+                          "tenantRoles": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "name"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "tenantRolesTruncated": {
+                            "type": "boolean"
+                          },
+                          "groupCount": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "holdsPrivilegedAccess": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -8287,7 +8316,11 @@
                           "invitedAt",
                           "lastLoginAt",
                           "passwordState",
-                          "invitation"
+                          "invitation",
+                          "tenantRoles",
+                          "tenantRolesTruncated",
+                          "groupCount",
+                          "holdsPrivilegedAccess"
                         ]
                       }
                     },
@@ -8682,6 +8715,35 @@
                             "expiresAt"
                           ],
                           "additionalProperties": false
+                        },
+                        "tenantRoles": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "name"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "tenantRolesTruncated": {
+                          "type": "boolean"
+                        },
+                        "groupCount": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "holdsPrivilegedAccess": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -8693,7 +8755,11 @@
                         "invitedAt",
                         "lastLoginAt",
                         "passwordState",
-                        "invitation"
+                        "invitation",
+                        "tenantRoles",
+                        "tenantRolesTruncated",
+                        "groupCount",
+                        "holdsPrivilegedAccess"
                       ]
                     },
                     "meta": {
@@ -9143,6 +9209,35 @@
                             "expiresAt"
                           ],
                           "additionalProperties": false
+                        },
+                        "tenantRoles": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "name"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "tenantRolesTruncated": {
+                          "type": "boolean"
+                        },
+                        "groupCount": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "holdsPrivilegedAccess": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -9154,7 +9249,11 @@
                         "invitedAt",
                         "lastLoginAt",
                         "passwordState",
-                        "invitation"
+                        "invitation",
+                        "tenantRoles",
+                        "tenantRolesTruncated",
+                        "groupCount",
+                        "holdsPrivilegedAccess"
                       ]
                     },
                     "meta": {
@@ -9515,6 +9614,35 @@
                             "expiresAt"
                           ],
                           "additionalProperties": false
+                        },
+                        "tenantRoles": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "name"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "tenantRolesTruncated": {
+                          "type": "boolean"
+                        },
+                        "groupCount": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "holdsPrivilegedAccess": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -9526,7 +9654,11 @@
                         "invitedAt",
                         "lastLoginAt",
                         "passwordState",
-                        "invitation"
+                        "invitation",
+                        "tenantRoles",
+                        "tenantRolesTruncated",
+                        "groupCount",
+                        "holdsPrivilegedAccess"
                       ]
                     },
                     "meta": {
@@ -18383,6 +18515,544 @@
                       "required": [
                         "correlationId",
                         "pagination"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (VALIDATION_FAILED / BAD_REQUEST)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        false
+                      ]
+                    },
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "nullable": true
+                          }
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "correlationId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "correlationId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "error",
+                    "meta"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session (UNAUTHENTICATED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        false
+                      ]
+                    },
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "nullable": true
+                          }
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "correlationId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "correlationId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "error",
+                    "meta"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not permitted or tenant not active (FORBIDDEN, TENANT_SUSPENDED, ROLE_ESCALATION, ENTITLEMENT_REQUIRED, QUOTA_EXCEEDED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        false
+                      ]
+                    },
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "nullable": true
+                          }
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "correlationId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "correlationId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "error",
+                    "meta"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found, or not visible to the caller (RESOURCE_NOT_FOUND)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        false
+                      ]
+                    },
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "nullable": true
+                          }
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "correlationId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "correlationId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "error",
+                    "meta"
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many attempts (RATE_LIMITED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        false
+                      ]
+                    },
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "nullable": true
+                          }
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "correlationId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "correlationId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "error",
+                    "meta"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/roles/{roleId}/reassign-preview": {
+      "post": {
+        "tags": [
+          "Roles"
+        ],
+        "summary": "Reassign-and-delete preview (read-only, nothing written, not audited): the assignments that would move, the NAMED affected members, who would gain a privileged key and the refusal the action would answer with",
+        "security": [
+          {
+            "tenantSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "roleId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "replacementRoleId": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                },
+                "required": [
+                  "replacementRoleId"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "roleId": {
+                          "type": "string"
+                        },
+                        "roleName": {
+                          "type": "string"
+                        },
+                        "replacementRoleId": {
+                          "type": "string"
+                        },
+                        "replacementName": {
+                          "type": "string"
+                        },
+                        "moves": {
+                          "type": "object",
+                          "properties": {
+                            "total": {
+                              "type": "integer"
+                            },
+                            "tenant": {
+                              "type": "integer"
+                            },
+                            "workspace": {
+                              "type": "integer"
+                            },
+                            "user": {
+                              "type": "integer"
+                            },
+                            "group": {
+                              "type": "integer"
+                            }
+                          },
+                          "required": [
+                            "total",
+                            "tenant",
+                            "workspace",
+                            "user",
+                            "group"
+                          ]
+                        },
+                        "members": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "userId": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "email": {
+                                "type": "string"
+                              },
+                              "via": {
+                                "type": "string",
+                                "enum": [
+                                  "direct",
+                                  "group"
+                                ]
+                              },
+                              "groupName": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "scope": {
+                                "type": "string",
+                                "enum": [
+                                  "tenant",
+                                  "workspace"
+                                ]
+                              },
+                              "workspaceName": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "gainsPrivileged": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "userId",
+                              "name",
+                              "email",
+                              "via",
+                              "groupName",
+                              "scope",
+                              "workspaceName",
+                              "gainsPrivileged"
+                            ]
+                          }
+                        },
+                        "total": {
+                          "type": "integer"
+                        },
+                        "truncated": {
+                          "type": "boolean"
+                        },
+                        "gainingPrivileged": {
+                          "type": "object",
+                          "properties": {
+                            "keys": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "users": {
+                              "type": "integer"
+                            }
+                          },
+                          "required": [
+                            "keys",
+                            "users"
+                          ]
+                        },
+                        "outcome": {
+                          "type": "string",
+                          "enum": [
+                            "ready",
+                            "needs_approval",
+                            "refused"
+                          ]
+                        },
+                        "singleAdministratorWaiver": {
+                          "type": "boolean"
+                        },
+                        "refusal": {
+                          "type": "object",
+                          "nullable": true,
+                          "properties": {
+                            "status": {
+                              "type": "integer"
+                            },
+                            "code": {
+                              "type": "string"
+                            },
+                            "reason": {
+                              "type": "string",
+                              "nullable": true
+                            },
+                            "message": {
+                              "type": "string"
+                            },
+                            "missingKeys": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "missingCount": {
+                              "type": "integer"
+                            },
+                            "assignmentCount": {
+                              "type": "integer"
+                            }
+                          },
+                          "required": [
+                            "status",
+                            "code",
+                            "reason",
+                            "message"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "roleId",
+                        "roleName",
+                        "replacementRoleId",
+                        "replacementName",
+                        "moves",
+                        "members",
+                        "total",
+                        "truncated",
+                        "gainingPrivileged",
+                        "outcome",
+                        "singleAdministratorWaiver",
+                        "refusal"
+                      ]
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "correlationId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "correlationId"
                       ]
                     }
                   },

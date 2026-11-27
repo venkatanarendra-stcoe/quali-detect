@@ -11,6 +11,8 @@ import {
   permissionCatalogResponseSchema,
   reassignAndDeleteBodySchema,
   reassignedResponseSchema,
+  reassignPreviewBodySchema,
+  reassignPreviewResponseSchema,
   revisionListResponseSchema,
   revisionsQuerySchema,
   roleListResponseSchema,
@@ -179,6 +181,23 @@ export const roleRoutes = (controller, authz, appConfig) =>
         },
       },
       controller.revisions,
+    );
+    app.post(
+      "/roles/:roleId/reassign-preview",
+      {
+        rateLimit: "read",
+        config,
+        preHandler: [rolesOn, manage, assignManage],
+        schema: {
+          tags: tag,
+          summary:
+            "Reassign-and-delete preview (read-only, nothing written, not audited): the assignments that would move, the NAMED affected members, who would gain a privileged key and the refusal the action would answer with",
+          params: roleParamsSchema,
+          body: reassignPreviewBodySchema,
+          response: { 200: reassignPreviewResponseSchema },
+        },
+      },
+      controller.reassignPreview,
     );
     app.post(
       "/roles/:roleId/reassign-and-delete",

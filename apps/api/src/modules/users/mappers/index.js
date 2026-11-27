@@ -24,6 +24,18 @@ const invitationOf = (membership) =>
     : { status: "none", expiresAt: null };
 
 /**
+ * Access summary of the member in THIS tenant (roles held at tenant scope, groups, privileged access), computed by the repository from this
+ * tenant's assignment tables; a membership without a summary (never loaded) reads as holding nothing.
+ * @param {any} membership
+ */
+const accessOf = (membership) => ({
+  tenantRoles: membership.access?.tenantRoles ?? [],
+  tenantRolesTruncated: membership.access?.tenantRolesTruncated ?? false,
+  groupCount: membership.access?.groupCount ?? 0,
+  holdsPrivilegedAccess: membership.access?.holdsPrivilegedAccess ?? false,
+});
+
+/**
  * Tenant view of a user = their membership. Users are global, so a tenant never sees or edits global profile data of a
  * person who has not accepted (the name stays hidden while the membership is only `invited`).
  * @param {any} membership tenant membership with `user` loaded
@@ -38,4 +50,5 @@ export const toUserDto = (membership) => ({
   lastLoginAt: membership.status === "active" ? membership.user.lastLoginAt : null,
   passwordState: passwordStateOf(membership),
   invitation: invitationOf(membership),
+  ...accessOf(membership),
 });

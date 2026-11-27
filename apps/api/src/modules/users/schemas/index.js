@@ -43,6 +43,14 @@ const userDto = z.object({
       expiresAt: z.string().nullable(),
     })
     .strict(),
+  /** Roles the member holds at TENANT scope, directly or through a group of this tenant (active, not expired; workspace-scope roles excluded), sorted by name, at most 20. */
+  tenantRoles: z.array(z.object({ id: z.string(), name: z.string() }).strict()),
+  /** More tenant roles than listed. */
+  tenantRolesTruncated: z.boolean(),
+  /** Groups of THIS tenant the member belongs to. */
+  groupCount: z.number().int().min(0),
+  /** The member holds, at tenant scope directly or through a group, any privileged key (`PRIVILEGED_PERMISSION_KEYS`). */
+  holdsPrivilegedAccess: z.boolean(),
 });
 export const userResponseSchema = createSuccessSchema(userDto);
 export const userListResponseSchema = createPaginatedSchema(userDto);

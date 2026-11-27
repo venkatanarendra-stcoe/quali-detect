@@ -25,6 +25,7 @@ const REQUIRED_KEY = Object.freeze({
   assign_role: "role_assignment.manage_tenant",
   group_member_add: "group.manage",
   role_keys_add: "role.manage",
+  role_reassign_delete: "role.manage",
 });
 
 /** Thrown inside a probe so the savepoint is rolled back and nothing persists. */
@@ -100,6 +101,17 @@ export function createAdminChangeService({
           (await repository.countAssignments({ tenantId, roleId: role.id }, client)) > 0;
         return inUse ? privilegedKeysIn(operation.addedKeys) : [];
       }
+      case "role_reassign_delete": {
+        const [role, replacement] = await Promise.all([
+          repository.findRole({ tenantId, id: operation.roleId }, client),
+          repository.findRole({ tenantId, id: operation.replacementRoleId }, client),
+        ]);
+        if (!role || !replacement) return null;
+        const had = new Set(role.permissions.map((p) => p.permissionKey));
+        return privilegedKeysIn(
+          replacement.permissions.map((p) => p.permissionKey).filter((k) => !had.has(k)),
+        );
+      }
       default:
         return null;
     }
@@ -133,6 +145,14 @@ export function createAdminChangeService({
       names.roleName = (
         await repository.findRole({ tenantId, id: operation.roleId }, client)
       )?.name;
+    } else if (operation.type === "role_reassign_delete") {
+      names.roleName = (
+        await repository.findRole({ tenantId, id: operation.roleId }, client)
+      )?.name;
+      names.replacementRoleName = (
+        await repository.findRole({ tenantId, id: operation.replacementRoleId }, client)
+      )?.name;
+      names.privilegedKeys = await conferredKeys(operation, tenantId, client);
     }
     return names;
   }

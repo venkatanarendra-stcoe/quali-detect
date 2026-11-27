@@ -100,6 +100,9 @@ const envSchema = z.object({
   // parts; OFF = every new route answers the identical 404 and nothing is written or queued); IAA_ADMIN_CHANGE_APPROVAL_ENABLED turns the
   // second-administrator approval of privileged grants ON (it has no effect while IAA_ENABLED is false). Both default to false.
   IAA_ADMIN_CHANGE_APPROVAL_ENABLED: booleanFlag.default("false"),
+  // IAA_ROLES_ENABLED (Phase 2, custom roles: revisions, optimistic versions, impact preview, clone and reassign-and-delete routes, name rules): needs IAA_ENABLED
+  // too; OFF = every new role route answers the identical 404 and the existing role routes behave as before the phase.
+  IAA_ROLES_ENABLED: booleanFlag.default("false"),
   // Realtime (docs/modules/executions/SPEC.md §9.4 and §17.ad): Socket.IO hints, OFF unless enabled. Single instance only (no Redis
   // adapter): the `realtime` queue consumer and the sockets live in this process.
   REALTIME_ENABLED: booleanFlag.optional(),
@@ -419,6 +422,8 @@ export function loadConfig(env = process.env) {
       setupLinkOrigin: e.IAA_SETUP_LINK_ORIGIN ?? DEV_ORIGINS[0],
       /** The second-administrator approval is active only while the module is on AND its own flag is on. */
       adminChangeApprovalEnabled: e.IAA_ENABLED && e.IAA_ADMIN_CHANGE_APPROVAL_ENABLED,
+      /** Custom roles (Phase 2) are active only while the module is on AND its own flag is on. */
+      rolesEnabled: e.IAA_ENABLED && e.IAA_ROLES_ENABLED,
     }),
     realtime: Object.freeze({
       enabled: e.REALTIME_ENABLED ?? false,

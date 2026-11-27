@@ -51,6 +51,7 @@ export function createAdminChangeGate({
       case "group_member_add":
         return new Set([operation.userId]);
       case "role_keys_add":
+      case "role_reassign_delete":
         return repository.roleHolderIds({ tenantId, roleId: operation.roleId, now: clock() }, tx);
       default:
         return new Set();

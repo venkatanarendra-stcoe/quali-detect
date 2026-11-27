@@ -170,6 +170,11 @@ model Role {
   description     String?
   kind            RoleKind
   createdByUserId String?  @map("created_by_user_id") @db.Uuid
+  /// Optimistic concurrency and revision numbering (IAA Phase 2); never a cache key.
+  version         Int      @default(1)
+  /// The name after NFKC, control and zero-width removal, whitespace collapse and case folding; unique per owner. Set by the application
+  /// (the database fills it only when a row arrives without one).
+  nameNormalized  String   @default("") @map("name_normalized")
   createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
@@ -179,7 +184,7 @@ model Role {
   groupAssignments GroupRoleAssignment[]
 
   @@unique([ownerKey, key])
-  @@unique([ownerKey, name])
+  @@unique([ownerKey, nameNormalized])
   @@index([tenantId])
   @@map("roles")
 }
@@ -323,4 +328,26 @@ model UserPreference {
 
   @@unique([tenantId, userId])
   @@map("user_preferences")
+}
+
+/// One immutable row per create, clone, update and delete of a custom role (IAA Phase 2, SPEC 8.1), written in the same transaction as the
+/// change. `roleId` is a plain uuid with no foreign key so the history outlives the role; insert-only by trigger (UPDATE, DELETE and
+/// TRUNCATE are refused). `createdByUserId` is a plain uuid too: removing a member never touches the history.
+model RoleRevision {
+  tenantId         String   @map("tenant_id") @db.Uuid
+  roleId           String   @map("role_id") @db.Uuid
+  version          Int
+  name             String
+  description      String?
+  permissionKeys   String[] @map("permission_keys")
+  changeKind       String   @map("change_kind")
+  clonedFromRoleId String?  @map("cloned_from_role_id") @db.Uuid
+  createdByUserId  String?  @map("created_by_user_id") @db.Uuid
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@id([tenantId, roleId, version])
+  @@index([tenantId, roleId, createdAt(sort: Desc)], map: "role_revisions_created_idx")
+  @@map("role_revisions")
 }

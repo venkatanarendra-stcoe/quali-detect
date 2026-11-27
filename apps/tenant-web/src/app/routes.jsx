@@ -1,5 +1,6 @@
 import { AuditLogsPage } from "@/features/audit/index.js";
 import { GroupsPage } from "@/features/groups/index.js";
+import { RoleEditorPage, RolesPage } from "@/features/roles/index.js";
 import { UserDetailPage, UsersPage } from "@/features/users/index.js";
 import { ExecutionDetailPage, ExecutionsPage } from "@/features/executions/index.js";
 import {
@@ -129,7 +130,19 @@ export const ORG_ROUTES = [
     path: "roles",
     permission: "role.view",
     scope: "tenant",
-    element: planned("Roles & permissions", "Role administration is planned."),
+    element: <RolesPage />,
+  },
+  {
+    path: "roles/new",
+    permission: "role.manage",
+    scope: "tenant",
+    element: <RoleEditorPage />,
+  },
+  {
+    path: "roles/:roleId",
+    permission: "role.view",
+    scope: "tenant",
+    element: <RoleEditorPage />,
   },
   {
     itemId: "settings",

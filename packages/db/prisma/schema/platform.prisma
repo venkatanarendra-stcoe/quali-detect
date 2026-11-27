@@ -70,6 +70,7 @@ model Tenant {
   memberships           TenantMembership[]
   groups                Group[]
   roles                 Role[]
+  roleRevisions         RoleRevision[]
   workspaces            Workspace[]
   sessions              Session[]
   auditLogs             AuditLog[]

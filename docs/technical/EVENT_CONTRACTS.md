@@ -69,3 +69,5 @@ Written through the transactional outbox, in the SAME transaction as the mutatio
 | `identity.group_member.added`, `.removed` | `{ groupId, userId }` |
 | `identity.role.created`, `.updated`, `.deleted` | `{ roleId }` |
 | `identity.role_assignment.created`, `.updated`, `.revoked` | `{ assignmentId, subjectType, subjectId, roleId, scopeType, workspaceId }` (the envelope also carries `workspaceId` for workspace scope) |
+
+Phase 2 (custom roles, `AS_BUILT_P2.md`) adds no event type and changes no payload: a reassign-and-delete writes one `identity.role_assignment.updated` per moved assignment (with the replacement role id) and one `identity.role.deleted`, all in the transaction of the change; a role version never travels in a payload.

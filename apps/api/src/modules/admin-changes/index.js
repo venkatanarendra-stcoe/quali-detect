@@ -34,7 +34,11 @@ async function adminChangesPlugin(app) {
       ...common,
     }),
     groups: createGroupService({ repository: createGroupRepository({ db }), ...common }),
-    roles: createRoleService({ repository: roleRepository, ...common }),
+    roles: createRoleService({
+      repository: roleRepository,
+      ...common,
+      rolesEnabled: app.config?.iaa?.rolesEnabled === true,
+    }),
     roleRepository,
   });
   const service = createAdminChangeService({

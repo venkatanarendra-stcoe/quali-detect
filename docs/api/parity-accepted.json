@@ -100,6 +100,14 @@
     {
       "pattern": "(extra operation: |OpenAPI: extra )POST /api/v1/users/\\{userId\\}/sessions/revoke",
       "reason": "New operation of Identity and Access Administration Phase 1 part C (docs/modules/identity-access-admin/AS_BUILT_P1C.md, SPEC 9): the on-demand, tenant-scoped end of a member's sessions and sockets (user.manage, write rate limit, Idempotency-Key, gated by IAA_ENABLED: the identical 404 while it is off). The users DTO (list, detail, invite, update) also gains the invitation object ({ status, expiresAt }, this tenant's setup-link state, never the token) and passwordState may read pending; no existing field changes meaning."
+    },
+    {
+      "pattern": "(extra operation: |OpenAPI: extra )((POST /api/v1/roles/\\{roleId\\}/(clone|impact|reassign-and-delete))|(GET /api/v1/roles/\\{roleId\\}/revisions))",
+      "reason": "New operations of Identity and Access Administration Phase 2, custom roles (docs/modules/identity-access-admin/SPEC.md 9.2, AS_BUILT_P2.md, 2026-11-27): clone a role, the read-only impact preview, the revision history, and reassign-and-delete. All are tenant scoped and permission gated (role.view for the impact preview and the history; role.manage for clone; role.manage and role_assignment.manage_tenant for reassign-and-delete) and answer the identical 404 while IAA_ENABLED or IAA_ROLES_ENABLED is off. Not part of the Fastify baseline."
+    },
+    {
+      "pattern": "^(GET /api/v1/permissions|GET /api/v1/roles|POST /api/v1/roles|GET /api/v1/roles/\\{roleId\\}): response differs",
+      "reason": "Additive changes of Identity and Access Administration Phase 2 (AS_BUILT_P2.md, 2026-11-27): the role DTO gains version, keyCount, groupCount, userAssignmentCount, workspaceAssignmentCount and memberCount (present only while IAA_ROLES_ENABLED is on) and GET /permissions gains group, privileged and hints per key (same condition). No existing field changes meaning. PATCH and DELETE of a role gain the error codes ROLE_VERSION_CONFLICT, ROLE_NAME_TAKEN, ROLE_NAME_RESERVED and the optional body fields expectedVersion and reason; a role in use answers ROLE_IN_USE with its counts in details."
     }
   ]
 }

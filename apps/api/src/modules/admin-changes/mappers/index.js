@@ -61,6 +61,13 @@ export const toOperationSummary = (operation, names) => {
         roleName: names.roleName ?? null,
         privilegedKeys: privilegedKeysIn(operation.addedKeys),
       };
+    case "role_reassign_delete":
+      return {
+        ...operation,
+        roleName: names.roleName ?? null,
+        replacementRoleName: names.replacementRoleName ?? null,
+        privilegedKeys: names.privilegedKeys ?? [],
+      };
     default:
       return { type: "unknown" };
   }

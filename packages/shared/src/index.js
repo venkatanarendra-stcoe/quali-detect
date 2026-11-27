@@ -15,3 +15,4 @@ export * from "./findings/index.js";
 export * from "./reporting/index.js";
 export * from "./secret-redaction.js";
 export * from "./admin-change/index.js";
+export * from "./role-admin/index.js";

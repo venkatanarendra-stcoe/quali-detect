@@ -9,14 +9,18 @@ import { createRoleService } from "./services/index.js";
 /** @type {import("../../../lib/route-kit.js").RouteRegistrarFn} */
 async function rolesPlugin(app) {
   const repository = createRoleRepository({ db: app.infra.db });
+  const rolesEnabled = app.config?.iaa?.rolesEnabled === true;
   const service = createRoleService({
     repository,
     authz: app.authz.service,
     audit: app.audit,
     ...createIaaKit(app),
     gate: createGateFromApp(app),
+    rolesEnabled,
   });
-  await app.register(roleRoutes(createRoleController({ service }), app.authz));
+  await app.register(
+    roleRoutes(createRoleController({ service, rolesEnabled }), app.authz, app.config),
+  );
 }
 
 /** @type {import("../../runtime/modules.js").ApiModule} */

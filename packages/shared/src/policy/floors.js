@@ -13,7 +13,7 @@ export const POLICY_DOMAINS = Object.freeze(["approval", "access", "scan", "data
 /** The domains that allow a workspace override (SPEC 6.3: identity, sessions and retention are tenant-wide). */
 export const WORKSPACE_OVERRIDE_DOMAINS = Object.freeze(["approval", "scan"]);
 /** The domains whose policy is built in this release. */
-export const AVAILABLE_POLICY_DOMAINS = Object.freeze(["approval"]);
+export const AVAILABLE_POLICY_DOMAINS = Object.freeze(["approval", "access"]);
 
 /** F2: a decision needs at least one distinct approver who is not the author; never zero, never auto-approved. */
 export const MIN_APPROVALS = 1;

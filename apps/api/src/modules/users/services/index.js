@@ -1,4 +1,6 @@
-import { ConflictError, NotFoundError } from "../../../errors/app-error.js";
+import { AppError, ConflictError, NotFoundError } from "../../../errors/app-error.js";
+import { ERROR_CODES } from "@qmentisai/contracts";
+import { FLOOR_ACCESS_LIMITS, emailDomainOf, isEmailDomainAllowed } from "@qmentisai/shared";
 import { AUDIT_ACTIONS } from "../../../audit/actions.js";
 import { toPage } from "../../../lib/http.js";
 import { ENTITLEMENT_KEYS } from "@qmentisai/db";
@@ -6,6 +8,7 @@ import { noIdentityEvents } from "../../../authz/identity-events.js";
 import { noRefusalAudit } from "../../../authz/refusal-audit.js";
 import { IDENTITY_EVENT_TYPES } from "../../identity/events/index.js";
 import { toUserDto } from "../mappers/index.js";
+import { emailDomainNotAllowed, toPolicyViolation } from "../../policies/lib/db-errors.js";
 import { userPolicy } from "../policies/index.js";
 
 /**
@@ -16,7 +19,9 @@ import { userPolicy } from "../policies/index.js";
  * ONE function ends a person's access in this tenant (`revokeTenantAccess`): their sessions of THIS tenant and, on suspend/remove, every
  * pending credential setup link of this tenant, inside the caller's transaction; the on-demand route `revokeSessions` uses it too.
  * `events` writes the identity.* outbox rows and `refusals` audits last-administrator refusals (both gated by IAA_ENABLED).
- * @param {{ repository: ReturnType<typeof import("../repositories/index.js").createUserRepository>, authz: any, audit: any, entitlements: any, sessions?: any, credentialTokens?: (tx: any, input: { tenantId: string, userId: string, actorUserId: string, requestId?: string }) => Promise<number>, events?: ReturnType<typeof import("../../../authz/identity-events.js").createIdentityEvents>, refusals?: ReturnType<typeof import("../../../authz/refusal-audit.js").createRefusalAudit> }} deps
+ * `accessLimits` reads the EFFECTIVE Access policy (invitation email domains): an invitation to an address on a domain the organization does not
+ * allow is refused `409 EMAIL_DOMAIN_NOT_ALLOWED` BEFORE anything is created (the database trigger is the backstop); absent: the floor (any domain).
+ * @param {{ repository: ReturnType<typeof import("../repositories/index.js").createUserRepository>, authz: any, audit: any, entitlements: any, sessions?: any, credentialTokens?: (tx: any, input: { tenantId: string, userId: string, actorUserId: string, requestId?: string }) => Promise<number>, events?: ReturnType<typeof import("../../../authz/identity-events.js").createIdentityEvents>, refusals?: ReturnType<typeof import("../../../authz/refusal-audit.js").createRefusalAudit>, accessLimits?: (input: { tenantId: string, client?: any }) => Promise<import("@qmentisai/shared").AccessLimits> }} deps
  */
 export function createUserService({
   repository,
@@ -27,6 +32,7 @@ export function createUserService({
   credentialTokens,
   events = noIdentityEvents,
   refusals = noRefusalAudit,
+  accessLimits = async () => FLOOR_ACCESS_LIMITS,
 }) {
   const entry = (actor, action, userId, extra = {}) => ({
     tenantId: actor.tenantId,
@@ -73,6 +79,46 @@ export function createUserService({
     return membership;
   }
 
+  /** The invitation itself (the public `invite` maps and audits the refusals of the Access policy). */
+  const inviteInner = async (actor, { email, name }) => {
+    return toUserDto(
+      await authz.transaction(async (tx) => {
+        // THE Access policy: an invitation to a domain the organization does not allow creates nothing (checked before the person is touched)
+        const limits = await accessLimits({ tenantId: actor.tenantId, client: tx });
+        if (!isEmailDomainAllowed(email, limits.inviteAllowedEmailDomains))
+          throw emailDomainNotAllowed();
+        await repository.lockSeats(actor.tenantId, tx);
+        const user = await repository.upsertUser({ email, name }, tx);
+        const existing = await repository.findMembership(
+          { tenantId: actor.tenantId, userId: user.id },
+          tx,
+        );
+        if (existing && existing.status !== "removed") {
+          throw new ConflictError("This person is already a member or has a pending invitation.");
+        }
+        await entitlements.assertWithinLimit({
+          tenantId: actor.tenantId,
+          key: ENTITLEMENT_KEYS.USERS_MAX,
+          currentCount: await repository.countSeats({ tenantId: actor.tenantId }, tx),
+        });
+        const invited = await repository.invite(
+          { tenantId: actor.tenantId, userId: user.id, invitedByUserId: actor.userId },
+          tx,
+        );
+        await audit.tenant.record(
+          entry(actor, AUDIT_ACTIONS.USER_INVITED, user.id, { metadata: { email } }),
+          { tx },
+        );
+        await events.emit(tx, actor, {
+          type: IDENTITY_EVENT_TYPES.USER_INVITED,
+          subject: { type: "user", id: user.id },
+          payload: { userId: user.id, invitationKind: "membership" },
+        });
+        return invited;
+      }),
+    );
+  };
+
   return Object.freeze({
     async list(actor, query) {
       const page = await repository.list({ tenantId: actor.tenantId, ...query });
@@ -83,38 +129,24 @@ export function createUserService({
     },
     /** @param {any} actor @param {{ email: string, name: string }} input */
     async invite(actor, { email, name }) {
-      return toUserDto(
-        await authz.transaction(async (tx) => {
-          await repository.lockSeats(actor.tenantId, tx);
-          const user = await repository.upsertUser({ email, name }, tx);
-          const existing = await repository.findMembership(
-            { tenantId: actor.tenantId, userId: user.id },
-            tx,
-          );
-          if (existing && existing.status !== "removed") {
-            throw new ConflictError("This person is already a member or has a pending invitation.");
-          }
-          await entitlements.assertWithinLimit({
+      try {
+        return await inviteInner(actor, { email, name });
+      } catch (error) {
+        // the database backstop (a path that skipped the check) answers with the same typed error
+        const refusal = toPolicyViolation(error) ?? error;
+        if (refusal instanceof AppError && refusal.code === ERROR_CODES.EMAIL_DOMAIN_NOT_ALLOWED)
+          // written AFTER the rollback: the DOMAIN of the refused address (never the address, never the allow list)
+          await audit.tenant.recordSafe({
             tenantId: actor.tenantId,
-            key: ENTITLEMENT_KEYS.USERS_MAX,
-            currentCount: await repository.countSeats({ tenantId: actor.tenantId }, tx),
+            actorUserId: actor.userId,
+            action: AUDIT_ACTIONS.USER_INVITE_REFUSED,
+            targetType: "user",
+            correlationId: actor.requestId,
+            ipAddress: actor.ip,
+            metadata: { reason: "policy_email_domain", domain: emailDomainOf(email).slice(0, 253) },
           });
-          const invited = await repository.invite(
-            { tenantId: actor.tenantId, userId: user.id, invitedByUserId: actor.userId },
-            tx,
-          );
-          await audit.tenant.record(
-            entry(actor, AUDIT_ACTIONS.USER_INVITED, user.id, { metadata: { email } }),
-            { tx },
-          );
-          await events.emit(tx, actor, {
-            type: IDENTITY_EVENT_TYPES.USER_INVITED,
-            subject: { type: "user", id: user.id },
-            payload: { userId: user.id, invitationKind: "membership" },
-          });
-          return invited;
-        }),
-      );
+        throw refusal;
+      }
     },
     /** Suspend or reactivate an ACTIVE/SUSPENDED member. Invited members cannot be activated by the tenant. */
     async setStatus(actor, userId, status) {

@@ -1,6 +1,7 @@
 import { createIaaKit } from "../../authz/iaa-kit.js";
 import { createIdentityAdminRepository } from "../identity-admin/repositories/index.js";
 import { createMembershipEndRevoker } from "../identity-admin/services/credential-setup.js";
+import { createAccessLimitsFromApp } from "../policies/index.js";
 import { API_PREFIX, MODULE_NAME } from "./constants/index.js";
 import { createUserController } from "./controllers/index.js";
 import { createUserRepository } from "./repositories/index.js";
@@ -21,6 +22,7 @@ async function usersPlugin(app) {
       repository: createIdentityAdminRepository({ db: app.infra.db }),
       outbox: app.outbox,
     }),
+    accessLimits: createAccessLimitsFromApp(app),
     ...createIaaKit(app),
   });
   await app.register(

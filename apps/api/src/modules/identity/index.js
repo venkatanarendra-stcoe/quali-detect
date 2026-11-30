@@ -1,3 +1,4 @@
+import { createAccessLimitsFromApp } from "../policies/index.js";
 import { API_PREFIX, MODULE_NAME } from "./constants/index.js";
 import { createIdentityController } from "./controllers/index.js";
 import { registerIdentityListeners } from "./listeners/index.js";
@@ -17,6 +18,7 @@ async function identityPlugin(app) {
     authz: app.authz.service,
     audit: app.audit,
     config: app.config,
+    accessLimits: createAccessLimitsFromApp(app),
   });
   const controller = createIdentityController({ service, config: app.config, auth: app.auth });
   registerIdentityListeners(app);

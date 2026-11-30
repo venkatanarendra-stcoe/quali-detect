@@ -18,7 +18,7 @@ export const ADMIN_GRANTABLE_WITHOUT_HOLDING = Object.freeze([
 /**
  * Privileged keys (SPEC 3.3): conferring any of them is a privileged grant that needs a second administrator while
  * `IAA_ADMIN_CHANGE_APPROVAL_ENABLED` is on. Phase 1 lists the tenant keys that exist; `approval_policy.manage` joined in Phase 3
- * (wave 1); the policy-domain keys of later phases (`access_policy.manage`, `scan_policy.manage`, `data_policy.manage`) join the list
+ * (wave 1) and `access_policy.manage` in Phase 4 (Access policy); the policy-domain keys of later phases (`scan_policy.manage`, `data_policy.manage`) join the list
  * in the phase that adds them to the catalogue. `policy.manage` (workspace scope) is deliberately NOT privileged: it can only tighten.
  * @type {ReadonlyArray<string>}
  */
@@ -29,6 +29,7 @@ export const PRIVILEGED_PERMISSION_KEYS = Object.freeze([
   "group.manage",
   "admin_change.approve",
   "approval_policy.manage",
+  "access_policy.manage",
 ]);
 
 const PRIVILEGED = new Set(PRIVILEGED_PERMISSION_KEYS);
@@ -93,6 +94,8 @@ export const ADMIN_CHANGE_FAILURE_CODES = Object.freeze([
   "policy_version_changed",
   // Phase 3: the stored values or the floors no longer allow the proposed values
   "policy_invalid",
+  // Phase 4: an approved privileged grant whose expiry no longer satisfies the Access policy's privileged assignment limit
+  "policy_privileged_expiry",
 ]);
 
 /** Reasons carried in `details.reason` of refusals of this module. */

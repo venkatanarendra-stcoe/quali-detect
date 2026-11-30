@@ -61,8 +61,14 @@ export function createIdentityRepository({ db }) {
         where: { tenantId, userId, status: { in: ["pending", "used"] } },
         select: { emailNormalized: true },
       });
+      // when the pending invitation was made: the membership last write (its creation, or the latest re-invite)
+      const membership = await client.tenantMembership.findFirst({
+        where: { tenantId, userId },
+        select: { updatedAt: true },
+      });
       return {
         user,
+        invitedAt: membership?.updatedAt ?? null,
         credentialedTenantIds: credentialed.map((row) => row.tenantId),
         liveTokenEmails: live.map((row) => row.emailNormalized),
       };

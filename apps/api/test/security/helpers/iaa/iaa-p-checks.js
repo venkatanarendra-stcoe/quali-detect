@@ -141,12 +141,12 @@ const SQL_COLUMNS = Object.freeze({
 
 const IAAP_01 = {
   id: "IAAP-01",
-  name: "Keys and bundles (owner change of Phase 3 wave 1): the catalogue is 88 keys (19 tenant, 40 workspace, 29 platform) with the new tenant keys tenant_policy.view (Admin and Manager) and approval_policy.manage (Admin only, privileged); the workspace key policy.manage is held by Admin ONLY (removed from Manager); Manager keeps policy.view; bundle sizes are admin 57, manager 33, lead 25, security_analyst 14, dev_lead 21, developer 11, viewer 7; Admin is every key but the two approval decisions; no key is ungrouped in the role picker",
+  name: "Keys and bundles (owner change of Phase 3 wave 1): the catalogue is 89 keys (20 tenant, 40 workspace, 29 platform; access_policy.manage joined in Phase 4) with the new tenant keys tenant_policy.view (Admin and Manager) and approval_policy.manage (Admin only, privileged); the workspace key policy.manage is held by Admin ONLY (removed from Manager); Manager keeps policy.view; bundle sizes are admin 58, manager 33, lead 25, security_analyst 14, dev_lead 21, developer 11, viewer 7; Admin is every key but the two approval decisions; no key is ungrouped in the role picker",
   async run() {
     const p = [];
-    same(p, "catalogue size", PERMISSION_CATALOG.length, 88);
+    same(p, "catalogue size", PERMISSION_CATALOG.length, 89);
     const count = (scope) => PERMISSION_CATALOG.filter((k) => k.scope === scope).length;
-    same(p, "scopes", [count("tenant"), count("workspace"), count("platform")], [19, 40, 29]);
+    same(p, "scopes", [count("tenant"), count("workspace"), count("platform")], [20, 40, 29]);
     const scopeOf = (key) => PERMISSION_CATALOG.find((k) => k.key === key)?.scope;
     same(p, "tenant_policy.view scope", scopeOf("tenant_policy.view"), "tenant");
     same(p, "approval_policy.manage scope", scopeOf("approval_policy.manage"), "tenant");
@@ -156,7 +156,7 @@ const IAAP_01 = {
       "bundle sizes",
       Object.fromEntries(BUILT_IN_ROLES.map((r) => [r.key, r.permissions.length])),
       {
-        admin: 57,
+        admin: 58,
         manager: 33,
         lead: 25,
         security_analyst: 14,

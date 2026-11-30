@@ -1,6 +1,11 @@
 import { createHash, randomBytes } from "node:crypto";
 import { ERROR_CODES } from "@qmentisai/contracts";
-import { USABLE_TENANT_STATUSES } from "@qmentisai/shared";
+import {
+  FLOOR_ACCESS_LIMITS,
+  USABLE_TENANT_STATUSES,
+  invitationWindowElapsed,
+  isEmailDomainAllowed,
+} from "@qmentisai/shared";
 import { AUDIT_ACTIONS } from "../../../audit/actions.js";
 import { checkPasswordPolicy, hashPassword } from "../../../auth/password.js";
 import {
@@ -14,6 +19,7 @@ import {
   CREDENTIAL_TOKEN,
   INVITATION_INVALID_MESSAGE,
 } from "../constants/index.js";
+import { emailDomainNotAllowed } from "../../policies/lib/db-errors.js";
 import { CREDENTIAL_EVENT_TYPES, enqueueCredentialEvent } from "../events/index.js";
 
 const HOUR = 3_600_000;
@@ -72,7 +78,11 @@ export function createMembershipEndRevoker({ repository, outbox, clock = () => n
  *   repository: ReturnType<typeof import("../repositories/index.js").createIdentityAdminRepository>,
  *   audit: any, outbox: any, throttle: any, transport: import("../transports/index.js").InvitationTransport,
  *   config: { iaa: { setupLinkOrigin: string } }, log: any, clock?: () => Date,
+ *   accessLimits?: (input: { tenantId: string, client?: any }) => Promise<import("@qmentisai/shared").AccessLimits>,
  * }} deps
+ * `accessLimits` reads the EFFECTIVE Access policy (AS_BUILT_P4A.md): a new link lives `credentialLinkTtlHours` (default 72, the database CHECK keeps 7 days as the
+ * floor), the invitee's email domain must be on the allow list when the link is (re)sent and again when it is redeemed, and a pending invitation older than
+ * `invitationAcceptWithinDays` can no longer be redeemed (the generic failure, audited `user.invitation_accept_denied`). Absent: the floor (today's behaviour).
  */
 export function createCredentialSetupService({
   repository,
@@ -83,6 +93,7 @@ export function createCredentialSetupService({
   config,
   log,
   clock = () => new Date(),
+  accessLimits = async () => FLOOR_ACCESS_LIMITS,
 }) {
   const linkFor = (token) =>
     `${config.iaa.setupLinkOrigin}${CREDENTIAL_TOKEN.pagePath}#${CREDENTIAL_TOKEN.fragmentKey}=${token}`;
@@ -123,112 +134,23 @@ export function createCredentialSetupService({
   return Object.freeze({
     /**
      * Issues a NEW setup link for a member whose invitation is pending (the first link and every resend are the same operation: the
-     * previous pending link is revoked). Always answers the same shape (see the module comment).
+     * previous pending link is revoked). Always answers the same shape. THE Access policy applies (see `issueInner`): a refusal is audited
+     * `user.invite_refused` (reason `policy_email_domain`) after the rollback.
      * @param {{ tenantId: string, userId: string, requestId?: string, ip?: string }} actor
      * @param {string} targetUserId
      */
     async issue(actor, targetUserId) {
-      const at = clock();
-      const expiresAt = new Date(at.getTime() + CREDENTIAL_TOKEN.ttlHours * HOUR);
-      let token = null;
-      let email = null;
-      await repository.transaction(async (tx) => {
-        await repository.lockUser(targetUserId, tx);
-        const membership = await repository.findMembership(
-          { tenantId: actor.tenantId, userId: targetUserId },
-          tx,
-        );
-        if (!membership || membership.status === "removed") throw new NotFoundError();
-        if (membership.status !== "invited")
-          throw new ConflictError("Only a pending invitation can be sent a setup link.", {
-            details: { reason: "not_invited" },
-          });
-        await enforceReissueLimits(actor, targetUserId, at);
-        const user = await repository.findUser(targetUserId, tx);
-        const tenant = await repository.findTenant({ tenantId: actor.tenantId }, tx);
-        if (!user || !tenant || !USABLE_TENANT_STATUSES.includes(tenant.status))
-          throw new NotFoundError();
-        const revoked = await repository.revokePending(
-          { tenantId: actor.tenantId, userId: targetUserId, at },
-          tx,
-        );
-        // A working token exists ONLY for a fresh account: no credential, active, no footing in another tenant.
-        const eligible =
-          user.passwordHash === null &&
-          user.status === "active" &&
-          (await repository.countStandingElsewhere(
-            { userId: targetUserId, exceptTenantId: actor.tenantId },
-            tx,
-          )) === 0;
-        if (eligible) {
-          token = generateCredentialToken();
-          email = user.email.trim().toLowerCase();
-          await repository.createToken(
-            {
-              tenantId: actor.tenantId,
-              userId: targetUserId,
-              purpose: CREDENTIAL_PURPOSES.SET_PASSWORD,
-              emailNormalized: email,
-              tokenHash: hashCredentialToken(token),
-              createdByUserId: actor.userId,
-              createdAt: at,
-              expiresAt,
-            },
-            tx,
+      try {
+        return await issueInner(actor, targetUserId);
+      } catch (error) {
+        if (error instanceof AppError && error.code === ERROR_CODES.EMAIL_DOMAIN_NOT_ALLOWED)
+          await audit.tenant.recordSafe(
+            entry(actor, AUDIT_ACTIONS.USER_INVITE_REFUSED, targetUserId, {
+              metadata: { reason: "policy_email_domain", via: "resend" },
+            }),
           );
-        } else {
-          log.info(
-            { tenantId: actor.tenantId, reason: "no_setup_token_for_account" },
-            "credential setup: no token issued for an account that already has a credential or a footing elsewhere",
-          );
-        }
-        // The audit row is IDENTICAL in both cases (an administrator who can read the audit log learns nothing either).
-        await audit.tenant.record(
-          entry(actor, AUDIT_ACTIONS.USER_INVITATION_RESENT, targetUserId, {
-            metadata: { expiresAt: expiresAt.toISOString() },
-          }),
-          { tx },
-        );
-        if (revoked > 0)
-          await enqueueCredentialEvent({
-            outbox,
-            tx,
-            type: CREDENTIAL_EVENT_TYPES.REVOKED,
-            tenantId: actor.tenantId,
-            actorUserId: actor.userId,
-            userId: targetUserId,
-            correlationId: actor.requestId,
-            payload: { reason: "reissued" },
-          });
-        if (token)
-          await enqueueCredentialEvent({
-            outbox,
-            tx,
-            type: CREDENTIAL_EVENT_TYPES.ISSUED,
-            tenantId: actor.tenantId,
-            actorUserId: actor.userId,
-            userId: targetUserId,
-            correlationId: actor.requestId,
-            payload: {
-              purpose: CREDENTIAL_PURPOSES.SET_PASSWORD,
-              expiresAt: expiresAt.toISOString(),
-            },
-          });
-      });
-      const link = linkFor(token ?? generateCredentialToken());
-      if (token && email)
-        await transport
-          .send({ to: email, link, expiresAt, tenantId: actor.tenantId })
-          .catch((error) => log.error({ err: error }, "invitation transport failed"));
-      return {
-        userId: targetUserId,
-        invitation: {
-          // shown ONCE: the server keeps only the hash. A transport that delivers the link itself removes it from the response.
-          ...(transport.deliversLink ? {} : { setupLink: link }),
-          expiresAt: expiresAt.toISOString(),
-          kind: "invitation",
-        },
-      };
+        throw error;
+      }
     },
 
     /**
@@ -288,6 +210,10 @@ export function createCredentialSetupService({
       const tokenHash = hashCredentialToken(token);
       await throttle.check({ ip, identifier: tokenHash });
       const at = clock();
+      /** The Access policy refusal of a link that is otherwise valid (audited after the rollback; the caller sees the generic failure). */
+      let policyRefusal = null;
+      let refusedTenantId = null;
+      let refusedUserId = null;
       try {
         await repository.transaction(async (tx) => {
           if ((await repository.claimToken({ tokenHash, at }, tx)) !== 1) {
@@ -317,6 +243,26 @@ export function createCredentialSetupService({
             )) > 0
           )
             throw new InvalidLink();
+          // THE Access policy, re-checked at acceptance (an invitation sent before a tightening, or one that waited too long, is not accepted;
+          // an ACTIVE member is never touched here): the address must still be on an allowed domain and the invitation inside its window
+          const limits = await accessLimits({ tenantId: row.tenantId, client: tx });
+          if (
+            !isEmailDomainAllowed(user.email.trim().toLowerCase(), limits.inviteAllowedEmailDomains)
+          )
+            policyRefusal = "policy_email_domain";
+          else if (
+            invitationWindowElapsed({
+              invitedAt: membership.updatedAt,
+              now: at,
+              withinDays: limits.invitationAcceptWithinDays,
+            })
+          )
+            policyRefusal = "policy_accept_window";
+          if (policyRefusal) {
+            refusedTenantId = row.tenantId;
+            refusedUserId = row.userId;
+            throw new InvalidLink();
+          }
           const reason = checkPasswordPolicy({ password, email: user.email });
           if (reason)
             throw new ValidationError(
@@ -370,6 +316,17 @@ export function createCredentialSetupService({
       } catch (error) {
         if (error instanceof InvalidLink) {
           await throttle.recordFailure({ ip, identifier: tokenHash });
+          if (policyRefusal)
+            await audit.tenant.recordSafe({
+              tenantId: refusedTenantId,
+              actorUserId: refusedUserId,
+              action: AUDIT_ACTIONS.USER_INVITATION_ACCEPT_DENIED,
+              targetType: "user",
+              targetId: refusedUserId,
+              correlationId: requestId,
+              ipAddress: ip,
+              metadata: { reason: policyRefusal, via: "setup_link" },
+            });
           throw invalidLink();
         }
         throw error;
@@ -378,4 +335,114 @@ export function createCredentialSetupService({
       return { ok: true };
     },
   });
+
+  async function issueInner(actor, targetUserId) {
+    const at = clock();
+    let expiresAt = new Date(at.getTime() + CREDENTIAL_TOKEN.ttlHours * HOUR);
+    let token = null;
+    let email = null;
+    await repository.transaction(async (tx) => {
+      await repository.lockUser(targetUserId, tx);
+      const membership = await repository.findMembership(
+        { tenantId: actor.tenantId, userId: targetUserId },
+        tx,
+      );
+      if (!membership || membership.status === "removed") throw new NotFoundError();
+      if (membership.status !== "invited")
+        throw new ConflictError("Only a pending invitation can be sent a setup link.", {
+          details: { reason: "not_invited" },
+        });
+      await enforceReissueLimits(actor, targetUserId, at);
+      const user = await repository.findUser(targetUserId, tx);
+      const tenant = await repository.findTenant({ tenantId: actor.tenantId }, tx);
+      if (!user || !tenant || !USABLE_TENANT_STATUSES.includes(tenant.status))
+        throw new NotFoundError();
+      // THE Access policy: the address must be on an allowed domain (a link is never sent to a domain the organization no longer allows),
+      // and a new link lives the effective lifetime (default 72 hours; the database CHECK keeps 7 days as the floor)
+      const limits = await accessLimits({ tenantId: actor.tenantId, client: tx });
+      if (!isEmailDomainAllowed(user.email.trim().toLowerCase(), limits.inviteAllowedEmailDomains))
+        throw emailDomainNotAllowed();
+      expiresAt = new Date(at.getTime() + limits.credentialLinkTtlHours * HOUR);
+      const revoked = await repository.revokePending(
+        { tenantId: actor.tenantId, userId: targetUserId, at },
+        tx,
+      );
+      // A working token exists ONLY for a fresh account: no credential, active, no footing in another tenant.
+      const eligible =
+        user.passwordHash === null &&
+        user.status === "active" &&
+        (await repository.countStandingElsewhere(
+          { userId: targetUserId, exceptTenantId: actor.tenantId },
+          tx,
+        )) === 0;
+      if (eligible) {
+        token = generateCredentialToken();
+        email = user.email.trim().toLowerCase();
+        await repository.createToken(
+          {
+            tenantId: actor.tenantId,
+            userId: targetUserId,
+            purpose: CREDENTIAL_PURPOSES.SET_PASSWORD,
+            emailNormalized: email,
+            tokenHash: hashCredentialToken(token),
+            createdByUserId: actor.userId,
+            createdAt: at,
+            expiresAt,
+          },
+          tx,
+        );
+      } else {
+        log.info(
+          { tenantId: actor.tenantId, reason: "no_setup_token_for_account" },
+          "credential setup: no token issued for an account that already has a credential or a footing elsewhere",
+        );
+      }
+      // The audit row is IDENTICAL in both cases (an administrator who can read the audit log learns nothing either).
+      await audit.tenant.record(
+        entry(actor, AUDIT_ACTIONS.USER_INVITATION_RESENT, targetUserId, {
+          metadata: { expiresAt: expiresAt.toISOString() },
+        }),
+        { tx },
+      );
+      if (revoked > 0)
+        await enqueueCredentialEvent({
+          outbox,
+          tx,
+          type: CREDENTIAL_EVENT_TYPES.REVOKED,
+          tenantId: actor.tenantId,
+          actorUserId: actor.userId,
+          userId: targetUserId,
+          correlationId: actor.requestId,
+          payload: { reason: "reissued" },
+        });
+      if (token)
+        await enqueueCredentialEvent({
+          outbox,
+          tx,
+          type: CREDENTIAL_EVENT_TYPES.ISSUED,
+          tenantId: actor.tenantId,
+          actorUserId: actor.userId,
+          userId: targetUserId,
+          correlationId: actor.requestId,
+          payload: {
+            purpose: CREDENTIAL_PURPOSES.SET_PASSWORD,
+            expiresAt: expiresAt.toISOString(),
+          },
+        });
+    });
+    const link = linkFor(token ?? generateCredentialToken());
+    if (token && email)
+      await transport
+        .send({ to: email, link, expiresAt, tenantId: actor.tenantId })
+        .catch((error) => log.error({ err: error }, "invitation transport failed"));
+    return {
+      userId: targetUserId,
+      invitation: {
+        // shown ONCE: the server keeps only the hash. A transport that delivers the link itself removes it from the response.
+        ...(transport.deliversLink ? {} : { setupLink: link }),
+        expiresAt: expiresAt.toISOString(),
+        kind: "invitation",
+      },
+    };
+  }
 }

@@ -1,4 +1,9 @@
 import { ERROR_CODES } from "@qmentisai/contracts";
+import {
+  FLOOR_ACCESS_LIMITS,
+  invitationWindowElapsed,
+  isEmailDomainAllowed,
+} from "@qmentisai/shared";
 import { USABLE_TENANT_STATUSES } from "../../../auth/context.js";
 import { AppError, NotFoundError } from "../../../errors/app-error.js";
 import { LOGIN_PROVIDER_IDS } from "../constants/index.js";
@@ -16,7 +21,10 @@ const INVALID_CREDENTIALS = "The email or password is incorrect.";
  *   audit: ReturnType<typeof import("../../../audit/audit-service.js").createAuditService>,
  *   config?: { iaa?: { requireVerifiedEmail?: boolean } },
  *   clock?: () => Date,
+ *   accessLimits?: (input: { tenantId: string, client?: any }) => Promise<import("@qmentisai/shared").AccessLimits>,
  * }} deps
+ * `accessLimits` reads the EFFECTIVE Access policy: accepting an invitation re-checks the allowed email domains and the accept window (a refusal is
+ * the same 404 as any invalid invitation, audited `user.invitation_accept_denied`); absent: the floor (today's behaviour).
  */
 export function createIdentityService({
   repository,
@@ -25,6 +33,7 @@ export function createIdentityService({
   audit,
   config,
   clock = () => new Date(),
+  accessLimits = async () => FLOOR_ACCESS_LIMITS,
 }) {
   const usable = (tenant) => USABLE_TENANT_STATUSES.includes(tenant.status);
   return Object.freeze({
@@ -166,6 +175,26 @@ export function createIdentityService({
           // email is not verified accepts no invitation except of the tenant whose setup link credentialed it.
           else if (config?.iaa?.requireVerifiedEmail === true && !verified && !own)
             refusal = { reason: "email_not_verified" };
+          // THE Access policy, re-checked at acceptance (an invitation sent before a tightening, or one that waited too long, is not accepted;
+          // an ACTIVE member is never touched here, and the failure is the same 404 as any invalid invitation)
+          if (!refusal) {
+            const limits = await accessLimits({ tenantId, client: tx });
+            if (
+              !isEmailDomainAllowed(
+                binding.user?.email?.trim().toLowerCase() ?? "",
+                limits.inviteAllowedEmailDomains,
+              )
+            )
+              refusal = { reason: "policy_email_domain" };
+            else if (
+              invitationWindowElapsed({
+                invitedAt: binding.invitedAt ?? clock(),
+                now: clock(),
+                withinDays: limits.invitationAcceptWithinDays,
+              })
+            )
+              refusal = { reason: "policy_accept_window" };
+          }
           if (refusal) throw new NotFoundError();
           if ((await repository.acceptInvitation({ userId, tenantId, at: clock() }, tx)) === 0)
             throw new NotFoundError();

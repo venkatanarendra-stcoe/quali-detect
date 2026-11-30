@@ -1,6 +1,6 @@
 import { clampedFieldsOfLayer, computeEffectivePolicy } from "@qmentisai/shared";
 import { AUDIT_ACTIONS } from "../../../audit/actions.js";
-import { APPROVAL_DOMAIN, TENANT_SCOPE_KEY } from "../constants/index.js";
+import { ACCESS_DOMAIN, APPROVAL_DOMAIN, TENANT_SCOPE_KEY } from "../constants/index.js";
 
 /** Largest number of `(tenant, scope, domain, version)` keys remembered as "clamp already audited" (a memory guard, not a correctness one). */
 const SEEN_LIMIT = 5000;
@@ -22,6 +22,7 @@ export function createPolicyReader({ repository, audit, config, logger }) {
   const seen = new Set();
   const enabled = () => config?.iaa?.policyApprovalEnabled === true;
   const overridesEnabled = () => config?.iaa?.workspaceOverridesEnabled === true;
+  const accessEnabled = () => config?.iaa?.policyAccessEnabled === true;
 
   /** Audits `policy.clamped` once per version for one stored row. */
   async function auditClampOnce({ tenantId, row, scopeType, workspaceId, fields }) {
@@ -102,5 +103,35 @@ export function createPolicyReader({ repository, audit, config, logger }) {
     };
   }
 
-  return Object.freeze({ enabled, overridesEnabled, getEffectiveApprovalPolicy, reportClamped });
+  /**
+   * The effective ACCESS policy of a tenant (tenant scope only: the domain has no workspace override). Same release-gate semantics as the
+   * Approval reader: it reads the stored row whether `IAA_POLICY_ACCESS_ENABLED` is on or off (a tenant with no row gets the floor defaults),
+   * and audits `policy.clamped` once per version when the stored row is weaker than the floor or malformed.
+   * @param {{ tenantId: string, client?: any }} input
+   * @returns {Promise<import("@qmentisai/shared").EffectivePolicy & { enabled: boolean, versions: { tenant: number | null, workspace: null }, rows: { tenant: any, workspace: null } }>}
+   */
+  async function getEffectiveAccessPolicy({ tenantId, client }) {
+    const tenantRow = await repository.findTenantRow({ tenantId, domain: ACCESS_DOMAIN }, client);
+    const policy = computeEffectivePolicy({
+      domain: ACCESS_DOMAIN,
+      tenantValues: tenantRow?.values,
+    });
+    if (policy.clamped.length > 0)
+      await reportClamped({ tenantId, workspaceId: null, tenantRow, workspaceRow: null });
+    return {
+      ...policy,
+      enabled: accessEnabled(),
+      versions: { tenant: tenantRow?.version ?? null, workspace: null },
+      rows: { tenant: tenantRow, workspace: null },
+    };
+  }
+
+  return Object.freeze({
+    enabled,
+    accessEnabled,
+    overridesEnabled,
+    getEffectiveApprovalPolicy,
+    getEffectiveAccessPolicy,
+    reportClamped,
+  });
 }

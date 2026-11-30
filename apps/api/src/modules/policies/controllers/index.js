@@ -2,10 +2,10 @@ import { actorFrom } from "../../../lib/http.js";
 import { NotFoundError } from "../../../errors/app-error.js";
 import { PENDING_APPROVAL } from "../../admin-changes/services/gate.js";
 import { toPendingApprovalDto } from "../../admin-changes/mappers/index.js";
-import { APPROVAL_DOMAIN } from "../constants/index.js";
+import { ACCESS_DOMAIN, APPROVAL_DOMAIN } from "../constants/index.js";
 
 /** @param {{ service: ReturnType<typeof import("../services/index.js").createPolicyService> }} deps */
-export function createPolicyController({ service }) {
+export function createPolicyController({ service, accessService }) {
   /** `200` with the result, or `202` with the request summary when a second administrator must approve (nothing changed). */
   const answer = (reply, result) =>
     result[PENDING_APPROVAL]
@@ -38,10 +38,30 @@ export function createPolicyController({ service }) {
       return reply.paginated(items, pagination);
     },
     effective: async (request, reply) => {
+      if (request.query.domain === ACCESS_DOMAIN) {
+        // the Access domain has no workspace override: a workspace in the query is the identical 404
+        if (request.query.workspaceId) throw new NotFoundError();
+        return reply.success(await accessService.explain(actorFrom(request)));
+      }
       if (request.query.domain !== APPROVAL_DOMAIN) throw new NotFoundError();
       return reply.success(
         await service.explain(actorFrom(request), request.query.workspaceId ?? null),
       );
+    },
+    // ---- the Access policy (tenant scope only) ----
+    getAccess: async (request, reply) => reply.success(await accessService.get(actorFrom(request))),
+    putAccess: async (request, reply) =>
+      answer(reply, await accessService.write(actorFrom(request), { body: request.body })),
+    resetAccess: async (request, reply) =>
+      answer(reply, await accessService.reset(actorFrom(request), { body: request.body })),
+    validateAccess: async (request, reply) =>
+      reply.success(await accessService.validate(actorFrom(request), request.body)),
+    accessVersions: async (request, reply) => {
+      const { items, pagination } = await accessService.listVersions(
+        actorFrom(request),
+        request.query,
+      );
+      return reply.paginated(items, pagination);
     },
     getWorkspace: async (request, reply) =>
       reply.success(await service.getWorkspace(actorFrom(request), request.params.workspaceId)),

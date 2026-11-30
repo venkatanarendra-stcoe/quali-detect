@@ -40,6 +40,7 @@ export const EXPECTED_IAA_CHECKS = Object.freeze({
   IAAP: 22,
   IAAF: 16,
   IAAQ: 15,
+  IAAA: 3,
 });
 
 /** The part names in registration order. */
@@ -53,6 +54,7 @@ export const IAA_PARTS = Object.freeze([
   "IAAP",
   "IAAF",
   "IAAQ",
+  "IAAA",
 ]);
 
 /** Sum of the expected counts, added to the base count of the suite. */

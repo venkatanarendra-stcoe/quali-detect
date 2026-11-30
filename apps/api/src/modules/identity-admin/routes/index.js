@@ -26,6 +26,7 @@ import { createIdentityProvidersService } from "../services/identity-providers.j
  * @property {import("../transports/index.js").InvitationTransport} transport
  * @property {ReturnType<typeof import("../../../auth/providers/registry.js").createIdentityProviderRegistry>} registry
  * @property {() => Date} [clock]
+ * @property {(input: { tenantId: string, client?: any }) => Promise<import("@qmentisai/shared").AccessLimits>} [accessLimits] the reader of the effective Access limits (absent: the floor)
  */
 
 /**
@@ -56,6 +57,7 @@ export const identityAdminRoutes = (deps) =>
       config: deps.config,
       log: deps.log,
       clock: deps.clock,
+      ...(deps.accessLimits ? { accessLimits: deps.accessLimits } : {}),
     });
     const controller = createIdentityAdminController({
       credentials,

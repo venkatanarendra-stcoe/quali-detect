@@ -1,5 +1,6 @@
 import { buildFindingsWorld } from "../findings/findings-world.js";
 import { EXPECTED_IAA_CHECKS, IAA_PARTS } from "./expected.js";
+import { IAAA_CHECKS } from "./iaa-a-policy-checks.js";
 import { IAA1_CHECKS } from "./iaa-a1-checks.js";
 import { IAA2_CHECKS } from "./iaa-a2-checks.js";
 import { IAA3_CHECKS } from "./iaa-a3-checks.js";
@@ -30,6 +31,7 @@ const BY_PART = Object.freeze({
   IAAP: IAAP_CHECKS,
   IAAF: IAAF_CHECKS,
   IAAQ: IAAQ_CHECKS,
+  IAAA: IAAA_CHECKS,
 });
 
 /**

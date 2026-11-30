@@ -41,3 +41,12 @@ export const resetPolicyBodySchema = z
     changeNote: policyChangeNoteSchema,
   })
   .strict();
+
+/** Body of `POST /policies/access/validate` (dry run): the same as a write, the note and the version are optional; no workspace (the domain has no override). */
+export const validateAccessPolicyBodySchema = z
+  .object({
+    values: z.record(z.string(), z.unknown()),
+    expectedVersion: z.number().int().min(0).optional(),
+    changeNote: policyChangeNoteSchema.optional(),
+  })
+  .strict();

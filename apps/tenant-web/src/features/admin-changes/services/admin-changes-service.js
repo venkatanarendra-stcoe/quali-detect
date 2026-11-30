@@ -19,7 +19,11 @@ export function describeOperation(op) {
     case "role_reassign_delete":
       return `Move every assignment of the role ${n(op.roleName, "(unknown role)")} to ${n(op.replacementRoleName, "(unknown role)")} and delete it`;
     case "policy_relaxation":
-      return `Loosen the Approval policy of ${op.scopeType === "workspace" ? n(op.workspaceName, "a workspace") : "the organization"}`;
+      return op.domain === "access"
+        ? op.reset === true
+          ? "Reset the Access policy of the organization to the platform defaults"
+          : "Loosen the Access policy of the organization"
+        : `Loosen the Approval policy of ${op.scopeType === "workspace" ? n(op.workspaceName, "a workspace") : "the organization"}`;
     default:
       return "A change that needs a second administrator";
   }

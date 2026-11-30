@@ -1,5 +1,5 @@
 import { CircleCheck, CircleX, Loader2 } from "lucide-react";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useId, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button.jsx";
 import { Input } from "@/components/ui/input.jsx";
@@ -7,16 +7,46 @@ import { Label } from "@/components/ui/label.jsx";
 import { Switch } from "@/components/ui/switch.jsx";
 import { Textarea } from "@/components/ui/textarea.jsx";
 import { useNotifyPendingApproval } from "@/features/admin-changes/hooks/use-pending-approval.js";
-import { FIELD_META, POLICY_MESSAGES } from "../constants/index.js";
+import { FIELD_META, POLICY_MESSAGES, notEnforcedChangedText } from "../constants/index.js";
 import { useSavePolicy, useValidatePolicy } from "../hooks/use-policies.js";
 import { CHANGE_NOTE_MAX, changeNoteProblem } from "../schemas/change-note.js";
 import { describePolicyError } from "../schemas/errors.js";
-import { directionOf, limitsOf, toPutValues, unitFor } from "../services/policy-mapper.js";
-import { Banner, InfoNote, NotAvailableYet, RequestCreated } from "./policy-bits.jsx";
+import {
+  directionOf,
+  limitsOf,
+  sameValue,
+  toPutValues,
+  unitFor,
+} from "../services/policy-mapper.js";
+import { DomainChipEditor, NullableCeilingControl } from "./policy-field-controls.jsx";
+import {
+  Banner,
+  InfoNote,
+  NotAvailableYet,
+  NotEnforcedBadge,
+  NotEnforcedLine,
+  RequestCreated,
+} from "./policy-bits.jsx";
 import { ResetPolicyControl } from "./reset-policy-dialog.jsx";
 
 /** The text under a control: what is allowed in the direction the person may go without a second administrator. */
 function directionHint(def, allowLoosen) {
+  if (def.isList) {
+    if (def.baseline.length === 0)
+      return "Empty means any domain. Adding a domain limits invitations to those domains.";
+    return allowLoosen
+      ? "Adding a domain or clearing the list loosens the policy and needs a second administrator."
+      : `You can remove domains. ${POLICY_MESSAGES.loosenLocked}: adding a domain or clearing the list.`;
+  }
+  if (def.isNullable) {
+    const { min, max } = limitsOf(def, allowLoosen);
+    const unit = (n) => unitFor(def.unit, n);
+    if (def.baseline === null)
+      return `No limit today. Set a number between ${min} and ${max} ${unit(max)} to limit it. Going back to no limit later needs a second administrator.`;
+    return allowLoosen
+      ? `Between ${min} and ${max} ${unit(max)}, or no limit. Going the weaker way needs a second administrator.`
+      : `Can only be lowered, to at least ${min} ${unit(min)}. Switching to no limit loosens the policy and needs a second administrator.`;
+  }
   if (def.isBoolean) {
     if (def.baseline === true)
       return allowLoosen ? "Turning this off loosens the policy." : POLICY_MESSAGES.loosenLocked;
@@ -32,6 +62,14 @@ function directionHint(def, allowLoosen) {
   return `${def.kind === "ceiling" ? "Can only be lowered, to at least" : "Can only be raised, to at most"} ${bound} ${unit(bound)}. ${POLICY_MESSAGES.loosenLocked}`;
 }
 
+function GroupHeading({ children }) {
+  return (
+    <h3 className="pt-3 pb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+      {children}
+    </h3>
+  );
+}
+
 function FieldRow({ def, value, onChange, allowLoosen, problem }) {
   const id = useId();
   const hintId = `${id}-hint`;
@@ -41,13 +79,18 @@ function FieldRow({ def, value, onChange, allowLoosen, problem }) {
   const locked = !def.editable;
   return (
     <div
-      className="grid gap-2 py-3 sm:grid-cols-[minmax(0,1fr)_14rem] sm:gap-4"
+      className={`grid gap-2 py-3 sm:gap-4 ${def.isList ? "sm:grid-cols-[minmax(0,1fr)_20rem]" : "sm:grid-cols-[minmax(0,1fr)_14rem]"}`}
       data-field={def.field}
+      data-not-enforced={def.notEnforced ? "true" : undefined}
     >
       <div className="min-w-0 space-y-0.5">
-        <Label htmlFor={id}>{def.label}</Label>
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <Label htmlFor={id}>{def.label}</Label>
+          {def.notEnforced ? <NotEnforcedBadge /> : null}
+        </div>
         <p className="text-xs text-muted-foreground">{def.help}</p>
-        {def.enforced === false && def.supported && def.note ? (
+        {def.notEnforced ? <NotEnforcedLine copy={def.notEnforcedCopy} /> : null}
+        {def.notEnforced && def.note && def.note !== def.notEnforcedCopy ? (
           <p className="text-xs text-muted-foreground">{def.note}</p>
         ) : null}
         {hint ? (
@@ -61,8 +104,30 @@ function FieldRow({ def, value, onChange, allowLoosen, problem }) {
           </p>
         ) : null}
       </div>
-      <div className="space-y-1 sm:justify-self-end sm:text-right">
-        {def.isBoolean ? (
+      <div
+        className={`space-y-1 sm:justify-self-end sm:text-right ${def.isList ? "sm:w-full sm:text-left" : ""}`}
+      >
+        {def.isList ? (
+          <DomainChipEditor
+            id={id}
+            value={value}
+            baseline={def.baseline}
+            allowLoosen={allowLoosen}
+            onChange={onChange}
+            hintId={hintId}
+            disabled={locked}
+          />
+        ) : def.isNullable ? (
+          <NullableCeilingControl
+            id={id}
+            def={def}
+            value={value}
+            allowLoosen={allowLoosen}
+            onChange={onChange}
+            hintId={hintId}
+            problem={problem}
+          />
+        ) : def.isBoolean ? (
           <div className="flex items-center gap-2 sm:justify-end">
             <Switch
               id={id}
@@ -110,9 +175,9 @@ function FieldRow({ def, value, onChange, allowLoosen, problem }) {
 }
 
 /** The dry-run answer in words (`POST /policies/approval/validate`). */
-function ValidationResult({ result, error }) {
+function ValidationResult({ result, error, domain, notEnforcedCount = 0 }) {
   if (error) {
-    const { text } = describePolicyError(error);
+    const { text } = describePolicyError(error, domain);
     return (
       <p role="alert" className="flex items-start gap-1.5 text-sm text-status-danger">
         <CircleX aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
@@ -128,8 +193,10 @@ function ValidationResult({ result, error }) {
           <li key={e.code} className="flex items-start gap-1.5 text-status-danger">
             <CircleX aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
             {
-              describePolicyError({ ...e, name: "ApiError", status: 422, details: e.details ?? {} })
-                .text
+              describePolicyError(
+                { ...e, name: "ApiError", status: 422, details: e.details ?? {} },
+                domain,
+              ).text
             }
           </li>
         ))}
@@ -152,6 +219,11 @@ function ValidationResult({ result, error }) {
       </p>
       {result.versionMatches === false ? (
         <p className="text-status-warning">{POLICY_MESSAGES.stale}</p>
+      ) : null}
+      {notEnforcedCount > 0 ? (
+        <p className="text-status-warning" data-testid="not-enforced-changed">
+          {notEnforcedChangedText(notEnforcedCount)}
+        </p>
       ) : null}
       {result.tightened?.length > 0 ? (
         <p className="text-muted-foreground">Tighter: {names(result.tightened)}.</p>
@@ -189,8 +261,9 @@ export function PolicyEditor({ view, workspaceId = null, onReload, onWarnings })
   const [noteTouched, setNoteTouched] = useState(false);
   const [request, setRequest] = useState(null);
   const [saveError, setSaveError] = useState(null);
-  const validate = useValidatePolicy(workspaceId);
-  const save = useSavePolicy(workspaceId);
+  const domain = view.domain ?? "approval";
+  const validate = useValidatePolicy(workspaceId, domain);
+  const save = useSavePolicy(workspaceId, domain);
   const notifyPending = useNotifyPendingApproval();
   const requestRef = useRef(null);
   // the state of a created request is at the top of a long form: bring it into view
@@ -204,7 +277,8 @@ export function PolicyEditor({ view, workspaceId = null, onReload, onWarnings })
   const problems = Object.fromEntries(
     editable.map((def) => {
       const value = edited[def.field];
-      if (def.isBoolean) return [def.field, null];
+      if (def.isBoolean || def.isList) return [def.field, null];
+      if (def.isNullable && value === null) return [def.field, null];
       const { min, max } = limitsOf(def, allowLoosen);
       if (!Number.isInteger(value)) return [def.field, "Enter a whole number."];
       if (value < min || value > max)
@@ -213,7 +287,10 @@ export function PolicyEditor({ view, workspaceId = null, onReload, onWarnings })
     }),
   );
   const hasProblem = Object.values(problems).some(Boolean);
-  const dirty = editable.some((def) => edited[def.field] !== def.baseline);
+  const dirty = editable.some((def) => !sameValue(edited[def.field], def.baseline));
+  const notEnforcedCount = editable.filter(
+    (def) => def.notEnforced && !sameValue(edited[def.field], def.baseline),
+  ).length;
   const loosens = editable.some((def) => directionOf(def, edited[def.field]) === "looser");
   const noteProblem = changeNoteProblem(note);
   const body = () => ({ values: toPutValues(view, edited), expectedVersion: view.version });
@@ -268,16 +345,23 @@ export function PolicyEditor({ view, workspaceId = null, onReload, onWarnings })
         description:
           result?.changed === false
             ? "The policy already had these values."
-            : "The new policy applies to every new request and decision.",
+            : `${
+                domain === "access"
+                  ? "The enforced settings apply to new invitations and assignments."
+                  : "The new policy applies to every new request and decision."
+              }${notEnforcedCount > 0 ? ` ${notEnforcedChangedText(notEnforcedCount)}` : ""}`,
       });
       reset();
     } catch (error) {
-      setSaveError(describePolicyError(error));
+      setSaveError(describePolicyError(error, domain));
     }
   };
 
   const stale = saveError?.kind === "stale";
   const unavailable = view.fields.filter((def) => !def.editable);
+  // the Access screens list every setting under its heading, in screen order; Approval lists the editable ones first
+  const headed = domain === "access";
+  const ordered = headed ? view.fields : [...editable, ...unavailable];
   return (
     <form onSubmit={submit} noValidate className="space-y-4" aria-label="Edit the policy">
       {request ? (
@@ -303,42 +387,39 @@ export function PolicyEditor({ view, workspaceId = null, onReload, onWarnings })
       </InfoNote>
 
       <div className="divide-y divide-border rounded-md border border-border bg-card px-3">
-        {editable.map((def) => (
-          <FieldRow
-            key={def.field}
-            def={def}
-            value={edited[def.field]}
-            allowLoosen={allowLoosen}
-            problem={problems[def.field]}
-            onChange={(value) => change(def.field, value)}
-          />
-        ))}
-        {unavailable.map((def) => (
-          <FieldRow
-            key={def.field}
-            def={def}
-            value={def.baseline}
-            allowLoosen={false}
-            onChange={() => {}}
-          />
+        {ordered.map((def, index) => (
+          <Fragment key={def.field}>
+            {headed && def.group !== ordered[index - 1]?.group ? (
+              <GroupHeading>{def.group}</GroupHeading>
+            ) : null}
+            <FieldRow
+              def={def}
+              value={def.editable ? edited[def.field] : def.baseline}
+              allowLoosen={def.editable ? allowLoosen : false}
+              problem={def.editable ? problems[def.field] : null}
+              onChange={def.editable ? (value) => change(def.field, value) : () => {}}
+            />
+          </Fragment>
         ))}
         {view.reserved.map((r) => (
-          <div
-            key={r.field}
-            className="grid gap-2 py-3 sm:grid-cols-[minmax(0,1fr)_14rem] sm:gap-4"
-          >
-            <div className="min-w-0 space-y-0.5">
-              <Label htmlFor={`reserved-${r.field}`}>{r.label}</Label>
-              <p className="text-xs text-muted-foreground">{r.help}</p>
-            </div>
-            <div className="space-y-1 sm:justify-self-end sm:text-right">
-              <div className="flex items-center gap-2 sm:justify-end">
-                <Switch id={`reserved-${r.field}`} checked={false} disabled />
-                <span className="text-sm">Not required</span>
+          <Fragment key={r.field}>
+            {headed && r.group !== ordered.at(-1)?.group ? (
+              <GroupHeading>{r.group}</GroupHeading>
+            ) : null}
+            <div className="grid gap-2 py-3 sm:grid-cols-[minmax(0,1fr)_14rem] sm:gap-4">
+              <div className="min-w-0 space-y-0.5">
+                <Label htmlFor={`reserved-${r.field}`}>{r.label}</Label>
+                <p className="text-xs text-muted-foreground">{r.help}</p>
               </div>
-              <NotAvailableYet reason={r.reason} />
+              <div className="space-y-1 sm:justify-self-end sm:text-right">
+                <div className="flex items-center gap-2 sm:justify-end">
+                  <Switch id={`reserved-${r.field}`} checked={false} disabled />
+                  <span className="text-sm">Not required</span>
+                </div>
+                <NotAvailableYet reason={r.reason} />
+              </div>
             </div>
-          </div>
+          </Fragment>
         ))}
       </div>
 
@@ -361,6 +442,11 @@ export function PolicyEditor({ view, workspaceId = null, onReload, onWarnings })
         </div>
       </div>
       {loosens ? <Banner role="status">{POLICY_MESSAGES.loosenNotice}</Banner> : null}
+      {notEnforcedCount > 0 ? (
+        <Banner role="status">
+          <span data-testid="not-enforced-live">{notEnforcedChangedText(notEnforcedCount)}</span>
+        </Banner>
+      ) : null}
 
       <div className="space-y-1.5">
         <Label htmlFor={noteId}>
@@ -393,7 +479,12 @@ export function PolicyEditor({ view, workspaceId = null, onReload, onWarnings })
         </div>
       </div>
 
-      <ValidationResult result={validate.data} error={validate.error} />
+      <ValidationResult
+        result={validate.data}
+        error={validate.error}
+        domain={domain}
+        notEnforcedCount={notEnforcedCount}
+      />
       {saveError && !stale ? (
         <p role="alert" className="text-sm text-status-danger">
           {saveError.text}

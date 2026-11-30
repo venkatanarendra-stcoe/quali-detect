@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTenantId } from "@/features/auth/hooks/use-session.js";
-import { usersService } from "../services/users-service.js";
+import { toAccessPolicyLimits, usersService } from "../services/users-service.js";
 
 /** Every key starts with the tenant, then `iaa`: nothing crosses tenants and one invalidation covers the module. */
 export const iaaKeys = {
@@ -135,4 +135,10 @@ export function useRedeemInvitation() {
     gcTime: 0,
     retry: false,
   });
+}
+
+/** The effective Access policy limits for the invite dialog and the assign-role sheets (no limits while the summary is unavailable). */
+export function useAccessPolicyLimits({ enabled = true } = {}) {
+  const query = useAccessSummary({ enabled });
+  return toAccessPolicyLimits(query.data?.accessPolicy);
 }

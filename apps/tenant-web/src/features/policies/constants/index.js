@@ -20,8 +20,9 @@ export const POLICY_DOMAIN_CARDS = Object.freeze([
   {
     id: "access",
     title: "Access",
-    description: "Sign-in rules such as required multi-factor authentication.",
-    built: false,
+    description:
+      "Who can be invited, how long invitations and links last and how long privileged access may last. Some settings are saved but not enforced yet.",
+    built: true,
   },
   {
     id: "scan",
@@ -41,7 +42,7 @@ export const POLICY_DOMAIN_CARDS = Object.freeze([
  * Presentation of each Approval field, keyed by the field name of the API (`exceptionMaxDays.acceptRisk`). `unit` is the word after a
  * number. The order is the order of the screens.
  */
-export const FIELD_META = Object.freeze({
+const APPROVAL_FIELD_META = Object.freeze({
   "exceptionMaxDays.acceptRisk": {
     label: "Accepted risk: longest expiry",
     help: "The furthest ahead an accepted risk may be set to expire.",
@@ -110,18 +111,120 @@ export const FIELD_META = Object.freeze({
   },
 });
 
-/** The Access-domain field the API refuses on purpose (`mfaRequired`): shown disabled, never hidden. Not part of any DTO. */
-export const RESERVED_FIELDS = Object.freeze([
-  {
-    field: "mfaRequired",
+/**
+ * Presentation of each ACCESS field (AS_BUILT_P4B.md). `nullLabel` says what `null` means (the weakest value), `emptyLabel` what an
+ * empty list means. `min`/`max` are fallbacks for when the API does not declare a range.
+ */
+export const ACCESS_FIELD_META = Object.freeze({
+  inviteAllowedEmailDomains: {
+    label: "Allowed email domains for invitations",
+    help: "People can only be invited with an email address at one of these domains.",
+    unit: null,
+    group: "Invitations",
+    emptyLabel: "Any domain",
+  },
+  credentialLinkTtlHours: {
+    label: "One-time link lifetime",
+    help: "How long an invitation or password-setup link stays valid. Applies to links created after the change.",
+    unit: "hours",
+    group: "Invitations",
+    min: 1,
+    max: 168,
+  },
+  invitationAcceptWithinDays: {
+    label: "Invitation window",
+    help: "How many days a person has to accept an invitation before it lapses.",
+    unit: "days",
+    group: "Invitations",
+    nullLabel: "No limit",
+    min: 1,
+    max: 90,
+  },
+  privilegedAssignmentMaxDays: {
+    label: "Privileged access: longest duration",
+    help: "A role that carries privileged access must expire within this many days. Roles already assigned are not touched.",
+    unit: "days",
+    group: "Privileged access",
+    nullLabel: "No limit",
+    min: 1,
+    max: 365,
+  },
+  sessionMaxHours: {
+    label: "Session: longest length",
+    help: "How long a sign-in may last before the person must sign in again.",
+    unit: "hours",
+    group: "Sessions",
+    min: 1,
+    max: 8,
+    notEnforcedCopy:
+      "Saved, but nothing applies it yet: sessions still follow the platform limits.",
+    // only where there is no explainer to ask (the admin-change sheet); elsewhere the API decides with enforced
+    notEnforcedFallback: true,
+  },
+  sessionIdleMinutes: {
+    label: "Session: idle timeout",
+    help: "How long a session may sit unused before it ends.",
+    unit: "minutes",
+    group: "Sessions",
+    min: 5,
+    max: 60,
+    notEnforcedCopy:
+      "Saved, but nothing applies it yet: sessions still follow the platform limits.",
+    // only where there is no explainer to ask (the admin-change sheet); elsewhere the API decides with enforced
+    notEnforcedFallback: true,
+  },
+  mfaRequired: {
     label: "Require multi-factor sign-in",
     help: "Everyone must use a second factor to sign in.",
-    group: "Sign-in (Access policy)",
+    unit: null,
+    group: "Sign-in",
+  },
+});
+/** Every field the screens know, both domains (the API decides which one a domain has). */
+export const FIELD_META = Object.freeze({ ...APPROVAL_FIELD_META, ...ACCESS_FIELD_META });
+
+/** `mfaRequired` is shown disabled even when an explainer does not list it (the API refuses it on purpose). */
+export const ACCESS_RESERVED_FIELDS = Object.freeze([
+  {
+    field: "mfaRequired",
+    label: ACCESS_FIELD_META.mfaRequired.label,
+    help: ACCESS_FIELD_META.mfaRequired.help,
+    group: "Sign-in",
     reason: "Not available yet: sign-in with a second factor does not exist yet.",
   },
 ]);
 
+/** The screens' domain differences. `groups` is the order of the headings of the Access screens. */
+export const POLICY_DOMAINS = Object.freeze({
+  approval: {
+    id: "approval",
+    title: "Approval and segregation of duties",
+    manageKey: "approval_policy.manage",
+    moduleOffTitle: "Approval policy is not turned on",
+    resetEffect:
+      "Pending exceptions are not touched; approved ones keep the expiry they were approved with.",
+  },
+  access: {
+    id: "access",
+    title: "Access policy",
+    manageKey: "access_policy.manage",
+    moduleOffTitle: "Access policy is not turned on",
+    resetEffect:
+      "Invitations and links already issued keep the terms they were issued with; roles already assigned keep their expiry.",
+  },
+});
+
 export const FIELD_ORDER = Object.freeze(Object.keys(FIELD_META));
+
+/** The honesty rule of the Access policy: a setting that is stored but that nothing applies. */
+export const NOT_ENFORCED_YET = "Not enforced yet";
+export const NOT_ENFORCED_COPY = "Saved, but nothing applies it yet.";
+/** @param {number} count */
+export const notEnforcedChangedText = (count) =>
+  `${count} ${count === 1 ? "setting you changed is" : "settings you changed are"} saved but not enforced yet.`;
+
+export const BOUNDARY_NOTE =
+  "Who belongs to a workspace and what roles they hold is managed under Users and Groups and in each workspace, not here.";
 
 /** `GET /policies/effective` source -> label. */
 export const SOURCE_LABELS = Object.freeze({
@@ -149,6 +252,8 @@ export const POLICY_MESSAGES = Object.freeze({
     "Workspace overrides are not turned on for this organization, so only the organization policy applies here.",
   moduleOff:
     "The Approval policy is not turned on for this organization yet. The platform defaults apply.",
+  moduleOffAccess:
+    "The Access policy is not turned on for this organization yet. The platform defaults apply.",
   weakerThanOrg:
     "A workspace can only be stricter than the organization. Lower the loosening or remove it.",
   approvalMechanismOff:

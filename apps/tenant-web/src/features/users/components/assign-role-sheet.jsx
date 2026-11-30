@@ -15,7 +15,13 @@ import {
   useNotifyPendingApproval,
 } from "@/features/admin-changes/hooks/use-pending-approval.js";
 import { usePermissions } from "@/features/authorization/hooks/use-permissions.js";
-import { useCreateAssignment, useIaaRoles } from "../hooks/use-users.js";
+import { useAccessPolicyLimits, useCreateAssignment, useIaaRoles } from "../hooks/use-users.js";
+import {
+  expiryHelp,
+  expiryProblem,
+  maxExpiryDate,
+  privilegedState,
+} from "../schemas/privileged-expiry.js";
 import { assignRoleSchema } from "../schemas/user-schemas.js";
 
 /** Whether the viewer holds every key of the role (usability only; the API's escalation guard decides). */
@@ -47,13 +53,25 @@ export function AssignRoleSheet({ open, onOpenChange, subjectType, subjectId, su
   const roleId = useWatch({ control: form.control, name: "roleId" });
   const chosen = (roles.data ?? []).find((r) => r.id === roleId);
   const privileged = chosen ? isPrivilegedRole(chosen) : false;
+  // the Access policy limit on privileged assignments (usability only; the API answers 409 POLICY_VIOLATION)
+  const limit = useAccessPolicyLimits({ enabled: open }).privilegedAssignmentMaxDays;
+  const state = chosen ? privilegedState(chosen) : "no";
+  const limited = Boolean(limit) && state !== "no";
+  const expiryRequired = limited && state === "yes";
 
   const close = () => {
     create.reset();
     form.reset();
     onOpenChange(false);
   };
-  const submit = form.handleSubmit((values) =>
+  const submit = form.handleSubmit((values) => {
+    if (limited && (expiryRequired || values.expiresAt)) {
+      const problem = expiryProblem(values.expiresAt, limit);
+      if (problem) {
+        form.setError("expiresAt", { type: "policy", message: problem });
+        return;
+      }
+    }
     create.mutate(
       {
         subjectType,
@@ -68,8 +86,8 @@ export function AssignRoleSheet({ open, onOpenChange, subjectType, subjectId, su
           close();
         },
       },
-    ),
-  );
+    );
+  });
   const errors = form.formState.errors;
 
   return (
@@ -127,15 +145,30 @@ export function AssignRoleSheet({ open, onOpenChange, subjectType, subjectId, su
             </p>
           ) : null}
           <div className="space-y-1.5">
-            <Label htmlFor="assign-expiry">Expires (optional)</Label>
+            <Label htmlFor="assign-expiry">
+              {expiryRequired ? "Expires (required)" : "Expires (optional)"}
+            </Label>
             <Input
               id="assign-expiry"
               type="date"
               min={tomorrow}
+              max={limited ? maxExpiryDate(limit) : undefined}
+              aria-describedby={
+                [
+                  limited ? "assign-expiry-help" : null,
+                  errors.expiresAt ? "assign-expiry-error" : null,
+                ]
+                  .filter(Boolean)
+                  .join(" ") || undefined
+              }
               aria-invalid={Boolean(errors.expiresAt)}
-              aria-describedby={errors.expiresAt ? "assign-expiry-error" : undefined}
               {...form.register("expiresAt")}
             />
+            {limited ? (
+              <p id="assign-expiry-help" className="text-xs text-muted-foreground">
+                {expiryHelp(limit, state)}
+              </p>
+            ) : null}
             {errors.expiresAt ? (
               <p id="assign-expiry-error" className="text-xs text-status-danger">
                 {errors.expiresAt.message}

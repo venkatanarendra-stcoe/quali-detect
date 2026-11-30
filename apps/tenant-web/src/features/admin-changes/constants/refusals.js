@@ -2,6 +2,20 @@ import { describeError, isApiError } from "@/lib/api/index.js";
 import { MESSAGES } from "./index.js";
 
 /**
+ * The Access policy refusal of a privileged assignment (409 `POLICY_VIOLATION`, `details: { reason, limit, field: "expiresAt" }`): the
+ * limit is quoted, never the policy.
+ * @param {{ reason?: string, limit?: number }} details
+ */
+export function describePrivilegedAssignment(details) {
+  const days = Number.isInteger(details?.limit)
+    ? `${details.limit} ${details.limit === 1 ? "day" : "days"}`
+    : "the number of days your organization allows";
+  return details?.reason === "privileged_assignment_expiry_too_long"
+    ? `This role gives privileged access, which this organization limits to ${days}. Choose an expiry date no more than ${days} from today.`
+    : `This role gives privileged access, which must expire within ${days} in this organization. Choose an expiry date.`;
+}
+
+/**
  * A refusal of the identity and access API in the wording of SCREENS 5 (stable codes and `details.reason`; the server never names a
  * permission key and neither does this text). Everything else falls back to the shared client-safe description.
  * @param {unknown} error
@@ -27,7 +41,14 @@ export function describeRefusal(error, { context } = {}) {
   if (error.code === "ENTITLEMENT_REQUIRED" || error.code === "QUOTA_EXCEEDED")
     return context === "invite" ? "Your plan has no free seats." : describeError(error);
   if (error.code === "EMAIL_DOMAIN_NOT_ALLOWED")
-    return "This email domain is not allowed by your organization's access policy.";
+    return context === "invite"
+      ? "This address is not at a domain your organization allows. The allowed domains are listed above."
+      : "This email domain is not allowed by your organization's access policy.";
+  if (
+    error.code === "POLICY_VIOLATION" &&
+    error.details?.reason?.startsWith("privileged_assignment_")
+  )
+    return describePrivilegedAssignment(error.details);
   if (error.code === "ADMIN_CHANGE_NOT_PENDING")
     return "This request is no longer pending, so it cannot be decided.";
   if (error.code === "ADMIN_CHANGE_EXPIRED") return "This request expired and had no effect.";

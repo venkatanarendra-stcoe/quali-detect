@@ -11,6 +11,15 @@ import { Input } from "@/components/ui/input.jsx";
 import { Label } from "@/components/ui/label.jsx";
 import { absoluteTime } from "@/features/executions/components/execution-bits.jsx";
 
+/** "This link expires in 72 hours." from the expiry the server answered (the effective link lifetime of the Access policy). @param {string} expiresAt */
+export function lifetimeText(expiresAt) {
+  const ms = new Date(expiresAt).getTime() - Date.now();
+  if (!Number.isFinite(ms)) return "";
+  const hours = Math.round(ms / 3_600_000);
+  if (hours < 1) return "This link expires in less than an hour.";
+  return `This link expires in ${hours} ${hours === 1 ? "hour" : "hours"}.`;
+}
+
 /**
  * T-52: the one-time invitation link, shown once. The link lives ONLY in this component's props (the mutation result of the parent,
  * `gcTime: 0`, reset on close): it is never written to a store, to browser storage, to the address bar or to the history, and it
@@ -83,7 +92,8 @@ export function OneTimeLinkView({
         </DialogTitle>
         <DialogDescription>
           {person ? `Send this link to ${person}. ` : ""}
-          This link is shown once. It expires{" "}
+          This link is shown once.{" "}
+          <span data-testid="link-lifetime">{lifetimeText(link.expiresAt)}</span> It expires{" "}
           <time dateTime={link.expiresAt}>{absoluteTime(link.expiresAt)}</time> and can be used a
           single time. We cannot show it again; you can create a new link at any time, which cancels
           this one.

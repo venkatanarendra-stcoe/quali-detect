@@ -13,9 +13,13 @@ import {
 import { Input } from "@/components/ui/input.jsx";
 import { Label } from "@/components/ui/label.jsx";
 import { describeRefusal } from "@/features/admin-changes/constants/refusals.js";
-import { useInviteUser } from "../hooks/use-users.js";
+import { useAccessPolicyLimits, useInviteUser } from "../hooks/use-users.js";
 import { inviteSchema } from "../schemas/user-schemas.js";
 import { OneTimeLinkView } from "./one-time-link-view.jsx";
+
+/** Plain refusal of an address outside the allowed domains (the server never lists them; the dialog above the field does). */
+export const DOMAIN_REFUSED =
+  "This address is not at a domain your organization allows. The allowed domains are listed above.";
 
 /**
  * The link dialog of T-52, reused by "Resend invitation": shows the one-time link held by the caller's mutation result and asks for
@@ -64,6 +68,9 @@ export function OneTimeLinkDialog({ open, link, person, heading, onClose }) {
  */
 export function InviteUserDialog({ open, onOpenChange }) {
   const invite = useInviteUser();
+  // the effective Access policy (usability only: the server enforces and answers 409 EMAIL_DOMAIN_NOT_ALLOWED)
+  const limits = useAccessPolicyLimits({ enabled: open });
+  const domains = limits.inviteAllowedEmailDomains;
   const form = useForm({
     resolver: zodResolver(inviteSchema),
     defaultValues: { email: "", name: "" },
@@ -80,7 +87,14 @@ export function InviteUserDialog({ open, onOpenChange }) {
     onOpenChange(false);
   };
   const result = invite.data;
-  const submit = handleSubmit((values) => invite.mutate(values));
+  const submit = handleSubmit((values) => {
+    const domain = values.email.split("@").pop()?.toLowerCase();
+    if (domains.length > 0 && !domains.includes(domain)) {
+      form.setError("email", { type: "domain", message: DOMAIN_REFUSED });
+      return;
+    }
+    invite.mutate(values);
+  });
   const errorText = invite.error ? describeRefusal(invite.error, { context: "invite" }) : null;
 
   if (result?.invitation)
@@ -123,6 +137,25 @@ export function InviteUserDialog({ open, onOpenChange }) {
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
+            {domains.length > 0 ? (
+              <p
+                className="rounded-sm border border-border-strong bg-secondary px-3 py-2 text-sm"
+                data-testid="invite-allowed-domains"
+              >
+                Your organization only invites people at:{" "}
+                <span className="font-mono text-xs">{domains.join(", ")}</span>
+              </p>
+            ) : null}
+            {limits.invitationAcceptWithinDays || limits.credentialLinkTtlHours ? (
+              <p className="text-xs text-muted-foreground" data-testid="invite-terms">
+                {limits.invitationAcceptWithinDays
+                  ? `An invitation lapses if it is not accepted within ${limits.invitationAcceptWithinDays} ${limits.invitationAcceptWithinDays === 1 ? "day" : "days"}. `
+                  : ""}
+                {limits.credentialLinkTtlHours
+                  ? `The one-time link is valid for ${limits.credentialLinkTtlHours} ${limits.credentialLinkTtlHours === 1 ? "hour" : "hours"}.`
+                  : ""}
+              </p>
+            ) : null}
             <div className="space-y-1.5">
               <Label htmlFor="invite-email">Work email</Label>
               <Input

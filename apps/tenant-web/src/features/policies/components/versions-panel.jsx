@@ -12,7 +12,7 @@ const when = (iso) =>
 const PAGE_SIZE = 10;
 
 function Change({ change }) {
-  const def = { unit: change.unit };
+  const def = change.meta ?? { unit: change.unit };
   const say = (value) => (value === null ? "platform default" : formatValue(def, value));
   return (
     <li className="text-sm">
@@ -27,11 +27,11 @@ function Change({ change }) {
 /**
  * Version history (T-62), read only, newest first: who, when, the note and what each version changed (a before and after of the
  * values, worked out from the stored values of the version and the one before it).
- * @param {{ workspaceId?: string | null }} props
+ * @param {{ workspaceId?: string | null, domain?: "approval" | "access" }} props
  */
-export function VersionsPanel({ workspaceId = null }) {
+export function VersionsPanel({ workspaceId = null, domain = "approval" }) {
   const [page, setPage] = useState(1);
-  const query = usePolicyVersions(workspaceId, { page, pageSize: PAGE_SIZE });
+  const query = usePolicyVersions(workspaceId, { page, pageSize: PAGE_SIZE }, { domain });
   if (query.isPending)
     return (
       <div role="status" aria-busy="true" className="space-y-3">

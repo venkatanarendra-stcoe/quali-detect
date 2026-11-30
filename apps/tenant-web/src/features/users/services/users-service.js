@@ -8,6 +8,23 @@ import * as db from "./iaa-mock-db.js";
  * (the server does not replay them); the redeem is public. Each function returns the unwrapped `data`; lists return `{ items, pagination }`.
  */
 /**
+ * The EFFECTIVE Access policy limits of `GET /access/summary` (`accessPolicy`), defensively: absent or malformed means no limits (the
+ * server still enforces; these only explain and pre-check). Usability only.
+ * @param {any} p
+ */
+export function toAccessPolicyLimits(p) {
+  const positive = (n) => (Number.isInteger(n) && n > 0 ? n : null);
+  return {
+    inviteAllowedEmailDomains: Array.isArray(p?.inviteAllowedEmailDomains)
+      ? p.inviteAllowedEmailDomains.filter((d) => typeof d === "string" && d !== "")
+      : [],
+    credentialLinkTtlHours: positive(p?.credentialLinkTtlHours),
+    invitationAcceptWithinDays: positive(p?.invitationAcceptWithinDays),
+    privilegedAssignmentMaxDays: positive(p?.privilegedAssignmentMaxDays),
+  };
+}
+
+/**
  * The real `GET /access/summary` (AS_BUILT_P1A2.md) mapped to the shape the strip reads. Tiles the server does not compute (no access
  * assigned, ending soon, not signed in) stay undefined and are not drawn: a missing number is never shown as zero.
  * @param {any} s
@@ -17,6 +34,7 @@ export function toAccessSummary(s) {
   return {
     counts: { active: s?.activeMembers ?? 0, invited: s?.pendingInvitations ?? 0 },
     singleAdministrator: Boolean(s?.singleAdministrator),
+    accessPolicy: toAccessPolicyLimits(s?.accessPolicy),
     privilegedHolders: {
       count: holders.length,
       users: holders.map((h) => ({ userId: h.userId, name: h.name })),

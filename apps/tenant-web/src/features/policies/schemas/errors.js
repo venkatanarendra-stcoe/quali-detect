@@ -6,7 +6,7 @@ import { FIELD_META, NOT_AVAILABLE_YET, POLICY_MESSAGES } from "../constants/ind
  * `off` (the module is not turned on), `forbidden` or `refused` (a value was refused). Never a permission key, never a stack.
  * @param {unknown} error
  */
-export function describePolicyError(error) {
+export function describePolicyError(error, domain = "approval") {
   if (!isApiError(error)) return { text: describeError(error), kind: "error" };
   const details = error.details ?? {};
   const label = FIELD_META[details.field]?.label;
@@ -41,7 +41,11 @@ export function describePolicyError(error) {
   }
   if (error.status === 409 && details.reason === "relaxation_requires_admin_change_approval")
     return { text: POLICY_MESSAGES.approvalMechanismOff, kind: "refused" };
-  if (error.status === 404) return { text: POLICY_MESSAGES.moduleOff, kind: "off" };
+  if (error.status === 404)
+    return {
+      text: domain === "access" ? POLICY_MESSAGES.moduleOffAccess : POLICY_MESSAGES.moduleOff,
+      kind: "off",
+    };
   if (error.status === 403)
     return { text: "You don't have permission to change this policy.", kind: "forbidden" };
   return { text: describeError(error), kind: "error" };

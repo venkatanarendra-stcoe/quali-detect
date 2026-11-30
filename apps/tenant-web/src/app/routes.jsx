@@ -1,6 +1,7 @@
 import { AuditLogsPage } from "@/features/audit/index.js";
 import { GroupsPage } from "@/features/groups/index.js";
 import {
+  AccessPolicyPage,
   ApprovalPolicyPage,
   PoliciesHomePage,
   WorkspacePoliciesPage,
@@ -161,6 +162,12 @@ export const ORG_ROUTES = [
     permission: "tenant_policy.view",
     scope: "tenant",
     element: <ApprovalPolicyPage />,
+  },
+  {
+    path: "policies/access",
+    permission: "tenant_policy.view",
+    scope: "tenant",
+    element: <AccessPolicyPage />,
   },
   {
     itemId: "settings",

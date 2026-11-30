@@ -1,5 +1,6 @@
 import { api } from "@/lib/api/index.js";
 import { POLICIES_MOCK_ENABLED } from "../constants/index.js";
+import { createMockAccessTransport } from "./access-mock-db.js";
 import { createMockPoliciesTransport } from "./policies-mock-db.js";
 import { toEffectiveView, toPolicyView, toVersionRows } from "./policy-mapper.js";
 
@@ -56,6 +57,21 @@ const realTransport = {
     }),
 };
 
+/**
+ * Access policy (docs AS_BUILT_P4B.md): the same routes as Approval under `/policies/access` (tenant only: NO workspace overrides, no role
+ * scan), `GET /policies/effective?domain=access` for the explainer. Writes need `access_policy.manage`, reads `tenant_policy.view`.
+ */
+const realAccessTransport = {
+  get: ({ signal } = {}) => api.get("/policies/access", { signal }),
+  effective: ({ signal } = {}) =>
+    api.get("/policies/effective", { query: { domain: "access" }, signal }),
+  versions: (params, { signal } = {}) =>
+    api.getPage("/policies/access/versions", { query: params, signal }),
+  put: (body) => api.put("/policies/access", body),
+  validate: (body) => api.post("/policies/access/validate", body),
+  reset: (body) => api.post("/policies/access/reset", body),
+};
+
 /** The mapper layer over a transport that answers the REAL DTOs (the real API or the mock). */
 const withViews = (t) => ({
   /** @returns {Promise<ReturnType<typeof toPolicyView>>} */
@@ -87,8 +103,16 @@ const withViews = (t) => ({
 });
 
 export const policiesApi = withViews(realTransport);
+export const accessPolicyApi = withViews(realAccessTransport);
 
 /** The real API unless `VITE_IAA_MOCK=true` in development. Same function names and shapes on both sides. */
 export const policiesService = POLICIES_MOCK_ENABLED
   ? withViews(createMockPoliciesTransport())
   : policiesApi;
+export const accessPolicyService = POLICIES_MOCK_ENABLED
+  ? withViews(createMockAccessTransport())
+  : accessPolicyApi;
+
+/** The service of a domain (`approval` or `access`). @param {string} [domain] */
+export const serviceFor = (domain = "approval") =>
+  domain === "access" ? accessPolicyService : policiesService;

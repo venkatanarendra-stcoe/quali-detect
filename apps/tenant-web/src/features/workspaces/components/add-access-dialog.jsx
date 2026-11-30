@@ -13,6 +13,14 @@ import {
 import { Input } from "@/components/ui/input.jsx";
 import { Label } from "@/components/ui/label.jsx";
 import { Select } from "@/components/ui/select.jsx";
+import { describePrivilegedAssignment } from "@/features/admin-changes/constants/refusals.js";
+import { useAccessPolicyLimits } from "@/features/users/hooks/use-users.js";
+import {
+  expiryHelp,
+  expiryProblem,
+  maxExpiryDateTime,
+  privilegedState,
+} from "@/features/users/schemas/privileged-expiry.js";
 import { useCan } from "@/features/authorization/hooks/use-permissions.js";
 import {
   useAssignableRoles,
@@ -25,8 +33,15 @@ import { useCreateAssignment } from "../hooks/use-workspaces.js";
 
 /** Server refusals that deserve a plain-language explanation. */
 function explain(error) {
+  if (error?.clientProblem) return error.clientProblem;
   if (isApiError(error) && error.code === "ROLE_ESCALATION")
     return "You can't grant permissions that you don't hold yourself. Choose a role within your own access.";
+  if (
+    isApiError(error) &&
+    error.code === "POLICY_VIOLATION" &&
+    String(error.details?.reason ?? "").startsWith("privileged_assignment_")
+  )
+    return describePrivilegedAssignment(error.details);
   if (isApiError(error) && error.status === 409)
     return "This person or group already has this role in the workspace.";
   return describeError(error);
@@ -55,10 +70,23 @@ function AddAccessBody({ workspace, onClose }) {
         },
   );
   const create = useCreateAssignment(workspace.id);
+  // the Access policy limit on privileged assignments (usability only; the API answers 409 POLICY_VIOLATION)
+  const limit = useAccessPolicyLimits().privilegedAssignmentMaxDays;
+  const chosen = (roles.data ?? []).find((r) => r.id === roleId);
+  const state = chosen ? privilegedState(chosen) : "no";
+  const limited = Boolean(limit) && state !== "no";
+  const expiryRequired = limited && state === "yes";
 
   const submit = async (event) => {
     event.preventDefault();
     setError(null);
+    if (limited && (expiryRequired || expires)) {
+      const problem = expiryProblem(expires, limit, "datetime");
+      if (problem) {
+        setError({ clientProblem: problem });
+        return;
+      }
+    }
     try {
       await create.mutateAsync({
         subjectType: kind === "person" ? "user" : "group",
@@ -131,14 +159,24 @@ function AddAccessBody({ workspace, onClose }) {
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="add-expires">
-            Expires <span className="font-normal text-muted-foreground">(optional)</span>
+            Expires{" "}
+            <span className="font-normal text-muted-foreground">
+              {expiryRequired ? "(required)" : "(optional)"}
+            </span>
           </Label>
           <Input
             id="add-expires"
             type="datetime-local"
             value={expires}
+            max={limited ? maxExpiryDateTime(limit) : undefined}
+            aria-describedby={limited ? "add-expires-help" : undefined}
             onChange={(e) => setExpires(e.target.value)}
           />
+          {limited ? (
+            <p id="add-expires-help" className="text-xs text-muted-foreground">
+              {expiryHelp(limit, state)}
+            </p>
+          ) : null}
         </div>
         {error ? (
           <p role="alert" className="text-sm text-status-danger">

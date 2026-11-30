@@ -1,31 +1,34 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTenantId } from "@/features/auth/hooks/use-session.js";
-import { policiesService } from "../services/policies-service.js";
+import { serviceFor } from "../services/policies-service.js";
 
 /** Every key starts with the tenant and names the scope: nothing crosses tenants or workspaces, one invalidation covers the module. */
 export const policyKeys = {
   all: (tenantId) => ["tenant", tenantId, "policies"],
-  policy: (tenantId, workspaceId) => [
+  policy: (tenantId, workspaceId, domain = "approval") => [
     "tenant",
     tenantId,
     "policies",
     workspaceId ?? "tenant",
     "policy",
+    domain,
   ],
-  effective: (tenantId, workspaceId) => [
+  effective: (tenantId, workspaceId, domain = "approval") => [
     "tenant",
     tenantId,
     "policies",
     workspaceId ?? "tenant",
     "effective",
+    domain,
   ],
   roleScan: (tenantId) => ["tenant", tenantId, "policies", "tenant", "role-scan"],
-  versions: (tenantId, workspaceId, params) => [
+  versions: (tenantId, workspaceId, params, domain = "approval") => [
     "tenant",
     tenantId,
     "policies",
     workspaceId ?? "tenant",
     "versions",
+    domain,
     params,
   ],
 };
@@ -34,39 +37,46 @@ export const policyKeys = {
 const retryUnlessFinal = (count, error) => ![403, 404].includes(error?.status) && count < 2;
 
 /** The organization policy, or the override of one workspace. @param {string | null} workspaceId */
-export function usePolicy(workspaceId = null, { enabled = true } = {}) {
+export function usePolicy(workspaceId = null, { enabled = true, domain = "approval" } = {}) {
   const tenantId = useTenantId();
   return useQuery({
-    queryKey: policyKeys.policy(tenantId, workspaceId),
+    queryKey: policyKeys.policy(tenantId, workspaceId, domain),
     queryFn: ({ signal }) =>
       workspaceId
-        ? policiesService.getWorkspace(workspaceId, { signal })
-        : policiesService.get({ signal }),
+        ? serviceFor(domain).getWorkspace(workspaceId, { signal })
+        : serviceFor(domain).get({ signal }),
     enabled,
     retry: retryUnlessFinal,
   });
 }
 
 /** The explainer (`GET /policies/effective`): the one source of the effective table. @param {string | null} workspaceId */
-export function useEffectivePolicy(workspaceId = null, { enabled = true } = {}) {
+export function useEffectivePolicy(
+  workspaceId = null,
+  { enabled = true, domain = "approval" } = {},
+) {
   const tenantId = useTenantId();
   return useQuery({
-    queryKey: policyKeys.effective(tenantId, workspaceId),
-    queryFn: ({ signal }) => policiesService.effective({ workspaceId, signal }),
+    queryKey: policyKeys.effective(tenantId, workspaceId, domain),
+    queryFn: ({ signal }) => serviceFor(domain).effective({ workspaceId, signal }),
     enabled,
     retry: retryUnlessFinal,
   });
 }
 
 /** @param {string | null} workspaceId @param {{ page: number, pageSize: number }} params */
-export function usePolicyVersions(workspaceId, params, { enabled = true } = {}) {
+export function usePolicyVersions(
+  workspaceId,
+  params,
+  { enabled = true, domain = "approval" } = {},
+) {
   const tenantId = useTenantId();
   return useQuery({
-    queryKey: policyKeys.versions(tenantId, workspaceId, params),
+    queryKey: policyKeys.versions(tenantId, workspaceId, params, domain),
     queryFn: ({ signal }) =>
       workspaceId
-        ? policiesService.workspaceVersions(workspaceId, params, { signal })
-        : policiesService.versions(params, { signal }),
+        ? serviceFor(domain).workspaceVersions(workspaceId, params, { signal })
+        : serviceFor(domain).versions(params, { signal }),
     placeholderData: keepPreviousData,
     enabled,
     retry: retryUnlessFinal,
@@ -74,10 +84,10 @@ export function usePolicyVersions(workspaceId, params, { enabled = true } = {}) 
 }
 
 /** The dry run: read-only, never cached. @param {string | null} workspaceId */
-export function useValidatePolicy(workspaceId = null) {
+export function useValidatePolicy(workspaceId = null, domain = "approval") {
   return useMutation({
     mutationFn: (body) =>
-      policiesService.validate({ ...body, ...(workspaceId ? { workspaceId } : {}) }),
+      serviceFor(domain).validate({ ...body, ...(workspaceId ? { workspaceId } : {}) }),
     gcTime: 0,
     retry: false,
   });
@@ -88,12 +98,14 @@ export function useValidatePolicy(workspaceId = null) {
  * policy screens read again (a refused write may still mean the policy moved).
  * @param {string | null} workspaceId
  */
-export function useSavePolicy(workspaceId = null) {
+export function useSavePolicy(workspaceId = null, domain = "approval") {
   const queryClient = useQueryClient();
   const tenantId = useTenantId();
   return useMutation({
     mutationFn: (body) =>
-      workspaceId ? policiesService.putWorkspace(workspaceId, body) : policiesService.put(body),
+      workspaceId
+        ? serviceFor(domain).putWorkspace(workspaceId, body)
+        : serviceFor(domain).put(body),
     retry: false,
     onSettled: () => queryClient.invalidateQueries({ queryKey: policyKeys.all(tenantId) }),
   });
@@ -104,12 +116,14 @@ export function useSavePolicy(workspaceId = null) {
  * screens read again whatever happens.
  * @param {string | null} workspaceId
  */
-export function useResetPolicy(workspaceId = null) {
+export function useResetPolicy(workspaceId = null, domain = "approval") {
   const queryClient = useQueryClient();
   const tenantId = useTenantId();
   return useMutation({
     mutationFn: (body) =>
-      workspaceId ? policiesService.resetWorkspace(workspaceId, body) : policiesService.reset(body),
+      workspaceId
+        ? serviceFor(domain).resetWorkspace(workspaceId, body)
+        : serviceFor(domain).reset(body),
     retry: false,
     onSettled: () => queryClient.invalidateQueries({ queryKey: policyKeys.all(tenantId) }),
   });
@@ -120,7 +134,7 @@ export function useRoleCombinationScan({ enabled = true } = {}) {
   const tenantId = useTenantId();
   return useQuery({
     queryKey: policyKeys.roleScan(tenantId),
-    queryFn: ({ signal }) => policiesService.roleScan({ signal }),
+    queryFn: ({ signal }) => serviceFor("approval").roleScan({ signal }),
     enabled,
     retry: retryUnlessFinal,
   });

@@ -1,8 +1,13 @@
-import { Boxes, Building2, Info, Lock, TriangleAlert } from "lucide-react";
+import { Boxes, Building2, CircleSlash, Info, Lock, TriangleAlert } from "lucide-react";
 import { Link } from "react-router";
 import { Badge } from "@/components/ui/badge.jsx";
 import { Button } from "@/components/ui/button.jsx";
-import { NOT_AVAILABLE_YET, SOURCE_LABELS } from "../constants/index.js";
+import {
+  NOT_AVAILABLE_YET,
+  NOT_ENFORCED_COPY,
+  NOT_ENFORCED_YET,
+  SOURCE_LABELS,
+} from "../constants/index.js";
 
 /** Capitalizes the first letter (the API's reasons arrive after a colon, in lower case). @param {string} text */
 const sentence = (text) => text.charAt(0).toUpperCase() + text.slice(1);
@@ -90,5 +95,67 @@ export function RequestCreated({ request, onDismiss }) {
         </Button>
       </div>
     </div>
+  );
+}
+
+/**
+ * The honesty badge of the Access policy: a setting that is stored but that nothing applies yet. It reads exactly "Not enforced yet" and
+ * sits on the label of the setting wherever the setting is shown.
+ */
+export function NotEnforcedBadge() {
+  return (
+    <Badge tone="warning" data-testid="not-enforced-badge">
+      <CircleSlash aria-hidden="true" />
+      {NOT_ENFORCED_YET}
+    </Badge>
+  );
+}
+
+/** The one line of plain copy under a setting that is not enforced yet. @param {{ copy?: string | null }} props */
+export function NotEnforcedLine({ copy }) {
+  return (
+    <p className="text-xs text-muted-foreground" data-testid="not-enforced-copy">
+      {copy ?? NOT_ENFORCED_COPY}
+    </p>
+  );
+}
+
+/**
+ * "Set by the platform": values the platform fixes for every organization (password rules, sign-in throttling). Read only, never an
+ * input; each carries its reason.
+ * @param {{ settings: Array<{ id: string, label: string, value: string, reason: string }> }} props
+ */
+export function PlatformSettingsBlock({ settings }) {
+  if (!settings || settings.length === 0) return null;
+  return (
+    <section aria-labelledby="platform-settings-title" className="space-y-2">
+      <h3 id="platform-settings-title" className="text-sm font-medium">
+        Set by the platform
+      </h3>
+      <p className="text-xs text-muted-foreground">These cannot be changed per organization.</p>
+      <dl className="divide-y divide-border rounded-md border border-border bg-card px-3">
+        {settings.map((x) => (
+          <div
+            key={x.id}
+            className="grid gap-1 py-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] sm:gap-4"
+            data-platform-setting={x.id}
+          >
+            <dt className="min-w-0 text-sm font-medium">
+              <Lock
+                aria-hidden="true"
+                className="mr-1.5 inline size-3.5 align-[-2px] text-muted-foreground"
+              />
+              {x.label}
+            </dt>
+            <dd className="min-w-0 text-sm">
+              {x.value ? <span className="block">{x.value}</span> : null}
+              {x.reason ? (
+                <span className="block text-xs text-muted-foreground">{x.reason}</span>
+              ) : null}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </section>
   );
 }

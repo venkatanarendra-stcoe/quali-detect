@@ -1,5 +1,6 @@
 import { PRIVILEGED_PERMISSION_KEYS } from "@qmentisai/shared";
 import { ApiError } from "@/lib/api/index.js";
+import { mockAccessPolicySummary } from "@/features/policies/services/access-mock-db.js";
 
 /**
  * In-repo development mock of the Identity and Access API (`VITE_IAA_MOCK=true`; never in production). One in-memory database shared
@@ -192,7 +193,59 @@ export function resetMockDb() {
       failureReason: null,
       history: [{ at: iso(-3 * 3600_000), action: "requested", actor: "Jon Okafor", note: null }],
     },
+    accessRelaxation(ids, {
+      summary: "Loosen the Access policy of the organization",
+      reason: "Contractors from a partner domain need access this week.",
+      changes: [
+        {
+          field: "inviteAllowedEmailDomains",
+          from: ["acme.com"],
+          to: ["acme.com", "partner.example"],
+        },
+        { field: "privilegedAssignmentMaxDays", from: 30, to: null },
+        { field: "credentialLinkTtlHours", from: 24, to: 72 },
+        { field: "sessionMaxHours", from: 4, to: 8 },
+      ],
+      ago: 5,
+    }),
+    accessRelaxation(ids, {
+      summary: "Reset the Access policy of the organization to the platform defaults",
+      reason: "Going back to the defaults after the audit.",
+      reset: true,
+      changes: [
+        { field: "inviteAllowedEmailDomains", from: ["acme.com"], to: [] },
+        { field: "invitationAcceptWithinDays", from: 14, to: null },
+      ],
+      ago: 9,
+    }),
   ];
+}
+
+/** A pending Access policy relaxation as the real admin-change DTO carries it (`operation.change.changes[]`). */
+function accessRelaxation(who, { summary, reason, changes, reset = false, ago }) {
+  return {
+    id: newId("c0c0c0c0"),
+    kind: "policy_relaxation",
+    status: "pending",
+    summary,
+    operation: {
+      description: summary,
+      privilegedKeys: [],
+      domain: "access",
+      reset,
+      change: { currentVersion: 3, stale: false, relaxed: changes.map((c) => c.field), changes },
+    },
+    reason,
+    requestedBy: { id: who.jon, name: "Jon Okafor" },
+    subject: null,
+    requestedAt: iso(-ago * 3600_000),
+    expiresAt: iso((72 - ago) * 3600_000),
+    decidedBy: null,
+    decidedAt: null,
+    decisionComment: null,
+    failureReason: null,
+    history: [{ at: iso(-ago * 3600_000), action: "requested", actor: "Jon Okafor", note: null }],
+  };
 }
 
 function group(name, description, memberIds) {
@@ -360,12 +413,17 @@ const makeLink = (userId) => {
   tokens.set(token, userId);
   return {
     setupLink: `${window.location.origin}/accept-invitation#t=${token}`,
-    expiresAt: iso(3 * DAY),
+    expiresAt: iso((mockAccessPolicySummary().credentialLinkTtlHours ?? 72) * 3600_000),
     kind: "setup",
   };
 };
 
 export function invite({ email, name }) {
+  const allowed = mockAccessPolicySummary().inviteAllowedEmailDomains;
+  if (allowed.length > 0 && !allowed.includes(email.split("@")[1]?.toLowerCase()))
+    fail(409, "EMAIL_DOMAIN_NOT_ALLOWED", "This email address is not allowed.", {
+      reason: "domain_not_allowed",
+    });
   if (email.endsWith("@blocked.example"))
     fail(422, "EMAIL_DOMAIN_NOT_ALLOWED", "This email domain is not allowed.");
   if ([...users.values()].some((u) => u.email === email))
@@ -497,6 +555,7 @@ export function accessSummary() {
       users: privileged.map((u) => ({ userId: u.userId, name: u.name })),
     },
     singleAdministrator: activeAdmins().length === 1,
+    accessPolicy: mockAccessPolicySummary(),
     noAssignment: list.filter((u) => u.status === "active" && !withAssignments.has(u.userId))
       .length,
     expiringWithin14Days: assignments.filter((a) => a.expiresAt && a.expiresAt < iso(14 * DAY))
@@ -589,6 +648,21 @@ export function createAssignment({ subjectType, subjectId, roleId, expiresAt }) 
   const r = roleOf(roleId);
   if (!r) fail(404, "RESOURCE_NOT_FOUND", "Not found.");
   const me = actorId();
+  const maxDays = mockAccessPolicySummary().privilegedAssignmentMaxDays;
+  if (maxDays && isPrivileged(r)) {
+    if (!expiresAt)
+      fail(409, "POLICY_VIOLATION", "An expiry is required.", {
+        reason: "privileged_assignment_expiry_required",
+        limit: maxDays,
+        field: "expiresAt",
+      });
+    if (new Date(expiresAt).getTime() > Date.now() + maxDays * DAY + 3600_000)
+      fail(409, "POLICY_VIOLATION", "The expiry is too far away.", {
+        reason: "privileged_assignment_expiry_too_long",
+        limit: maxDays,
+        field: "expiresAt",
+      });
+  }
   if (isPrivileged(r) && recipients(subjectType, subjectId).includes(me))
     fail(403, "FORBIDDEN", "You cannot give yourself access you do not hold.", {
       reason: "self_escalation",
@@ -795,6 +869,15 @@ const toChangeDto = (c, { full = false } = {}) => {
     operation: {
       description: c.operation.description,
       privilegedKeys: c.operation.privilegedKeys ?? [],
+      ...(c.kind === "policy_relaxation"
+        ? {
+            type: "policy_relaxation",
+            domain: c.operation.domain,
+            scopeType: "tenant",
+            reset: c.operation.reset === true,
+            change: c.operation.change,
+          }
+        : {}),
     },
     reason: c.reason,
     decidedBy: c.decidedBy,

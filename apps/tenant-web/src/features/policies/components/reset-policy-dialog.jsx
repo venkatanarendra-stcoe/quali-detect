@@ -16,7 +16,10 @@ import { Textarea } from "@/components/ui/textarea.jsx";
 import { useResetPolicy } from "../hooks/use-policies.js";
 import { CHANGE_NOTE_MAX, changeNoteProblem } from "../schemas/change-note.js";
 import { describePolicyError } from "../schemas/errors.js";
-import { flattenValues, formatValue } from "../services/policy-mapper.js";
+import { flattenValues, formatValue, sameValue } from "../services/policy-mapper.js";
+import { POLICY_DOMAINS } from "../constants/index.js";
+
+const defaultOf = (def) => def.floorDefault ?? (def.kind === "allowList" ? [] : null);
 
 /**
  * What a reset would undo, in words: every stored value that differs from the platform default (the API stores only those).
@@ -25,12 +28,17 @@ import { flattenValues, formatValue } from "../services/policy-mapper.js";
 export function storedChanges(view) {
   const stored = flattenValues(view.stored);
   return view.fields
-    .filter((def) => Object.hasOwn(stored, def.field) && stored[def.field] !== def.floorDefault)
+    .filter(
+      (def) =>
+        Object.hasOwn(stored, def.field) &&
+        !sameValue(stored[def.field], defaultOf(def)) &&
+        !(Array.isArray(stored[def.field]) && stored[def.field].length === 0),
+    )
     .map((def) => ({
       field: def.field,
       label: def.label,
       from: formatValue(def, stored[def.field]),
-      to: formatValue(def, def.floorDefault),
+      to: formatValue(def, defaultOf(def)),
     }));
 }
 
@@ -45,14 +53,17 @@ export function ResetPolicyControl({ view, workspaceId = null, onRequest }) {
   const [note, setNote] = useState("");
   const [touched, setTouched] = useState(false);
   const [error, setError] = useState(null);
-  const reset = useResetPolicy(workspaceId);
+  const domain = view.domain ?? "approval";
+  const reset = useResetPolicy(workspaceId, domain);
   const noteId = useId();
   const changes = storedChanges(view);
   const nothing = !view.exists || Object.keys(view.stored).length === 0;
   const noteProblem = changeNoteProblem(note);
   const target = workspaceId
     ? `the override of ${view.workspaceName ?? "this workspace"}`
-    : "the organization policy";
+    : domain === "access"
+      ? "the Access policy"
+      : "the organization policy";
   const close = (next) => {
     setOpen(next);
     if (!next) {
@@ -85,7 +96,7 @@ export function ResetPolicyControl({ view, workspaceId = null, onRequest }) {
       });
       close(false);
     } catch (caught) {
-      setError(describePolicyError(caught));
+      setError(describePolicyError(caught, domain));
     }
   };
   return (
@@ -124,8 +135,7 @@ export function ResetPolicyControl({ view, workspaceId = null, onRequest }) {
           <p className="text-sm text-muted-foreground" data-testid="policy-reset-approval-note">
             Going back to the defaults loosens the policy, so a second administrator must approve
             it. Nothing changes until they do. If no second administrator exists in this
-            organization it applies at once and is recorded. Pending exceptions are not touched;
-            approved ones keep the expiry they were approved with.
+            organization it applies at once and is recorded. {POLICY_DOMAINS[domain]?.resetEffect}
           </p>
           <div className="space-y-1.5">
             <Label htmlFor={noteId}>

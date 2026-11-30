@@ -14,6 +14,7 @@ import { Textarea } from "@/components/ui/textarea.jsx";
 import { useSession } from "@/features/auth/hooks/use-session.js";
 import { absoluteTime } from "@/features/executions/components/execution-bits.jsx";
 import { FIELD_META } from "@/features/policies/constants/index.js";
+import { NotEnforcedBadge } from "@/features/policies/components/policy-bits.jsx";
 import { formatValue } from "@/features/policies/services/policy-mapper.js";
 import { ADMIN_CHANGE_KINDS, MESSAGES } from "../constants/index.js";
 import { describeRefusal } from "../constants/refusals.js";
@@ -114,6 +115,11 @@ function Body({ request, onClose }) {
             {c.operation.change.changes.map((x) => (
               <li key={x.field}>
                 <span className="font-medium">{FIELD_META[x.field]?.label ?? x.field}</span>{" "}
+                {FIELD_META[x.field]?.notEnforcedFallback ? (
+                  <>
+                    <NotEnforcedBadge />{" "}
+                  </>
+                ) : null}
                 <span className="text-muted-foreground tabular-nums">
                   {formatValue(FIELD_META[x.field], x.from)} to{" "}
                   {formatValue(FIELD_META[x.field], x.to)}

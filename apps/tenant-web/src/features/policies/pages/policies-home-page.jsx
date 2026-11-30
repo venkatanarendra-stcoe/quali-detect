@@ -14,9 +14,9 @@ import { Skeleton } from "@/components/ui/skeleton.jsx";
 import { POLICY_DOMAIN_CARDS } from "../constants/index.js";
 import { useEffectivePolicy } from "../hooks/use-policies.js";
 
-/** The live status line of the Approval card, from the explainer: how many settings differ from the platform floor. */
-function ApprovalStatus() {
-  const query = useEffectivePolicy(null);
+/** The live status line of a built card, from the explainer: how many settings differ from the platform floor (and, for Access, how many are not enforced). @param {{ domain: "approval" | "access" }} props */
+function DomainStatus({ domain }) {
+  const query = useEffectivePolicy(null, { domain });
   if (query.isPending) return <Skeleton className="h-5 w-40" />;
   if (query.isError)
     return query.error?.status === 404 ? (
@@ -28,18 +28,27 @@ function ApprovalStatus() {
     );
   const rows = query.data.rows.filter((r) => r.supported);
   const tightened = rows.filter((r) => r.source !== "floor").length;
+  const notEnforced = rows.filter((r) => r.enforced === false).length;
   return (
-    <p className="text-sm text-muted-foreground">
-      <Badge tone="success">Live</Badge>{" "}
-      {tightened === 0
-        ? "Every setting is at the platform default."
-        : `${tightened} of ${rows.length} settings are stricter than the platform default.`}
-    </p>
+    <div className="space-y-1 text-sm text-muted-foreground">
+      <p>
+        <Badge tone="success">Live</Badge>{" "}
+        {tightened === 0
+          ? "Every setting is at the platform default."
+          : `${tightened} of ${rows.length} settings are stricter than the platform default.`}
+      </p>
+      {domain === "access" && notEnforced > 0 ? (
+        <p data-testid="home-not-enforced">
+          {notEnforced} {notEnforced === 1 ? "setting is" : "settings are"} saved but not enforced
+          yet.
+        </p>
+      ) : null}
+    </div>
   );
 }
 
 /**
- * T-60 Policies home: the four policy domains. Approval and segregation of duties is built; Access, Scan and Data and retention are
+ * T-60 Policies home: the four policy domains. Approval and segregation of duties and Access are built; Scan and Data and retention are
  * shown as "Not built yet", never hidden, so nobody assumes a rule exists that does not.
  */
 export function PoliciesHomePage() {
@@ -63,9 +72,9 @@ export function PoliciesHomePage() {
               <CardContent className="space-y-3">
                 {domain.built ? (
                   <>
-                    <ApprovalStatus />
+                    <DomainStatus domain={domain.id} />
                     <Button asChild size="sm" variant="secondary">
-                      <Link to="/policies/approval">
+                      <Link to={`/policies/${domain.id}`}>
                         Open
                         <ArrowRight aria-hidden="true" />
                       </Link>

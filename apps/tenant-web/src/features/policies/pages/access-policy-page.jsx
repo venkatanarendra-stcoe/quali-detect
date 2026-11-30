@@ -5,7 +5,7 @@ import { EmptyState } from "@/components/states/empty-state.jsx";
 import { QueryErrorState } from "@/components/states/error-state.jsx";
 import { Skeleton } from "@/components/ui/skeleton.jsx";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs.jsx";
-import { useHoldsTenantKey } from "@/features/admin-changes/hooks/use-holds-key.js";
+import { useCan } from "@/features/authorization/hooks/use-permissions.js";
 import { EffectiveTable } from "../components/effective-table.jsx";
 import { PolicyEditor } from "../components/policy-editor.jsx";
 import { Banner, InfoNote, PlatformSettingsBlock } from "../components/policy-bits.jsx";
@@ -90,9 +90,9 @@ function EditTab() {
  * every write. Settings nothing applies yet are marked "Not enforced yet" everywhere they appear.
  */
 export function AccessPolicyPage() {
-  // `access_policy.manage` joins the shared catalogue with the Access backend; until then the central `can()` refuses it, so the
-  // permission set of `GET /me` is read by string (usability only; the API enforces)
-  const canManage = useHoldsTenantKey("access_policy.manage");
+  // the central permission engine decides what is shown (usability only; the API enforces every write)
+  const can = useCan();
+  const canManage = can("access_policy.manage");
   const [params, setParams] = useSearchParams();
   const asked = params.get("tab");
   const tab = TABS.includes(asked) && (asked !== "edit" || canManage) ? asked : "effective";

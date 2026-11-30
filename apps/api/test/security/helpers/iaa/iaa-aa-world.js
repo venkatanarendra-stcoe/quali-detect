@@ -183,7 +183,7 @@ export async function trial(tx, fn) {
     await fn();
     out = { ok: true, message: "" };
   } catch (error) {
-    out = { ok: false, message: String(error?.meta?.message ?? error?.message ?? error) };
+    out = { ok: false, message: `${error?.meta?.message ?? ""} ${error?.message ?? error}` };
   }
   await tx.$executeRawUnsafe("ROLLBACK TO SAVEPOINT iaaa_trial");
   return out;

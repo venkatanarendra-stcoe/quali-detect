@@ -92,7 +92,7 @@ export function EffectiveTable({ view, showWorkspace = false }) {
                         </span>
                       </span>
                     ) : null}
-                    {notEnforced && row.note && row.note !== row.notEnforcedCopy ? (
+                    {notEnforced && row.note && !row.notEnforcedCopy ? (
                       <span className="mt-1 block text-xs text-muted-foreground">{row.note}</span>
                     ) : null}
                     {row.field === "forbidReviewApproveRoleCombination" &&

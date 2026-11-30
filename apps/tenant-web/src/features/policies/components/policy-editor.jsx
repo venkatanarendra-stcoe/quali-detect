@@ -90,7 +90,7 @@ function FieldRow({ def, value, onChange, allowLoosen, problem }) {
         </div>
         <p className="text-xs text-muted-foreground">{def.help}</p>
         {def.notEnforced ? <NotEnforcedLine copy={def.notEnforcedCopy} /> : null}
-        {def.notEnforced && def.note && def.note !== def.notEnforcedCopy ? (
+        {def.notEnforced && def.note && !def.notEnforcedCopy ? (
           <p className="text-xs text-muted-foreground">{def.note}</p>
         ) : null}
         {hint ? (

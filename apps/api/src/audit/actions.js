@@ -50,10 +50,16 @@ export const AUDIT_ACTIONS = Object.freeze({
   // above plus `reset: true`, and `viaFlagOff: true` when IAA_ADMIN_CHANGE_APPROVAL_ENABLED was off (the direct path, no second administrator).
   POLICY_APPROVAL_RESET: "policy.approval_reset",
   POLICY_WORKSPACE_OVERRIDE_RESET: "policy.workspace_override_reset",
+  // Access policy (IAA_POLICY_ACCESS_ENABLED, AS_BUILT_P4A.md): same metadata as the Approval actions (domain "access", scopeKey "tenant", the before and after
+  // VALUES: numbers and domain names, no secret). `user.invite_refused` is the refusal audit of an invitation the Access policy refused (reason `policy_email_domain`,
+  // the DOMAIN of the address and never the address).
+  POLICY_ACCESS_UPDATED: "policy.access_updated",
+  POLICY_ACCESS_RESET: "policy.access_reset",
   POLICY_CLAMPED: "policy.clamped",
   POLICY_FLOOR_VIOLATION_DENIED: "policy.floor_violation_denied",
   // Directory
   USER_INVITED: "user.invited",
+  USER_INVITE_REFUSED: "user.invite_refused",
   USER_ACTIVATED: "user.activated",
   USER_SUSPENDED: "user.suspended",
   USER_REMOVED: "user.removed",

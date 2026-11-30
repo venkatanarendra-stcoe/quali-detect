@@ -1,6 +1,7 @@
 import { createLoginThrottle } from "../../auth/login-throttle.js";
 import { createDefaultIdentityProviderRegistry } from "../../auth/providers/registry.js";
 import { createMemoryRateLimiter } from "../../lib/memory-rate-limiter.js";
+import { createAccessLimitsFromApp } from "../policies/index.js";
 import { API_PREFIX, MODULE_NAME, REDEEM_THROTTLE } from "./constants/index.js";
 import { identityAdminRoutes } from "./routes/index.js";
 import { createInvitationTransport } from "./transports/index.js";
@@ -18,6 +19,7 @@ async function identityAdminPlugin(app) {
       audit: app.audit,
       outbox: app.outbox,
       log: app.log,
+      accessLimits: createAccessLimitsFromApp(app),
       throttle: createLoginThrottle({ limiter, ...REDEEM_THROTTLE }),
       transport: createInvitationTransport({ config: app.config, log: app.log }),
       registry: createDefaultIdentityProviderRegistry({ config: app.config }),

@@ -149,7 +149,7 @@ export const approvalFieldByName = (field) => APPROVAL_FIELDS.find((f) => f.fiel
 
 /** Whether `field` can be honoured at the given value today (`supported` of the explainer): false for a second approval. @param {Readonly<PolicyFieldDefinition>} def */
 export const isFieldSupported = (def) =>
-  def.supportedMax === null || def.supportedMax > def.floorDefault;
+  def.supported !== false && (def.supportedMax === null || def.supportedMax > def.floorDefault);
 
 /** A6: the permission that reviews a finding, and the permissions that decide a review (the combination the policy may forbid). */
 export const ROLE_COMBINATION_REVIEW_KEY = "finding.review";

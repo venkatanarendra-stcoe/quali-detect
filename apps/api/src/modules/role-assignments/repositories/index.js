@@ -117,7 +117,17 @@ export function createRoleAssignmentRepository({ db }) {
         update: {},
       }),
     create: (
-      { kind, tenantId, subjectId, roleId, scopeType, workspaceId, expiresAt, createdByUserId },
+      {
+        kind,
+        tenantId,
+        subjectId,
+        roleId,
+        scopeType,
+        workspaceId,
+        expiresAt,
+        createdByUserId,
+        createdAt,
+      },
       client = db,
     ) =>
       client[TABLE[kind]].create({
@@ -130,6 +140,7 @@ export function createRoleAssignmentRepository({ db }) {
           scopeKey: scopeType === "workspace" ? workspaceId : "tenant",
           expiresAt,
           createdByUserId,
+          ...(createdAt ? { createdAt } : {}),
         },
         include: INCLUDE[kind],
       }),

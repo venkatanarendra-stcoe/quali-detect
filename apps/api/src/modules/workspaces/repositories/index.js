@@ -76,25 +76,33 @@ export function createWorkspaceRepository({ db }) {
       return candidates[0] ? { id: candidates[0].id } : null;
     },
     /** Gives `userId` the role at workspace scope (idempotent). */
-    ensureWorkspaceAssignment: (
+    ensureWorkspaceAssignment: async (
       { tenantId, workspaceId, userId, roleId, createdByUserId },
       client = db,
-    ) =>
-      client.userRoleAssignment.upsert({
-        where: {
-          tenantId_userId_roleId_scopeKey: { tenantId, userId, roleId, scopeKey: workspaceId },
-        },
-        create: {
-          tenantId,
-          userId,
-          roleId,
-          scopeType: "workspace",
-          workspaceId,
-          scopeKey: workspaceId,
-          createdByUserId,
-        },
-        update: { status: "active", expiresAt: null },
-      }),
+    ) => {
+      // The automatic owner assignment of a NEW workspace is a system grant, exempt from the Access policy's privileged-expiry trigger for this
+      // statement only (a transaction-local marker the trigger reads; AS_BUILT_P4A.md): every workspace keeps its administrator.
+      await client.$executeRaw`SELECT set_config('qm.assignment_exempt', 'workspace_owner', true)`;
+      try {
+        return await client.userRoleAssignment.upsert({
+          where: {
+            tenantId_userId_roleId_scopeKey: { tenantId, userId, roleId, scopeKey: workspaceId },
+          },
+          create: {
+            tenantId,
+            userId,
+            roleId,
+            scopeType: "workspace",
+            workspaceId,
+            scopeKey: workspaceId,
+            createdByUserId,
+          },
+          update: { status: "active", expiresAt: null },
+        });
+      } finally {
+        await client.$executeRaw`SELECT set_config('qm.assignment_exempt', '', true)`;
+      }
+    },
     transaction: (fn) => db.$transaction(fn),
   });
 }

@@ -6,7 +6,12 @@
  * floor or the tenant would override anyway" is not a relaxation and "drop a tightened field" is.
  */
 import { APPROVAL_FIELDS } from "./approval.js";
-import { computeEffectivePolicy, isStricter } from "./compute.js";
+import {
+  computeEffectivePolicy,
+  fieldsOfDomain,
+  isStricter,
+  sameEffectiveValue,
+} from "./compute.js";
 import { MIN_APPROVALS } from "./floors.js";
 
 /**
@@ -19,10 +24,10 @@ export function compareEffectivePolicies(before, after) {
   const tightened = [];
   const relaxed = [];
   const unchanged = [];
-  for (const def of APPROVAL_FIELDS) {
+  for (const def of fieldsOfDomain(before.domain)) {
     const a = before.provenance[def.field].effective;
     const b = after.provenance[def.field].effective;
-    if (a === b) unchanged.push(def.field);
+    if (sameEffectiveValue(a, b)) unchanged.push(def.field);
     else if (isStricter(def, b, a)) tightened.push(def.field);
     else relaxed.push(def.field);
   }

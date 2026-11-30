@@ -46,7 +46,7 @@ export const privilegedGrantOperationSchema = z.discriminatedUnion("type", [
 export const policyRelaxationOperationSchema = z
   .object({
     type: z.literal("policy_relaxation"),
-    domain: z.enum(["approval"]),
+    domain: z.enum(["approval", "access"]),
     scopeType: z.enum(["tenant", "workspace"]),
     workspaceId: uuid.nullable(),
     baseVersion: z.number().int().min(0),

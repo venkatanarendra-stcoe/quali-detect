@@ -1,7 +1,7 @@
 import { createGroupRepository } from "../groups/repositories/index.js";
 import { createGroupService } from "../groups/services/index.js";
 import { createRoleAssignmentRepository } from "../role-assignments/repositories/index.js";
-import { createPoliciesFromApp } from "../policies/index.js";
+import { createAccessLimitsFromApp, createPoliciesFromApp } from "../policies/index.js";
 import { createRoleAssignmentService } from "../role-assignments/services/index.js";
 import { createRoleRepository } from "../roles/repositories/index.js";
 import { createRoleService } from "../roles/services/index.js";
@@ -24,10 +24,13 @@ async function adminChangesPlugin(app) {
   // the real grant paths, used to EXECUTE an approved request (their own approval gate is skipped per call)
   const roleRepository = createRoleRepository({ db });
   const common = { authz: app.authz.service, audit: app.audit };
+  // the executed grant goes through the SAME Access policy check as the direct one (an approved request that no longer satisfies it fails safely)
+  const accessLimits = createAccessLimitsFromApp(app);
   const executors = createOperationExecutors({
     assignments: createRoleAssignmentService({
       repository: createRoleAssignmentRepository({ db }),
       ...common,
+      accessLimits,
     }),
     groups: createGroupService({ repository: createGroupRepository({ db }), ...common }),
     roles: createRoleService({

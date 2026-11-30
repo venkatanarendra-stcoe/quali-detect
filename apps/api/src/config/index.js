@@ -111,6 +111,10 @@ const envSchema = z.object({
   // which works while these flags are off (IAA_ENABLED only).
   IAA_POLICY_APPROVAL_ENABLED: booleanFlag.default("false"),
   IAA_WORKSPACE_OVERRIDES_ENABLED: booleanFlag.default("false"),
+  // IAA_POLICY_ACCESS_ENABLED (Phase 4): the Access policy routes (invitation email domains, link and invitation lifetimes, privileged assignment expiry);
+  // needs IAA_ENABLED. SAME RELEASE-GATE SEMANTICS as the Approval flag: off = the routes answer the identical 404 and no NEW policy can be written, but a stored
+  // policy keeps being enforced (service, database trigger, DTO); the reset (POST /policies/access/reset) works with the flag off. Default false.
+  IAA_POLICY_ACCESS_ENABLED: booleanFlag.default("false"),
   // Realtime (docs/modules/executions/SPEC.md §9.4 and §17.ad): Socket.IO hints, OFF unless enabled. Single instance only (no Redis
   // adapter): the `realtime` queue consumer and the sockets live in this process.
   REALTIME_ENABLED: booleanFlag.optional(),
@@ -434,6 +438,8 @@ export function loadConfig(env = process.env) {
       rolesEnabled: e.IAA_ENABLED && e.IAA_ROLES_ENABLED,
       /** The Approval policy (Phase 3) is active only while the module is on AND its own flag is on. */
       policyApprovalEnabled: e.IAA_ENABLED && e.IAA_POLICY_APPROVAL_ENABLED,
+      /** The Access policy (Phase 4) is active only while the module is on AND its own flag is on. */
+      policyAccessEnabled: e.IAA_ENABLED && e.IAA_POLICY_ACCESS_ENABLED,
       /** Workspace overrides need the module, the policy flag AND their own flag. */
       workspaceOverridesEnabled:
         e.IAA_ENABLED && e.IAA_POLICY_APPROVAL_ENABLED && e.IAA_WORKSPACE_OVERRIDES_ENABLED,

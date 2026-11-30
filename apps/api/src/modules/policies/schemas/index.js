@@ -4,12 +4,18 @@ import {
   POLICY_DOMAINS,
   putPolicyBodySchema,
   resetPolicyBodySchema,
+  validateAccessPolicyBodySchema,
   validatePolicyBodySchema,
 } from "@qmentisai/shared";
 import { uuidParams } from "../../../lib/http.js";
 import { paginationShape } from "../../../lib/query.js";
 
-export { putPolicyBodySchema, resetPolicyBodySchema, validatePolicyBodySchema };
+export {
+  putPolicyBodySchema,
+  resetPolicyBodySchema,
+  validateAccessPolicyBodySchema,
+  validatePolicyBodySchema,
+};
 export const noQuerySchema = z.object({}).strict();
 export const workspaceParamsSchema = uuidParams("workspaceId");
 export const versionsQuerySchema = z.object(paginationShape({ defaultPageSize: 25 })).strict();
@@ -19,14 +25,15 @@ export const effectiveQuerySchema = z
   .strict();
 
 const person = z.object({ id: z.string(), name: z.string().nullable() }).nullable();
-const scalar = z.union([z.number(), z.boolean()]);
+// a field value: a number or a boolean (Approval), a number or null (the nullable ceilings of Access) or a list of domains (the allow list of Access)
+const scalar = z.union([z.number(), z.boolean(), z.null(), z.array(z.string())]);
 const explainedField = z
   .object({
     effective: scalar,
     source: z.enum(["floor", "tenant", "workspace"]),
     floor: scalar,
-    tenant: scalar.nullable(),
-    workspace: scalar.nullable(),
+    tenant: scalar,
+    workspace: scalar,
     clamped: z.boolean(),
     enforced: z.boolean(),
     supported: z.boolean(),
@@ -42,7 +49,7 @@ const effectiveBlock = z.object({ values: z.record(z.unknown()), clamped: z.arra
 const fieldDefinition = z.object({
   id: z.string(),
   field: z.string(),
-  kind: z.enum(["ceiling", "minimum", "mustBool"]),
+  kind: z.enum(["ceiling", "minimum", "mustBool", "allowList", "nullableCeiling", "reserved"]),
   floorDefault: scalar,
   strictest: scalar,
   workspaceOverride: z.boolean(),
@@ -51,6 +58,17 @@ const fieldDefinition = z.object({
   enforced: z.boolean(),
   enforcedAt: z.array(z.string()),
   note: z.string().nullable(),
+  // the declared range of an Access field (listed for the Access domain only)
+  min: z.number().optional(),
+  max: z.number().optional(),
+});
+
+/** A read-only platform setting listed beside the Access fields (never writable): why it is platform-wide, and its current value. */
+const platformSetting = z.object({
+  id: z.string(),
+  label: z.string(),
+  value: z.string(),
+  reason: z.string(),
 });
 
 const policyDto = z.object({
@@ -70,6 +88,7 @@ const policyDto = z.object({
   defaults: z.record(z.unknown()),
   fields: z.array(fieldDefinition),
   floors: z.array(z.object({ id: z.string(), reason: z.string() }).passthrough()),
+  platformSettings: z.array(platformSetting).optional(),
   versionSummary: z.object({
     count: z.number().int(),
     latest: z
@@ -88,6 +107,8 @@ export const explainerResponseSchema = createSuccessSchema(
     versions: versionsBlock,
     // present only while the review-and-approve rule is ON: how many existing roles already combine the two keys
     violatingRoleCount: z.number().int().min(0).optional(),
+    // Access domain only: the platform settings that are NOT policy fields (password rules, sign-in throttle, session limits), read-only
+    platformSettings: z.array(platformSetting).optional(),
   }),
 );
 

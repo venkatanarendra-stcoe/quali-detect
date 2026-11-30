@@ -24,7 +24,14 @@ export function createIdentityAdminRepository({ db }) {
     findMembership: ({ tenantId, userId }, client = db) =>
       client.tenantMembership.findFirst({
         where: { tenantId, userId },
-        select: { id: true, tenantId: true, userId: true, status: true },
+        select: {
+          id: true,
+          tenantId: true,
+          userId: true,
+          status: true,
+          createdAt: true,
+          updatedAt: true,
+        },
       }),
     /** @param {string} userId */
     findUser: (userId, client = db) =>

@@ -1,5 +1,6 @@
 import { createIaaKit } from "../../authz/iaa-kit.js";
 import { createGateFromApp } from "../admin-changes/services/gate.js";
+import { createAccessLimitsFromApp } from "../policies/index.js";
 import { API_PREFIX, MODULE_NAME } from "./constants/index.js";
 import { createRoleAssignmentController } from "./controllers/index.js";
 import { createRoleAssignmentRepository } from "./repositories/index.js";
@@ -15,6 +16,7 @@ async function roleAssignmentsPlugin(app) {
     audit: app.audit,
     ...createIaaKit(app),
     gate: createGateFromApp(app),
+    accessLimits: createAccessLimitsFromApp(app),
   });
   await app.register(roleAssignmentRoutes(createRoleAssignmentController({ service }), app.authz));
 }

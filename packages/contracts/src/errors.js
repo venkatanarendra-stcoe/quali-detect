@@ -56,6 +56,7 @@ export const ERROR_CODES = Object.freeze({
   // redeem (unknown, malformed, expired, used, revoked or mismatched token: indistinguishable), and the unverified-email guard (a seam).
   INVITATION_INVALID: "INVITATION_INVALID",
   EMAIL_NOT_VERIFIED: "EMAIL_NOT_VERIFIED",
+  EMAIL_DOMAIN_NOT_ALLOWED: "EMAIL_DOMAIN_NOT_ALLOWED",
   // Custom roles (SPEC 9.5, Phase 2): a stale `expectedVersion`, a name that normalises to an existing role (409) or to a reserved built-in name (409),
   // and an impact preview over the bound (422).
   ROLE_VERSION_CONFLICT: "ROLE_VERSION_CONFLICT",

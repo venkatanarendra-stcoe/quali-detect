@@ -40,6 +40,31 @@ export const policyTightened = ({ limit, requestedDays }) =>
 const textFieldOf = (text) => (text.includes("rationale") ? "rationale" : "justification");
 
 /**
+ * `409 EMAIL_DOMAIN_NOT_ALLOWED` with `details: { reason: "domain_not_allowed" }`: the invitee's email domain is not on the organization's
+ * allow list. The message and details NEVER carry the allow list or the domain (an administrator learns nothing about the policy from a refusal).
+ */
+export const emailDomainNotAllowed = () =>
+  new AppError(
+    ERROR_CODES.EMAIL_DOMAIN_NOT_ALLOWED,
+    "This email address is not on a domain the organization allows for invitations.",
+    { details: { reason: "domain_not_allowed" } },
+  );
+
+/**
+ * `409 POLICY_VIOLATION` for an assignment of a privileged role without a valid expiry: `details: { reason: "privileged_assignment_expiry_required" |
+ * "privileged_assignment_expiry_too_long", limit: <days>, field: "expiresAt" }`. ONE constructor for the service and the trigger backstop.
+ * @param {{ required: boolean, limit: number | null }} input
+ */
+export const privilegedExpiryViolation = ({ required, limit }) =>
+  policyViolation({
+    reason: required
+      ? "privileged_assignment_expiry_required"
+      : "privileged_assignment_expiry_too_long",
+    limit,
+    field: "expiresAt",
+  });
+
+/**
  * The API error a database policy refusal maps to: `409 POLICY_VIOLATION` with `details: { reason, limit, field }` (the limit is the number in the
  * trigger's own message, `true` for the comment rule). It is the BACKSTOP answer: the Findings services pre-check the effective policy and answer
  * first with the same shape; this is what a path that forgot the pre-check gets. Returns null for any other error (rethrow it).
@@ -53,6 +78,25 @@ export function toPolicyViolation(error) {
   const start = text.indexOf(`${reason}:`) + reason.length + 1;
   const after = text.slice(start, start + 80);
   const number = Number.parseInt(/\d+/.exec(after)?.[0] ?? "", 10);
+  if (reason === "policy_email_domain_not_allowed")
+    return withCause(emailDomainNotAllowed(), error);
+  if (reason === "policy_privileged_expiry")
+    return withCause(
+      privilegedExpiryViolation({
+        required: after.includes("is required"),
+        limit: Number.isFinite(number) ? number : null,
+      }),
+      error,
+    );
+  if (reason === "policy_link_ttl_too_long")
+    return withCause(
+      policyViolation({
+        reason,
+        limit: Number.isFinite(number) ? number : null,
+        field: "expiresAt",
+      }),
+      error,
+    );
   if (reason === "policy_comment_required")
     return withCause(policyViolation({ reason, limit: true, field: "comment" }), error);
   return withCause(

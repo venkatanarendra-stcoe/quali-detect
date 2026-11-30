@@ -1,4 +1,9 @@
-import { partitionPermissionKeys, privilegedKeysIn } from "@qmentisai/shared";
+import {
+  FLOOR_ACCESS_LIMITS,
+  partitionPermissionKeys,
+  privilegedExpiryRefusal,
+  privilegedKeysIn,
+} from "@qmentisai/shared";
 import { ConflictError, NotFoundError, ValidationError } from "../../../errors/app-error.js";
 import { AUDIT_ACTIONS } from "../../../audit/actions.js";
 import { recordGrantExemption } from "../../../authz/escalation.js";
@@ -9,6 +14,7 @@ import { toPendingApprovalDto } from "../../admin-changes/mappers/index.js";
 import { PENDING_APPROVAL } from "../../admin-changes/services/gate.js";
 import { isUniqueViolation, toPage } from "../../../lib/http.js";
 import { toAssignmentDto } from "../mappers/index.js";
+import { privilegedExpiryViolation } from "../../policies/lib/db-errors.js";
 import { roleAssignmentPolicy } from "../policies/index.js";
 
 /**
@@ -22,7 +28,10 @@ import { roleAssignmentPolicy } from "../policies/index.js";
  * Stepping down (revoking or expiring one's OWN administrator assignment) is allowed while another active tenant administrator remains:
  * the last-administrator guard under the tenant lock is the floor. `events` writes the identity.* outbox rows in the mutation's transaction
  * and `refusals` audits refusals after the rollback (both gated by IAA_ENABLED).
- * @param {{ repository: ReturnType<typeof import("../repositories/index.js").createRoleAssignmentRepository>, authz: any, audit: any, gate?: ReturnType<typeof import("../../admin-changes/services/gate.js").createAdminChangeGate>, clock?: () => Date, events?: ReturnType<typeof import("../../../authz/identity-events.js").createIdentityEvents>, refusals?: ReturnType<typeof import("../../../authz/refusal-audit.js").createRefusalAudit> }} deps
+ * THE Access policy (AS_BUILT_P4A.md): while `privilegedAssignmentMaxDays` is set, creating, reactivating or extending an assignment of a role that holds a
+ * privileged key (`PRIVILEGED_PERMISSION_KEYS`) needs an expiry within N days (`409 POLICY_VIOLATION`, also for an approved request executed through the
+ * admin-change service); existing assignments are never shortened. `accessLimits` reads the effective limits (absent: no limit, today's behaviour).
+ * @param {{ repository: ReturnType<typeof import("../repositories/index.js").createRoleAssignmentRepository>, authz: any, audit: any, accessLimits?: (input: { tenantId: string, client?: any }) => Promise<import("@qmentisai/shared").AccessLimits>, gate?: ReturnType<typeof import("../../admin-changes/services/gate.js").createAdminChangeGate>, clock?: () => Date, events?: ReturnType<typeof import("../../../authz/identity-events.js").createIdentityEvents>, refusals?: ReturnType<typeof import("../../../authz/refusal-audit.js").createRefusalAudit> }} deps
  */
 export function createRoleAssignmentService({
   repository,
@@ -32,7 +41,25 @@ export function createRoleAssignmentService({
   clock = () => new Date(),
   events = noIdentityEvents,
   refusals = noRefusalAudit,
+  accessLimits = async () => FLOOR_ACCESS_LIMITS,
 }) {
+  /** Refuses an ACTIVE assignment of a privileged role whose expiry the Access policy does not allow (nothing is written yet). */
+  async function assertPrivilegedExpiry({ tenantId, keys, expiresAt, now, tx }) {
+    const privileged = privilegedKeysIn(keys).length > 0;
+    if (!privileged) return;
+    const limits = await accessLimits({ tenantId, client: tx });
+    const refusal = privilegedExpiryRefusal({
+      privileged,
+      expiresAt,
+      now,
+      maxDays: limits.privilegedAssignmentMaxDays,
+    });
+    if (refusal)
+      throw privilegedExpiryViolation({
+        required: refusal.reason === "privileged_assignment_expiry_required",
+        limit: refusal.limit,
+      });
+  }
   const emit = (tx, actor, scope, type, assignmentId, kind, row) =>
     events.emit(tx, actor, {
       type,
@@ -126,7 +153,8 @@ export function createRoleAssignmentService({
      */
     async create(actorIn, scope, input, options = {}) {
       if (scope.workspace) roleAssignmentPolicy.assertWorkspaceMutable(scope.workspace);
-      roleAssignmentPolicy.assertFutureExpiry(input.expiresAt, clock());
+      const createdAt = clock();
+      roleAssignmentPolicy.assertFutureExpiry(input.expiresAt, createdAt);
       const { subjectType: kind, subjectId } = input;
       const run = options.tx
         ? (fn) => fn(options.tx, actorIn)
@@ -173,6 +201,13 @@ export function createRoleAssignmentService({
               const exempted = grant(actor.permissions, keys, target(scope), {
                 self: await reachesActor(actor, kind, subjectId, tx),
               });
+              await assertPrivilegedExpiry({
+                tenantId: actor.tenantId,
+                keys,
+                expiresAt: input.expiresAt,
+                now: createdAt,
+                tx,
+              });
               // Second administrator (SPEC 7.2): a tenant-scope assignment that confers a privileged key is filed, not executed.
               const privileged = scope.scopeType === "tenant" ? privilegedKeysIn(keys) : [];
               if (gate && !options.skipApproval && privileged.length > 0) {
@@ -203,6 +238,7 @@ export function createRoleAssignmentService({
                   workspaceId: scope.workspace?.id,
                   expiresAt: input.expiresAt ?? null,
                   createdByUserId: actor.userId,
+                  createdAt,
                 },
                 tx,
               );
@@ -280,6 +316,16 @@ export function createRoleAssignmentService({
               const exempted = grant(actor.permissions, keysOf(row.role), target(scope), {
                 self: await reachesActor(actor, kind, subjectId, tx),
               });
+              // THE Access policy: the state AFTER this change (reactivated and/or extended) must satisfy the privileged expiry limit
+              const nextStatus = patch.status ?? row.status;
+              if (nextStatus === "active")
+                await assertPrivilegedExpiry({
+                  tenantId: actor.tenantId,
+                  keys: keysOf(row.role),
+                  expiresAt: "expiresAt" in patch ? patch.expiresAt : row.expiresAt,
+                  now: clock(),
+                  tx,
+                });
               await recordGrantExemption({
                 audit,
                 tx,

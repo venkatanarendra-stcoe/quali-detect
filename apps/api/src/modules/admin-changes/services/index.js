@@ -3,6 +3,7 @@ import {
   ADMIN_CHANGE_AVAILABLE_KINDS,
   ADMIN_CHANGE_REASONS,
   PRIVILEGED_PERMISSION_KEYS,
+  accessLimitsOf,
   can,
   policyRelaxationOperationSchema,
   privilegedGrantOperationSchema,
@@ -30,6 +31,12 @@ const REQUIRED_KEY = Object.freeze({
   policy_relaxation: "approval_policy.manage",
 });
 
+/** The key the REQUESTER must still hold to execute an operation: a policy relaxation is made with the key of its domain. @param {{ type: string, domain?: string }} operation */
+const requiredKeyOf = (operation) =>
+  operation.type === "policy_relaxation" && operation.domain === "access"
+    ? "access_policy.manage"
+    : REQUIRED_KEY[operation.type];
+
 /** Thrown inside a probe so the savepoint is rolled back and nothing persists. */
 class ProbeDone extends Error {}
 
@@ -55,6 +62,9 @@ export function failureCodeOf(error) {
     case ERROR_CODES.WORKSPACE_WEAKER_THAN_TENANT:
     case ERROR_CODES.POLICY_UNSATISFIABLE:
       return "policy_invalid";
+    case ERROR_CODES.POLICY_VIOLATION:
+      // an approved privileged grant whose expiry no longer satisfies the Access policy (the only POLICY_VIOLATION an executor can raise)
+      return "policy_privileged_expiry";
     default:
       return null;
   }
@@ -67,7 +77,7 @@ export function failureCodeOf(error) {
  * @param {{ repository: ReturnType<typeof import("../repositories/index.js").createAdminChangeRepository>, gate: ReturnType<typeof import("./gate.js").createAdminChangeGate>,
  *   authz: any, audit: any,
  *   executors: Record<string, (actor: any, operation: any, tx: any, context: { requestId: string, approvedByUserId: string, reason?: string }) => Promise<unknown>>,
- *   policies?: { describeRelaxation: (tenantId: string, operation: any, client?: any) => Promise<any> },
+ *   policies?: { describeRelaxation: (tenantId: string, operation: any, client?: any) => Promise<any>, getEffectiveAccessPolicy?: (input: { tenantId: string, client?: any }) => Promise<{ values: Record<string, any> }> },
  *   clock?: () => Date }} deps
  */
 export function createAdminChangeService({
@@ -496,7 +506,7 @@ export function createAdminChangeService({
               permissions: await authz.resolveFor(principal, undefined, tx),
             };
             // the requester must STILL hold the key that lets a person make this change at all (demoted since they asked: failed)
-            if (!can(requester.permissions, REQUIRED_KEY[parsed.data.type]))
+            if (!can(requester.permissions, requiredKeyOf(parsed.data)))
               return markFailed(fresh, row, tx, "requester_lacks_permission");
             await tx.$executeRawUnsafe("SAVEPOINT admin_change_apply");
             try {
@@ -680,6 +690,10 @@ export function createAdminChangeService({
         }
         return [...byUser.values()].sort((a, b) => a.name.localeCompare(b.name));
       };
+      // the EFFECTIVE Access limits, so the invite and assign-role dialogs show them (one reader call per request)
+      const accessPolicy = policies?.getEffectiveAccessPolicy
+        ? accessLimitsOf((await policies.getEffectiveAccessPolicy({ tenantId })).values)
+        : accessLimitsOf({});
       return {
         approvalEnabled: gate.enabled(),
         administratorCount: admins.size,
@@ -690,6 +704,7 @@ export function createAdminChangeService({
         pendingInvitations: counts.invited,
         pendingAdminChanges: pendingRequests,
         privilegedKeys: [...PRIVILEGED_PERMISSION_KEYS],
+        accessPolicy,
         privilegedHolders: fold(
           privilegedRows.filter((r) => r.scopeType === "tenant"),
           (r) => ({

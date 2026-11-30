@@ -75,6 +75,13 @@ export const accessSummaryResponseSchema = createSuccessSchema(
     pendingInvitations: z.number(),
     pendingAdminChanges: z.number(),
     privilegedKeys: z.array(z.string()),
+    // the EFFECTIVE Access policy values the invite and assign-role dialogs show (AS_BUILT_P4A.md)
+    accessPolicy: z.object({
+      inviteAllowedEmailDomains: z.array(z.string()),
+      credentialLinkTtlHours: z.number().int(),
+      invitationAcceptWithinDays: z.number().int().nullable(),
+      privilegedAssignmentMaxDays: z.number().int().nullable(),
+    }),
     privilegedHolders: z.array(holder),
     approvalKeyHolders: z.array(holder),
   }),

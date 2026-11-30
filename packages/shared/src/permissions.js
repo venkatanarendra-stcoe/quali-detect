@@ -44,6 +44,10 @@ export const PERMISSION_CATALOG = Object.freeze(
         "approval_policy.manage",
         "Change the Approval and segregation-of-duties policy of the organization and of its workspaces (a relaxation needs a second administrator)",
       ],
+      [
+        "access_policy.manage",
+        "Change the Access policy of the organization: invitation email domains, link and invitation lifetimes, privileged assignment expiry (a relaxation needs a second administrator)",
+      ],
     ]),
     ...define("workspace", [
       ["workspace.view", "See the workspace (gate for seeing anything inside it)"],

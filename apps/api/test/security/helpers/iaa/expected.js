@@ -40,7 +40,7 @@ export const EXPECTED_IAA_CHECKS = Object.freeze({
   IAAP: 22,
   IAAF: 16,
   IAAQ: 15,
-  IAAA: 7,
+  IAAA: 12,
 });
 
 /** The part names in registration order. */

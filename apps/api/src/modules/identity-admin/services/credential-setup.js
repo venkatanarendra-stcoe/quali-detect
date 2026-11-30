@@ -252,7 +252,8 @@ export function createCredentialSetupService({
             policyRefusal = "policy_email_domain";
           else if (
             invitationWindowElapsed({
-              invitedAt: membership.updatedAt,
+              // the issuance of the link being redeemed (exact), the same definition as the accept route's membership anchor
+              invitedAt: row.createdAt,
               now: at,
               withinDays: limits.invitationAcceptWithinDays,
             })
@@ -363,6 +364,11 @@ export function createCredentialSetupService({
       if (!isEmailDomainAllowed(user.email.trim().toLowerCase(), limits.inviteAllowedEmailDomains))
         throw emailDomainNotAllowed();
       expiresAt = new Date(at.getTime() + limits.credentialLinkTtlHours * HOUR);
+      // a resend is an ISSUANCE: it re-arms the accept window (same transaction as the token; the decoy case too, the answer never differs)
+      await repository.markInvitationIssued(
+        { tenantId: actor.tenantId, userId: targetUserId, at },
+        tx,
+      );
       const revoked = await repository.revokePending(
         { tenantId: actor.tenantId, userId: targetUserId, at },
         tx,

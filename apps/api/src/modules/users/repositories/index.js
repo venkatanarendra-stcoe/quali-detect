@@ -121,11 +121,19 @@ export function createUserRepository({ db }) {
         update: {},
       }),
     async invite({ tenantId, userId, invitedByUserId }, client = db) {
+      // `invitationIssuedAt` is the anchor of the Access policy's accept window: written by the invite and the re-invite (this upsert) and
+      // by the resend (credential-setup service), by nothing else (AS_BUILT_P4C.md)
+      const invitationIssuedAt = new Date();
       const membership = withCredentialState(
         await client.tenantMembership.upsert({
           where: { tenantId_userId: { tenantId, userId } },
-          create: { tenantId, userId, status: "invited", invitedByUserId },
-          update: { status: "invited", invitedByUserId, joinedAt: null },
+          create: { tenantId, userId, status: "invited", invitedByUserId, invitationIssuedAt },
+          update: {
+            status: "invited",
+            invitedByUserId,
+            joinedAt: null,
+            invitationIssuedAt,
+          },
           include,
         }),
       );

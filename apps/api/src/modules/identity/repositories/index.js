@@ -61,14 +61,14 @@ export function createIdentityRepository({ db }) {
         where: { tenantId, userId, status: { in: ["pending", "used"] } },
         select: { emailNormalized: true },
       });
-      // when the pending invitation was made: the membership last write (its creation, or the latest re-invite)
+      // when the pending invitation was ISSUED: the latest invite, re-invite or resend (never a status change or any other write of the row)
       const membership = await client.tenantMembership.findFirst({
         where: { tenantId, userId },
-        select: { updatedAt: true },
+        select: { invitationIssuedAt: true, createdAt: true },
       });
       return {
         user,
-        invitedAt: membership?.updatedAt ?? null,
+        invitedAt: membership ? (membership.invitationIssuedAt ?? membership.createdAt) : null,
         credentialedTenantIds: credentialed.map((row) => row.tenantId),
         liveTokenEmails: live.map((row) => row.emailNormalized),
       };

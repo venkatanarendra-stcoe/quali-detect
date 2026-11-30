@@ -8,19 +8,22 @@ enum WorkspaceStatus {
 }
 
 model Workspace {
-  id           String          @id @default(uuid()) @db.Uuid
-  tenantId     String          @map("tenant_id") @db.Uuid
+  id           String               @id @default(uuid()) @db.Uuid
+  tenantId     String               @map("tenant_id") @db.Uuid
   name         String
   description  String?
-  businessUnit String?         @map("business_unit")
-  ownerUserId  String?         @map("owner_user_id") @db.Uuid
-  status       WorkspaceStatus @default(active)
-  archivedAt   DateTime?       @map("archived_at") @db.Timestamptz(6)
-  createdAt    DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt    DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+  businessUnit String?              @map("business_unit")
+  ownerUserId  String?              @map("owner_user_id") @db.Uuid
+  status       WorkspaceStatus      @default(active)
+  archivedAt   DateTime?            @map("archived_at") @db.Timestamptz(6)
+  createdAt    DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime             @updatedAt @map("updated_at") @db.Timestamptz(6)
+  /// The 64-bit id of the transaction that inserted the row, set by a database trigger and immutable (the "created in this transaction" proof of
+  /// the workspace-creation exemption, AS_BUILT_P4C.md). The application never reads or writes it.
+  createdXact  Unsupported("xid8")? @map("created_xact")
 
-  tenant            Tenant                @relation(fields: [tenantId], references: [id], onDelete: Restrict)
-  owner             TenantMembership?     @relation("WorkspaceOwner", fields: [tenantId, ownerUserId], references: [tenantId, userId], onDelete: Restrict, map: "workspaces_owner_fkey")
+  tenant            Tenant                    @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  owner             TenantMembership?         @relation("WorkspaceOwner", fields: [tenantId, ownerUserId], references: [tenantId, userId], onDelete: Restrict, map: "workspaces_owner_fkey")
   members           WorkspaceMember[]
   repositories      Repository[]
   scmWorkspaceLinks ScmWorkspaceLink[]

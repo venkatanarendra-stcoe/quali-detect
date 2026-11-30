@@ -82,6 +82,8 @@ export const AUDIT_ACTIONS = Object.freeze({
   WORKSPACE_UPDATED: "workspace.updated",
   WORKSPACE_ARCHIVED: "workspace.archived",
   WORKSPACE_RESTORED: "workspace.restored",
+  // Written by the database trigger (never by application code) when the workspace-creation exemption of the privileged-expiry limit is used
+  WORKSPACE_OWNER_ASSIGNMENT_EXEMPTED: "workspace.owner_assignment_exempted",
   WORKSPACE_MEMBER_ADDED: "workspace.member_added",
   WORKSPACE_MEMBER_REMOVED: "workspace.member_removed",
   // Tenant lifecycle (platform audit log; written by the Root Console tenant module)

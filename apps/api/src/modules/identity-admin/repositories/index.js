@@ -33,6 +33,19 @@ export function createIdentityAdminRepository({ db }) {
           updatedAt: true,
         },
       }),
+    /**
+     * Stamps the issuance of a (re)sent invitation on the PENDING membership: the one writer, besides the invite and re-invite upserts, of the
+     * accept-window anchor. Touches no other column.
+     * @param {{ tenantId: string, userId: string, at: Date }} input @returns {Promise<number>}
+     */
+    async markInvitationIssued({ tenantId, userId, at }, client = db) {
+      return (
+        await client.tenantMembership.updateMany({
+          where: { tenantId, userId, status: "invited" },
+          data: { invitationIssuedAt: at },
+        })
+      ).count;
+    },
     /** @param {string} userId */
     findUser: (userId, client = db) =>
       client.user.findUnique({ where: { id: userId }, select: USER_SELECT }),
@@ -99,6 +112,7 @@ export function createIdentityAdminRepository({ db }) {
           emailNormalized: true,
           status: true,
           expiresAt: true,
+          createdAt: true,
         },
       }),
     /** An expired pending token is recorded as such (best effort; it never changes the answer). @param {{ tokenHash: string, at: Date }} input */

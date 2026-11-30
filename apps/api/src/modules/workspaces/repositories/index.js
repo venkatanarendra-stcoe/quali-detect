@@ -81,27 +81,29 @@ export function createWorkspaceRepository({ db }) {
       client = db,
     ) => {
       // The automatic owner assignment of a NEW workspace is a system grant, exempt from the Access policy's privileged-expiry trigger for this
-      // statement only (a transaction-local marker the trigger reads; AS_BUILT_P4A.md): every workspace keeps its administrator.
+      // ONE statement only (AS_BUILT_P4C.md). The marker is a REQUEST: the trigger verifies the rest itself (the workspace was created in this very
+      // transaction, its owner is this user, the role is the built-in admin role, workspace scope, user table, INSERT, no expiry) and audits each use.
+      // This is the ONLY place in the code base that writes the marker (a suite check scans the sources). It is set immediately before the single
+      // insert and cleared immediately after, so no later statement of the transaction runs exempt. If the insert throws, PostgreSQL aborts the
+      // transaction and the transaction-local marker dies with it.
       await client.$executeRaw`SELECT set_config('qm.assignment_exempt', 'workspace_owner', true)`;
-      try {
-        return await client.userRoleAssignment.upsert({
-          where: {
-            tenantId_userId_roleId_scopeKey: { tenantId, userId, roleId, scopeKey: workspaceId },
-          },
-          create: {
-            tenantId,
-            userId,
-            roleId,
-            scopeType: "workspace",
-            workspaceId,
-            scopeKey: workspaceId,
-            createdByUserId,
-          },
-          update: { status: "active", expiresAt: null },
-        });
-      } finally {
-        await client.$executeRaw`SELECT set_config('qm.assignment_exempt', '', true)`;
-      }
+      const assignment = await client.userRoleAssignment.upsert({
+        where: {
+          tenantId_userId_roleId_scopeKey: { tenantId, userId, roleId, scopeKey: workspaceId },
+        },
+        create: {
+          tenantId,
+          userId,
+          roleId,
+          scopeType: "workspace",
+          workspaceId,
+          scopeKey: workspaceId,
+          createdByUserId,
+        },
+        update: { status: "active", expiresAt: null },
+      });
+      await client.$executeRaw`SELECT set_config('qm.assignment_exempt', '', true)`;
+      return assignment;
     },
     transaction: (fn) => db.$transaction(fn),
   });

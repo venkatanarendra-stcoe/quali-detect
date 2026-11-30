@@ -276,9 +276,13 @@ const IAAA_06 = {
         where: { tenantId: s.tenantId, userId },
         orderBy: { createdAt: "desc" },
       });
+    // since AS_BUILT_P4C.md the window counts from the ISSUANCE: the membership's invitation_issued_at (the accept route) and, for the setup link,
+    // the redeemed token's own created_at (immutable by a database trigger: the link is issued by a service whose clock is in the past instead)
     const age = (userId, days) =>
       c.db
-        .$executeRaw`UPDATE tenant_memberships SET updated_at = now() - (${days} * interval '1 day') WHERE tenant_id = ${s.tenantId}::uuid AND user_id = ${userId}::uuid`;
+        .$executeRaw`UPDATE tenant_memberships SET invitation_issued_at = now() - (${days} * interval '1 day') WHERE tenant_id = ${s.tenantId}::uuid AND user_id = ${userId}::uuid`;
+    const credsAgo = (hours) =>
+      credentialService(c, () => new Date(Date.now() - hours * 3_600_000));
     const linkToken = (issued) => new URL(issued.invitation.setupLink).hash.split("=")[1];
     const policy = (values) =>
       writeRawAccessPolicy(c.db, { tenantId: s.tenantId, userId: s.id("adm1"), values });
@@ -308,10 +312,10 @@ const IAAA_06 = {
       same(p, "the next link follows the tightened lifetime", await hoursOf(u1.id), 12);
 
       // ---- the accept window at the redeem ----
-      await policy({ invitationAcceptWithinDays: 7 });
+      await policy({ invitationAcceptWithinDays: 2 });
       const stale = await invitedMember(c, s, "stale", "corp.example.com");
-      const link = await creds.issue(actor, stale.id);
-      await age(stale.id, 8);
+      // a link issued 60 hours ago (valid for 72): inside its own expiry, outside a 2-day window
+      const link = await credsAgo(60).issue(actor, stale.id);
       const password = FIRST_PASSWORD();
       const denied = await thrown(() =>
         creds.redeem({ token: linkToken(link), password, ip: "127.0.0.1" }),
@@ -351,11 +355,12 @@ const IAAA_06 = {
         creds.redeem({ token: "A".repeat(43), password, ip: "127.0.0.1" }),
       );
       same(p, "the same message as an unknown link", denied?.message, bad?.message);
-      await age(stale.id, 6);
+      // a resend is an issuance: it re-arms the window and the NEW link redeems
+      const link2 = await creds.issue(actor, stale.id);
       same(
         p,
-        "a younger invitation redeems",
-        await creds.redeem({ token: linkToken(link), password, ip: "127.0.0.1" }),
+        "a resent link (a younger issuance) redeems",
+        await creds.redeem({ token: linkToken(link2), password, ip: "127.0.0.1" }),
         { ok: true },
       );
       same(

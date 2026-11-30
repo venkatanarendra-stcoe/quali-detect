@@ -80,14 +80,18 @@ model User {
 /// The gate to a tenant: every tenant-scoped assignment, group membership and workspace membership references an
 /// ACTIVE membership through a composite (tenantId, userId) foreign key.
 model TenantMembership {
-  id              String           @id @default(uuid()) @db.Uuid
-  tenantId        String           @map("tenant_id") @db.Uuid
-  userId          String           @map("user_id") @db.Uuid
-  status          MembershipStatus @default(invited)
-  invitedByUserId String?          @map("invited_by_user_id") @db.Uuid
-  joinedAt        DateTime?        @map("joined_at") @db.Timestamptz(6)
-  createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt       DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id                 String           @id @default(uuid()) @db.Uuid
+  tenantId           String           @map("tenant_id") @db.Uuid
+  userId             String           @map("user_id") @db.Uuid
+  status             MembershipStatus @default(invited)
+  invitedByUserId    String?          @map("invited_by_user_id") @db.Uuid
+  joinedAt           DateTime?        @map("joined_at") @db.Timestamptz(6)
+  /// When the CURRENT invitation was issued: written ONLY by the invite, re-invite and resend paths (never by a status change, a profile edit
+  /// or any other write; the Access policy's `invitationAcceptWithinDays` window is measured from it). NULL for rows that were never invited
+  /// through those paths (then `createdAt` is the anchor). docs/modules/identity-access-admin/AS_BUILT_P4C.md
+  invitationIssuedAt DateTime?        @map("invitation_issued_at") @db.Timestamptz(6)
+  createdAt          DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   user   User   @relation(fields: [userId], references: [id], onDelete: Restrict)

@@ -66,11 +66,11 @@ const IAAA_04 = {
         subject,
         roleId,
         expiry,
-        { scope = "tenant", status = "active", tenant = tenantId } = {},
+        { scope = "tenant", status = "active", tenant = tenantId, workspace = workspaceId } = {},
       ) => {
         const column = table === "user" ? "user_id" : "group_id";
-        const scopeKey = scope === "tenant" ? "tenant" : workspaceId;
-        const ws = scope === "tenant" ? null : workspaceId;
+        const scopeKey = scope === "tenant" ? "tenant" : workspace;
+        const ws = scope === "tenant" ? null : workspace;
         const sql = `INSERT INTO ${table}_role_assignments (id, tenant_id, ${column}, role_id, scope_type, workspace_id, scope_key, status, expires_at, created_at, updated_at)
           VALUES (gen_random_uuid(), $1::uuid, $2::uuid, $3::uuid, $4::assignment_scope, $5::uuid, $6, $7::assignment_status, ${expiry === null ? "NULL" : `now() + ${expiry} * interval '1 hour'`}, now(), now())`;
         return tx.$executeRawUnsafe(sql, tenant, subject, roleId, scope, ws, scopeKey, status);
@@ -408,14 +408,32 @@ const IAAA_04 = {
         ),
         "removing an expiry is an extension and is refused",
       );
-      // the workspace-owner exemption (the workspaces service marks its own statement)
+      // the workspace-owner exemption (the workspaces service marks its own statement; since AS_BUILT_P4C.md the trigger VERIFIES the shape: the
+      // workspace must be created in this very transaction, owned by the user, the role the built-in admin role; the full matrix is part IAAZ)
       await exec`SELECT set_config('qm.assignment_exempt', 'workspace_owner', true)`;
       same(
         p,
-        "the marked workspace-owner assignment is exempt",
-        (
+        "the marker alone no longer exempts a workspace that already existed (changed deliberately in P4C)",
+        has(
           await trial(tx, () =>
             assign("user", adminUserId, adminRole.id, null, { scope: "workspace" }),
+          ),
+          PREFIX.expiry,
+        ),
+        true,
+      );
+      const newWorkspace = await tx.workspace.create({
+        data: { tenantId, name: `iaaa-owner-${sfx}`, ownerUserId: adminUserId },
+      });
+      same(
+        p,
+        "the marked owner assignment of a workspace created in this transaction is exempt",
+        (
+          await trial(tx, () =>
+            assign("user", adminUserId, adminRole.id, null, {
+              scope: "workspace",
+              workspace: newWorkspace.id,
+            }),
           )
         ).ok,
         true,

@@ -196,7 +196,9 @@ export function createPlatformTenantRepository({ db, authzRepository }) {
         update: {},
       }),
     createInvitedMembership: ({ tenantId, userId }, client = db) =>
-      client.tenantMembership.create({ data: { tenantId, userId, status: "invited" } }),
+      client.tenantMembership.create({
+        data: { tenantId, userId, status: "invited", invitationIssuedAt: new Date() },
+      }),
     createTenantAssignment: ({ tenantId, userId, roleId }, client = db) =>
       client.userRoleAssignment.create({
         data: { tenantId, userId, roleId, scopeType: "tenant", scopeKey: "tenant" },

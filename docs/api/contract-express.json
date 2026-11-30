@@ -39,7 +39,7 @@
       }
     }
   },
-  "operationCount": 198,
+  "operationCount": 203,
   "operations": [
     {
       "method": "GET",
@@ -72,7 +72,7 @@
       },
       "response": {
         "envelope": "success",
-        "dataShape": "{ approvalEnabled, administratorCount, approverCount, otherApproverCount, singleAdministrator, activeMembers, pendingInvitations, pendingAdminChanges, privilegedKeys, privilegedHolders, approvalKeyHolders }",
+        "dataShape": "{ approvalEnabled, administratorCount, approverCount, otherApproverCount, singleAdministrator, activeMembers, pendingInvitations, pendingAdminChanges, privilegedKeys, accessPolicy, privilegedHolders, approvalKeyHolders }",
         "metaKeys": [
           "correlationId"
         ]
@@ -6010,6 +6010,218 @@
     },
     {
       "method": "GET",
+      "path": "/api/v1/policies/access",
+      "module": "policies",
+      "audience": "public",
+      "permission": null,
+      "permissionScope": null,
+      "successStatus": 200,
+      "documentedErrorStatuses": [
+        400,
+        401,
+        403,
+        404,
+        429
+      ],
+      "errorCodes": {
+        "transport": [
+          {
+            "code": "INTERNAL_ERROR",
+            "status": 500
+          }
+        ],
+        "domain": []
+      },
+      "request": {
+        "params": [],
+        "query": [],
+        "body": null
+      },
+      "response": {
+        "envelope": "success",
+        "dataShape": "{ domain, scope, workspaceId, workspaceName, exists, version, schemaVersion, values, effectiveFrom, updatedAt, updatedBy, effective, explainer, defaults, fields, floors, platformSettings, versionSummary }",
+        "metaKeys": [
+          "correlationId"
+        ]
+      },
+      "summary": "The Access policy of the organization (invitation email domains, link and invitation lifetimes, privileged assignment expiry, session limits): stored values, effective policy, field definitions, floors, the read-only platform settings and the version summary"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/policies/access",
+      "module": "policies",
+      "audience": "public",
+      "permission": null,
+      "permissionScope": null,
+      "successStatus": 200,
+      "documentedErrorStatuses": [
+        400,
+        401,
+        403,
+        404,
+        409,
+        429
+      ],
+      "errorCodes": {
+        "transport": [
+          {
+            "code": "INTERNAL_ERROR",
+            "status": 500
+          },
+          {
+            "code": "VALIDATION_FAILED",
+            "status": 400
+          }
+        ],
+        "domain": []
+      },
+      "request": {
+        "params": [],
+        "query": [],
+        "body": "{ values, expectedVersion, changeNote }"
+      },
+      "response": {
+        "envelope": "success",
+        "dataShape": "{ domain, scope, workspaceId, changed, version, values, effective, tightened, relaxed, warnings }",
+        "metaKeys": [
+          "correlationId"
+        ]
+      },
+      "summary": "Write the Access policy (expectedVersion required). A tightening applies at once (200); a relaxation, or a change that mixes both, files a second-administrator request and changes nothing (202); 422 for a value below the floor or not available yet (mfaRequired)"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/policies/access/reset",
+      "module": "policies",
+      "audience": "public",
+      "permission": null,
+      "permissionScope": null,
+      "successStatus": 200,
+      "documentedErrorStatuses": [
+        400,
+        401,
+        403,
+        404,
+        409,
+        429
+      ],
+      "errorCodes": {
+        "transport": [
+          {
+            "code": "INTERNAL_ERROR",
+            "status": 500
+          },
+          {
+            "code": "VALIDATION_FAILED",
+            "status": 400
+          }
+        ],
+        "domain": []
+      },
+      "request": {
+        "params": [],
+        "query": [],
+        "body": "{ expectedVersion, changeNote }"
+      },
+      "response": {
+        "envelope": "success",
+        "dataShape": "{ domain, scope, workspaceId, changed, version, values, effective, tightened, relaxed, warnings }",
+        "metaKeys": [
+          "correlationId"
+        ]
+      },
+      "summary": "Reset the organization's Access policy to the floor defaults (the way back from a policy; works while IAA_POLICY_ACCESS_ENABLED is off). Undoing a tightening is a relaxation: 202 files a second-administrator request, 200 applies it (waiver, or the approval flag is off), 200 changed:false when already at the defaults"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/policies/access/validate",
+      "module": "policies",
+      "audience": "public",
+      "permission": null,
+      "permissionScope": null,
+      "successStatus": 200,
+      "documentedErrorStatuses": [
+        400,
+        401,
+        403,
+        404,
+        429
+      ],
+      "errorCodes": {
+        "transport": [
+          {
+            "code": "INTERNAL_ERROR",
+            "status": 500
+          },
+          {
+            "code": "VALIDATION_FAILED",
+            "status": 400
+          }
+        ],
+        "domain": []
+      },
+      "request": {
+        "params": [],
+        "query": [],
+        "body": "{ values, expectedVersion, changeNote }"
+      },
+      "response": {
+        "envelope": "success",
+        "dataShape": "{ valid, errors }",
+        "metaKeys": [
+          "correlationId"
+        ]
+      },
+      "summary": "Dry run of an Access policy write: valid or the refusal code, relaxation yes or no, the response a write would give; writes nothing"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/policies/access/versions",
+      "module": "policies",
+      "audience": "public",
+      "permission": null,
+      "permissionScope": null,
+      "successStatus": 200,
+      "documentedErrorStatuses": [
+        400,
+        401,
+        403,
+        404,
+        429
+      ],
+      "errorCodes": {
+        "transport": [
+          {
+            "code": "INTERNAL_ERROR",
+            "status": 500
+          },
+          {
+            "code": "VALIDATION_FAILED",
+            "status": 400
+          }
+        ],
+        "domain": []
+      },
+      "request": {
+        "params": [],
+        "query": [
+          "page",
+          "pageSize"
+        ],
+        "body": null
+      },
+      "response": {
+        "envelope": "paginated",
+        "dataShape": "[{ version, scope, workspaceId, domain, schemaVersion, values, createdAt, createdBy, changeNote, adminChangeRequestId }]",
+        "metaKeys": [
+          "correlationId",
+          "pagination"
+        ]
+      },
+      "summary": "Version history of the organization's Access policy, newest first"
+    },
+    {
+      "method": "GET",
       "path": "/api/v1/policies/approval",
       "module": "policies",
       "audience": "public",
@@ -6039,7 +6251,7 @@
       },
       "response": {
         "envelope": "success",
-        "dataShape": "{ domain, scope, workspaceId, workspaceName, exists, version, schemaVersion, values, effectiveFrom, updatedAt, updatedBy, effective, explainer, defaults, fields, floors, versionSummary }",
+        "dataShape": "{ domain, scope, workspaceId, workspaceName, exists, version, schemaVersion, values, effectiveFrom, updatedAt, updatedBy, effective, explainer, defaults, fields, floors, platformSettings, versionSummary }",
         "metaKeys": [
           "correlationId"
         ]
@@ -6296,7 +6508,7 @@
       },
       "response": {
         "envelope": "success",
-        "dataShape": "{ domain, workspaceId, fields, clamped, versions, violatingRoleCount }",
+        "dataShape": "{ domain, workspaceId, fields, clamped, versions, violatingRoleCount, platformSettings }",
         "metaKeys": [
           "correlationId"
         ]
@@ -10550,6 +10762,10 @@
             "status": 409
           },
           {
+            "code": "EMAIL_DOMAIN_NOT_ALLOWED",
+            "status": 409
+          },
+          {
             "code": "ENTITLEMENT_REQUIRED",
             "status": 403
           },
@@ -10629,6 +10845,10 @@
         "domain": [
           {
             "code": "CONFLICT",
+            "status": 409
+          },
+          {
+            "code": "EMAIL_DOMAIN_NOT_ALLOWED",
             "status": 409
           },
           {
@@ -10772,6 +10992,10 @@
         "domain": [
           {
             "code": "CONFLICT",
+            "status": 409
+          },
+          {
+            "code": "EMAIL_DOMAIN_NOT_ALLOWED",
             "status": 409
           },
           {
@@ -11003,6 +11227,10 @@
         "domain": [
           {
             "code": "CONFLICT",
+            "status": 409
+          },
+          {
+            "code": "EMAIL_DOMAIN_NOT_ALLOWED",
             "status": 409
           },
           {
@@ -12324,7 +12552,7 @@
       },
       "response": {
         "envelope": "success",
-        "dataShape": "{ domain, scope, workspaceId, workspaceName, exists, version, schemaVersion, values, effectiveFrom, updatedAt, updatedBy, effective, explainer, defaults, fields, floors, versionSummary }",
+        "dataShape": "{ domain, scope, workspaceId, workspaceName, exists, version, schemaVersion, values, effectiveFrom, updatedAt, updatedBy, effective, explainer, defaults, fields, floors, platformSettings, versionSummary }",
         "metaKeys": [
           "correlationId"
         ]

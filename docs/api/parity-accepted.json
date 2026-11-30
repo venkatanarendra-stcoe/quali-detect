@@ -114,6 +114,14 @@
       "reason": "New operations of Identity and Access Administration Phase 3D (AS_BUILT_P3D.md, 2026-11-27): the reset of the Approval policy (organization and workspace override) to the floor defaults, a relaxation through the second-administrator machinery that works while IAA_POLICY_APPROVAL_ENABLED is off (needs IAA_ENABLED only; key approval_policy.manage), and the read-only scan of the roles that already combine finding.review with approval.approve or approval.reject (key tenant_policy.view, needs the policy flag). Additive fields: the finding detail review.current gains policyVersion, workspacePolicyVersion and approval { policyVersion, workspacePolicyVersion }; the policy write 200 gains the optional warnings { reviewApproveRoles, truncated }; the explainer gains the optional violatingRoleCount."
     },
     {
+      "pattern": "DELETE /api/v1/users/\\{userId\\}: errorCodes differs",
+      "reason": "The derived (superset) domain error codes of the users module now include EMAIL_DOMAIN_NOT_ALLOWED (409), which only the invite raises (Access policy, Phase 4, AS_BUILT_P4A.md); the removal never raises it."
+    },
+    {
+      "pattern": "(extra operation: |OpenAPI: extra )(GET|PUT|POST) /api/v1/policies/access",
+      "reason": "New operations of Identity and Access Administration Phase 4 (AS_BUILT_P4A.md, 2026-11-30): the Access policy read, write, dry run, version history and reset (tenant scope only, no workspace override). Behind IAA_POLICY_ACCESS_ENABLED (and IAA_ENABLED); off, they answer the identical 404 and the reset still works (a release gate, as for the Approval policy). Keys tenant_policy.view and access_policy.manage. Additive fields of existing operations: the explainer GET /policies/effective accepts domain=access and gains platformSettings [{ id, label, value, reason }] (read-only platform settings, never fields), the policy DTO field values may be a list of domains or null (allowList and nullableCeiling kinds), and GET /access/summary gains accessPolicy { inviteAllowedEmailDomains, credentialLinkTtlHours, invitationAcceptWithinDays, privilegedAssignmentMaxDays }."
+    },
+    {
       "pattern": "(GET|PUT|POST) /api/v1/(policies/(approval|effective)|workspaces/\\{workspaceId\\}/policies/approval)",
       "reason": "New operations of Identity and Access Administration Phase 3 wave 1 (docs/modules/identity-access-admin/AS_BUILT_P3A.md, 2026-11-27): the Approval policy read, write, dry run, version history and explainer, and the workspace override read, write and history. Behind IAA_POLICY_APPROVAL_ENABLED (and IAA_WORKSPACE_OVERRIDES_ENABLED for the workspace routes); off, they answer the identical 404. Keys tenant_policy.view, approval_policy.manage and the workspace policy.view."
     }

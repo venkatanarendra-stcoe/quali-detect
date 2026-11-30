@@ -22,7 +22,6 @@
  */
 import { z } from "zod";
 import { findReservedAccessValues } from "./access-reserved.js";
-import { domainToASCII } from "node:url";
 import { readValue } from "./approval.js";
 
 /** Version of the stored value layout (column `schema_version`). */
@@ -73,7 +72,13 @@ export function normalizeEmailDomain(input) {
   // otherwise quietly drop a path, a newline or a port and turn "example.com/x" into "example.com"
   if (typeof input !== "string" || input.length === 0 || input.length > 1000) return null;
   if (!/^[A-Za-z0-9.\-\u0080-\uffff]+$/.test(input)) return null;
-  const ascii = domainToASCII(input.toLowerCase());
+  // the WHATWG URL host parser (the same in Node and in the browser, so the screens and the API normalise alike) does the Unicode to punycode step
+  let ascii = "";
+  try {
+    ascii = new URL(`http://${input.toLowerCase()}/`).hostname;
+  } catch {
+    return null;
+  }
   return isCanonicalDomain(ascii) ? ascii : null;
 }
 

@@ -1,11 +1,11 @@
-// Dev launcher: runs the five workers of the local stack (pipeline, scan, scm, outbox, scheduler) side by side, each under
+// Dev launcher: runs the local stack workers (pipeline, scan, scm, outbox, scheduler, findings, findings-agent) side by side, each under
 // `node --watch` so it restarts on a change, with every output line prefixed by the worker name. No dependency: a few lines of
 // child_process instead of `concurrently`. `analysis`, `notification` and `usage` are not part of the default stack; start them
 // with `pnpm --filter @qmentisai/workers dev:<name>`, or choose the set here: `WORKERS=pipeline,scan pnpm dev`.
 import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 
-const DEFAULT = ["pipeline", "scan", "scm", "outbox", "scheduler"];
+const DEFAULT = ["pipeline", "scan", "scm", "outbox", "scheduler", "findings", "findings-agent"];
 const ALLOWED = [
   "pipeline",
   "analysis",
